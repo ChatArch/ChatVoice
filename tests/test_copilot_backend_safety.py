@@ -183,7 +183,10 @@ def test_notice_has_complete_mit_and_wheel_configuration():
     assert "Permission is hereby granted, free of charge" in notice
     assert "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE." in notice
     pyproject = (root / "pyproject.toml").read_text()
-    assert 'license-files = ["LICENSE", "third_party/Backchannel-COPILOT-NOTICE.md"]' in pyproject
+    import ast
+    declared = next(line for line in pyproject.splitlines() if line.startswith('license-files ='))
+    license_files = ast.literal_eval(declared.split('=', 1)[1].strip())
+    assert {'LICENSE', 'third_party/Backchannel-COPILOT-NOTICE.md', 'third_party/WeChat-ASR-Bridge-NOTICE.md'} <= set(license_files)
 
 
 def test_malformed_docx_upload_4xx(copilot_app):

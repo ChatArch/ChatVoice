@@ -42,6 +42,7 @@ from chatvoice import todo_markdown
 from chatvoice import text_api, tts_api
 from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
 from chatvoice.volc_plan_asr import PlanError, PlanStream
+from chatvoice.doubao_web_asr import DOUBAO_CHANNEL, DoubaoError, DoubaoStream
 from chatvoice.copilot import context as copilot_context
 from chatvoice.copilot.materials import MaterialParseError, parse_material_bytes
 from chatvoice.config import ChatVoiceConfig
@@ -157,6 +158,11 @@ SERVICE_STARTED_MONOTONIC = time.monotonic()
 ASR_CHANNELS: dict[str, dict[str, Any]] = {
     "auto": {"label": "自动（优先 Agent Plan）", "engine": "router", "status": "ready"},
     PLAN_CHANNEL: {"label": "火山 Agent Plan", "engine": "volcengine-ws", "status": "configured" if _ASR_ROUTER.settings.configured else "needs-config", "api_key_configured": bool(_ASR_ROUTER.settings.key), "user_audio_allowed": _ASR_ROUTER.settings.user_audio_allowed},
+    DOUBAO_CHANNEL: {
+        "label": "豆包网页 ASR（实验）", "engine": "doubao-web", "status": "experimental",
+        "experimental": True, "requires_api_key": False, "sample_rates": [16000],
+        "notes": "音频发送到豆包服务端；无需 API Key。非官方网页协议，可能失效；只用于手动选择，不参与自动回退。",
+    },
     "api-server": {
         "label": "ASR API Server / managed API",
         "engine": "api",
@@ -3296,6 +3302,47 @@ def _plan_asr(audio_bytes: bytes, filename: str) -> dict[str, Any]:
         _cleanup_asr_temp_file(source)
 
 
+async def _recognize_doubao_pcm(pcm: bytes) -> str:
+    stream = DoubaoStream(sample_rate=16000)
+    latest = ""
+    try:
+        await stream.start()
+        await stream.send_pcm(pcm)
+        await stream.finish()
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            response = await stream.receive(timeout=min(15, max(0.1, deadline - time.monotonic())))
+            if response.text:
+                latest = response.text
+            if response.terminal:
+                if not response.valid_terminal:
+                    raise DoubaoError("protocol")
+                return latest
+        raise DoubaoError("timeout")
+    finally:
+        await stream.close()
+
+
+def _doubao_asr(audio_bytes: bytes, filename: str) -> dict[str, Any]:
+    try:
+        with wave.open(io.BytesIO(audio_bytes), "rb") as decoded:
+            if (decoded.getnchannels(), decoded.getsampwidth(), decoded.getframerate()) == (1, 2, 16000) and decoded.getnframes() <= 30 * 16000:
+                pcm = decoded.readframes(decoded.getnframes())
+                if not pcm or len(pcm) != decoded.getnframes() * 2:
+                    raise ValueError("invalid or empty PCM16 WAV")
+                text = asyncio.run(_recognize_doubao_pcm(pcm))
+                return normalize_asr_result(DOUBAO_CHANNEL, text, text, {"engine": "doubao-web", "experimental": True, "completion": "SessionFinished"})
+    except (wave.Error, EOFError):
+        pass
+    from chatvoice.asr_chunks import transcribe_file
+    source = _write_upload_to_temp(audio_bytes, filename)
+    try:
+        result = transcribe_file(source, lambda chunk, index: _doubao_asr(chunk, f"doubao-{index}.wav"))
+        return normalize_asr_result(DOUBAO_CHANNEL, result["raw_text"], result["corrected_text"], {"engine": "doubao-web", "experimental": True, "chunks": result["chunks"]})
+    finally:
+        _cleanup_asr_temp_file(source)
+
+
 def transcribe_audio_bytes(channel: str, audio_bytes: bytes, filename: str, correct: bool = True) -> dict[str, Any]:
     if not audio_bytes:
         raise ValueError("empty audio upload")
@@ -3323,6 +3370,8 @@ def transcribe_audio_bytes(channel: str, audio_bytes: bytes, filename: str, corr
         result = _stub_asr(audio_bytes, filename)
     elif actual == "api-server":
         result = _api_server_asr(audio_bytes, filename)
+    elif actual == DOUBAO_CHANNEL:
+        result = _doubao_asr(audio_bytes, filename)
     elif actual == "funasr-gpu":
         result = _funasr_gpu_asr(audio_bytes, filename)
     elif actual == "funasr-cpu":
@@ -3358,6 +3407,8 @@ class AsrStreamSession:
         self.selected_channel = channel or DEFAULT_ASR_CHANNEL
         self.fallback_reason: str | None = None
         self.sample_rate = self._validate_sample_rate(16000 if sample_rate is None else sample_rate)
+        if self.channel == DOUBAO_CHANNEL and self.sample_rate != 16000:
+            raise ValueError("Doubao web ASR requires sample_rate=16000")
         self.chunk_seconds = self._validate_chunk_seconds(chunk_seconds)
         self.max_connection_seconds = max(GUEST_ASR_STREAM_SECONDS, int(max_connection_seconds))
         self.buffer = bytearray()
@@ -3595,8 +3646,11 @@ async def _finish_asr_stream_at_limit(client: WebSocket, session: AsrStreamSessi
 
 
 async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selected: str) -> AsrStreamSession | None:
-    """Serve one live Plan route, returning a local session only before cloud text is shown."""
-    plan: PlanStream | None = None
+    """Serve a native cloud route; only auto Plan may recover locally before text."""
+    cloud_channel = session.channel
+    is_plan = cloud_channel == PLAN_CHANNEL
+    cloud_engine = "volcengine-ws" if is_plan else "doubao-web"
+    plan: PlanStream | DoubaoStream | None = None
     incoming: asyncio.Task | None = None
     upstream: asyncio.Task | None = None
     accepted_text = False
@@ -3610,12 +3664,12 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
 
     async def open_window() -> None:
         nonlocal plan, upstream, started
-        plan = PlanStream(_ASR_ROUTER.settings, sample_rate=session.sample_rate)
+        plan = PlanStream(_ASR_ROUTER.settings, sample_rate=session.sample_rate) if is_plan else DoubaoStream(sample_rate=session.sample_rate)
         first = await plan.start()
         if first.terminal:
             raise PlanError("protocol")
         started = time.monotonic()
-        _record_asr_started(PLAN_CHANNEL)
+        _record_asr_started(cloud_channel)
         upstream = asyncio.create_task(plan.receive(timeout=15))
 
     async def emit(text: str, *, final: bool) -> None:
@@ -3627,16 +3681,17 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
         elif not final:
             return
         result_index += 1
-        result = normalize_asr_result(PLAN_CHANNEL, current_text, current_text, {
-            "engine": "volcengine-ws", "selected_channel": selected,
-            "actual_channel": PLAN_CHANNEL, "fallback_reason": None,
+        result = normalize_asr_result(cloud_channel, current_text, current_text, {
+            "engine": cloud_engine, "selected_channel": selected,
+            "actual_channel": cloud_channel, "fallback_reason": None,
         })
         result["stream"] = {
             "chunk_index": result_index, "revision": result_index,
             "revision_scope": "window", "replace": True, "final": final,
             "sample_rate": session.sample_rate, "window_index": session.window_index,
         }
-        result["board_event"].update({"phase": "final" if final else "partial", "source_type": "asr.stream.volcengine-plan", "item_id": f"asr-plan-{session.window_index}"})
+        item_id = f"asr-plan-{session.window_index}" if is_plan else f"asr-{cloud_channel}-{session.window_index}"
+        result["board_event"].update({"phase": "final" if final else "partial", "source_type": f"asr.stream.{cloud_channel}", "item_id": item_id})
         await client.send_json({"demo_event": "asr.stream.result", "result": result, "board_event": result["board_event"]})
 
     try:
@@ -3652,8 +3707,9 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
                 if response.terminal:
                     if not closing or not response.valid_terminal:
                         raise PlanError("protocol")
-                    _ASR_ROUTER.mark_available(speech_verified=bool(current_text.strip()))
-                    _record_asr_success(PLAN_CHANNEL, round((time.monotonic() - started) * 1000), len(current_text))
+                    if is_plan:
+                        _ASR_ROUTER.mark_available(speech_verified=bool(current_text.strip()))
+                    _record_asr_success(cloud_channel, round((time.monotonic() - started) * 1000), len(current_text))
                     await plan.close()
                     plan = None
                     if closing == "finish":
@@ -3751,11 +3807,12 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
     except ValueError:
         await client.send_json({"demo_event": "asr.stream.error", "message": "音频帧或录音时长超出限制；请新建会议继续。"})
         return None
-    except PlanError as exc:
+    except (PlanError, DoubaoError) as exc:
         reason = exc.reason
-        _ASR_ROUTER.mark_failure(reason)
-        _record_asr_error(PLAN_CHANNEL, PlanError(reason))
-        if selected == "auto" and not accepted_text:
+        if is_plan:
+            _ASR_ROUTER.mark_failure(reason)
+        _record_asr_error(cloud_channel, exc)
+        if is_plan and selected == "auto" and not accepted_text:
             local = AsrStreamSession(channel="funasr-gpu", sample_rate=session.sample_rate,
                                      chunk_seconds=session.chunk_seconds, max_connection_seconds=session.max_connection_seconds)
             local.total_pcm_bytes = session.total_pcm_bytes + len(queued)
@@ -3776,7 +3833,7 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
                                     "sample_rate": session.sample_rate, "chunk_seconds": session.chunk_seconds,
                                     "max_connection_seconds": session.max_connection_seconds})
             return local
-        await client.send_json({"demo_event": "asr.stream.error", "channel": PLAN_CHANNEL, "fallback_reason": reason,
+        await client.send_json({"demo_event": "asr.stream.error", "channel": cloud_channel, "fallback_reason": reason,
                                 "message": "云端识别中断；已显示的文字已保留。请新建会议继续录音或选择本地通道重试。"})
         return None
     finally:
@@ -3860,7 +3917,7 @@ async def asr_stream(client: WebSocket) -> None:
                         "max_connection_seconds": max_connection_seconds,
                         "context_seconds": ASR_STREAM_CONTEXT_SECONDS,
                     })
-                    if session.channel == PLAN_CHANNEL:
+                    if session.channel in {PLAN_CHANNEL, DOUBAO_CHANNEL}:
                         replacement = await _run_plan_stream(client, session, route.selected)
                         if replacement is None:
                             break

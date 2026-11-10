@@ -75,7 +75,7 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 
 | 字段 | 默认值 | 用途 |
 | --- | --- | --- |
-| `CHATVOICE_ASR_CHANNEL` | `auto` | 服务端初始偏好；可选 `auto`、`volcengine-plan`、`api-server`、`funasr-gpu`、`funasr-cpu`、`stub-local` |
+| `CHATVOICE_ASR_CHANNEL` | `auto` | 服务端初始偏好；可选 `auto`、`volcengine-plan`、`doubao-web`（实验）、`api-server`、`funasr-gpu`、`funasr-cpu`、`stub-local` |
 | `CHATVOICE_ASR_PLAN_TRANSPORT` | `volcengine-ws` | Agent Plan 原生双向 WebSocket 协议；仅允许此值 |
 | `CHATVOICE_ASR_PLAN_BASE` | 官方 Agent Plan ASR WS 地址 | 仅允许官方 `/api/v3/plan/sauc/bigmodel_async` 入口，不跟随重定向 |
 | `CHATVOICE_ASR_PLAN_API_KEY` | 空 | 独立的 Agent Plan ASR 密钥，不借用 TTS、文本或 HTTP ASR 密钥 |

@@ -26,7 +26,11 @@ Account and guest data do not automatically migrate between modes. Sending audio
 3. Pause and let the current recognition window commit; resuming continues the same meeting.
 4. Starting locks the mode permanently for this meeting. Finish and wait for the last recognition result; in recording-and-transcription, also wait for the audio-save confirmation before replay/download.
 
-Before cloud text has been shown, Auto may recover bounded unconfirmed audio through local FunASR GPU. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel reports its own failure. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.
+Use **top-right menu → Settings → speech recognition backend** to select local **FunASR GPU**, **Volcengine Agent Plan**, or **Doubao web ASR (experimental)**. The same browser preference applies to audio import; it does not change another user's choice or the server default. Selection is locked while recording, paused, finishing or importing. Switch after completion, before starting a new recording.
+
+Doubao needs no account API key, but sends audio to Doubao's servers. It uses a normal web visitor and an unofficial speech protocol that may change or become unavailable; it does not guarantee low latency, long-term stability, timestamps or diarization. Recording audio is sent once per commit window, with explicit final-result and session-completion checks rather than cumulative replay. Merely opening Settings never probes Doubao or sends audio. Availability is established by the actual recognition request.
+
+Auto still routes only between Agent Plan and local FunASR GPU; it never silently selects Doubao. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through local FunASR GPU. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel reports its own failure. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.
 
 Edit or refresh the title, add tags, and open saved history. Copying a transcript does not export raw audio. Clearing, creating or deleting an active meeting interrupts recording resources; confirm that you intend to discard the active state.
 

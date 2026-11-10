@@ -120,6 +120,30 @@ test('Cached health reading bounds body consumption and clears its timer', async
   assert.equal(app.timers.size, 0);
 });
 
+test('Doubao selection explains its own experimental cloud boundary without a Plan key gate', () => {
+  const app = harness();
+  app.element('asr-channel').value = 'doubao-web';
+  app.run(`renderAsrRouteStatus({ selected: 'doubao-web', actual: 'doubao-web', plan: { configured: false, state: 'unknown' } })`);
+  const status = app.element('asr-route-status').textContent;
+  assert.match(status, /实际 doubao-web/);
+  assert.match(status, /豆包.*实验/);
+  assert.match(status, /无需 API Key/);
+  assert.doesNotMatch(status, /Agent Plan.*等待配置/);
+});
+
+test('Provider choice is locked during capture/import and unlocks after completion', () => {
+  const app = harness();
+  for (const state of ['connecting', 'recording', 'paused', 'finishing']) {
+    app.run(`recorderState = '${state}'; updateAudioRetentionUi()`);
+    assert.equal(app.element('asr-channel').disabled, true, state);
+    assert.match(app.element('asr-channel-hint').textContent, /结束后/);
+  }
+  app.run(`recorderState = 'ended'; updateAudioRetentionUi()`);
+  assert.equal(app.element('asr-channel').disabled, false);
+  app.run(`meetingImportRunning = true; updateAudioRetentionUi()`);
+  assert.equal(app.element('asr-channel').disabled, true);
+});
+
 for (const interaction of ['reopen', 'change-selection']) {
   test(`Successful probe rereads current health after ${interaction} during its POST`, async () => {
     const app = harness();

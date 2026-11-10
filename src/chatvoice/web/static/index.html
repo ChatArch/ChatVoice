@@ -1190,11 +1190,12 @@
   <dialog id="settings-dialog">
     <form class="settings-card" method="dialog">
       <header><h2>识别设置</h2><button class="close-dialog" value="close" aria-label="关闭">×</button></header>
-      <label for="asr-channel">实时转写通道</label>
+      <label for="asr-channel">语音识别后端</label>
       <select id="asr-channel"><option value="auto">读取服务端配置中…</option></select>
+      <p id="asr-channel-hint">开始前可切换本地 FunASR、火山 Agent Plan 或豆包网页 ASR（实验）；选择也用于音频导入。</p>
       <p id="asr-route-status" role="status">正在读取实际识别通道…</p>
       <button class="token-button" id="probe-asr-plan" type="button">主动探测 Agent Plan</button>
-      <p>自动模式优先尝试已获使用许可的 Agent Plan；不可用时使用本地 FunASR GPU。主动探测会发送一小段合成静音，仅能验证套餐功能回执，不能验证真实语音识别质量。</p>
+      <p>自动模式仍优先使用 Agent Plan，不可用时使用本地 FunASR GPU。豆包需手动选择，无需 API Key，音频发送到豆包服务端；非官方网页协议可能失效，不参与自动回退。主动探测仅检查 Agent Plan，会发送一小段合成静音，不代表语音识别质量。</p>
       <section class="api-key-config" aria-labelledby="api-key-config-title">
         <h3 id="api-key-config-title">服务端 API Key</h3>
         <p>这里显示密钥配置状态，不在浏览器保存或提交密钥明文。服务端配置统一走 ChatEnv：Agent Plan ASR 使用 <code>CHATVOICE_ASR_PLAN_API_KEY</code>，HTTP ASR 使用 <code>CHATVOICE_ASR_API_KEY</code>，两者分别配置；独立系统音色使用 <code>CHATVOICE_TTS_API_KEY</code> 和完整 TTS 配置；旧 TTS 与 realtime 使用 ChatVoice Token Plan <code>CHATVOICE_OPENAI_API_KEY</code>（必须是 <code>sk-sp...</code>）；summarize/polish 可单独使用 CRS <code>CHATVOICE_MEETING_NOTES_PROVIDER</code> / <code>CHATVOICE_MEETING_NOTES_CRS_PROFILE</code>。</p>
@@ -1572,6 +1573,10 @@
 
     function updateAudioRetentionUi() {
       const active = ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState);
+      $('asr-channel').disabled = active || meetingCaptureStarting || meetingCaptureFinalizing || meetingImportRunning;
+      $('asr-channel-hint').textContent = $('asr-channel').disabled
+        ? '当前录音或导入进行中，结束后可切换识别后端；不会中途改源。'
+        : '开始前可切换本地 FunASR、火山 Agent Plan 或豆包网页 ASR（实验）；选择也用于音频导入。';
       const modeSelectable = !meetingModeLocked && meetingCaptureState === 'blank';
       $('quick-new-meeting').disabled = meetingCreationRunning || meetingCaptureStarting || meetingCaptureFinalizing || retainedAudioSaving || recorderState === 'finishing';
       $('audio-retention-mode').disabled = active || !modeSelectable || meetingCaptureStarting || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || storageMode !== 'account';
@@ -4995,13 +5000,18 @@
     function renderAsrRouteStatus(route) {
       const selected = $('asr-channel').value || 'auto';
       const actual = route.actual || selected;
+      if (selected === 'doubao-web') {
+        $('asr-route-status').textContent = `所选 ${selected}；实际 ${actual}；豆包网页实验通道，无需 API Key；音频发送豆包，实际可用性以本次识别结果为准。`;
+        if (!['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) $('channel-label').textContent = '豆包网页 ASR（实验）';
+        return;
+      }
       const reason = route.fallback_reason;
       const states = { unknown: '尚未探测', healthy: '可用', unavailable: '暂不可用', stale: '缓存待刷新' };
       const state = states[route.plan?.state] || '状态未知';
       const configured = route.plan && route.plan.configured ? '配置齐全' : '等待配置';
       const explanation = reason ? `；原因 ${reason}。请检查 Agent Plan 套餐、权限或网络，或选择固定本地通道。` : '';
       $('asr-route-status').textContent = `所选 ${selected}；实际 ${actual}；Agent Plan ${configured}、${state}${explanation}`;
-      $('channel-label').textContent = actual;
+      if (!['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) $('channel-label').textContent = actual;
     }
 
     async function refreshAsrRouteStatus() {

@@ -75,7 +75,7 @@ Copilot explicitly requests `max_tokens=384` and checks SSE line/event/aggregate
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `CHATVOICE_ASR_CHANNEL` | `auto` | Initial server preference: `auto`, `volcengine-plan`, `api-server`, `funasr-gpu`, `funasr-cpu` or `stub-local` |
+| `CHATVOICE_ASR_CHANNEL` | `auto` | Initial server preference: `auto`, `volcengine-plan`, experimental `doubao-web`, `api-server`, `funasr-gpu`, `funasr-cpu` or `stub-local` |
 | `CHATVOICE_ASR_PLAN_TRANSPORT` | `volcengine-ws` | Native bidirectional Agent Plan WebSocket transport; only this value is accepted |
 | `CHATVOICE_ASR_PLAN_BASE` | Official Agent Plan ASR WS endpoint | Only the official `/api/v3/plan/sauc/bigmodel_async` path is accepted; redirects are disabled |
 | `CHATVOICE_ASR_PLAN_API_KEY` | Empty | Dedicated Agent Plan ASR key; no borrowing from TTS, text or HTTP ASR |

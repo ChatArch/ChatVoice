@@ -9,7 +9,7 @@ description = "ChatArch voice recording, transcription, and meeting-notes toolki
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-license-files = ["LICENSE", "third_party/Backchannel-COPILOT-NOTICE.md"]
+license-files = ["LICENSE", "third_party/Backchannel-COPILOT-NOTICE.md", "third_party/WeChat-ASR-Bridge-NOTICE.md"]
 dependencies = ["click>=8.0,<9.0", "chatstyle>=0.2.0,<0.3.0", "chatenv>=0.2.11,<0.3.0", "ChatLogin>=0.2.0,<0.3.0", "websocket-client>=1.9,<2.0"]
 authors = [{name = "ChatArch", email = "rex@chatarch.org"}]
 keywords = ["chatvoice", "chatarch", "cli"]

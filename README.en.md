@@ -31,6 +31,8 @@ Installation neither starts a service nor downloads GPU models. The quick start 
 
 ## Capabilities
 
+The development branch adds **Settings → speech recognition backend** for comparing local FunASR, Volcengine Agent Plan and experimental Doubao web ASR in the same recorder/import workflow. Doubao needs no account API key, sends audio to Doubao and relies on an unofficial protocol that may change. The existing Auto default/fallback policy is unchanged. See the [web guide](docs/web-guide.en.md). This is available in a subsequent release containing this change.
+
 - Meeting recording, live transcription, pause/resume, titles, tags and history. Audio is discarded by default; account users may explicitly retain recordings for owner-protected playback and download.
 - A blank meeting has exactly two routes: recognition-only discards source audio with no replay; signed-in users may choose recording + recognition to retain and replay this meeting. First start locks the route permanently. Import requires login, always retains the source for replay, and supports files up to 128 MiB (over 12 MiB uses sequential 30-second ASR windows).
 - Summary generation, direct editing, conversation-based refinement and undo.

@@ -10,7 +10,7 @@ from typing import Callable, Mapping
 PLAN_CHANNEL = "volcengine-plan"
 PLAN_ENDPOINT = "wss://openspeech.bytedance.com/api/v3/plan/sauc/bigmodel_async"
 PLAN_RESOURCE = "volc.seedasr.sauc.duration"
-CHANNELS = {"auto", PLAN_CHANNEL, "funasr-gpu", "funasr-cpu", "api-server", "stub-local"}
+CHANNELS = {"auto", PLAN_CHANNEL, "doubao-web", "funasr-gpu", "funasr-cpu", "api-server", "stub-local"}
 FAILURE_REASONS = {"configuration", "permission", "entitlement", "authentication", "quota", "network", "timeout", "protocol"}
 
 
