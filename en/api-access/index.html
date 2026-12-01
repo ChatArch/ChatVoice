@@ -1675,7 +1675,7 @@
 </tr>
 </tbody>
 </table>
-<p>Meeting writes return <code>meeting_mode</code>, <code>mode_locked</code> and <code>capture_state</code>; legacy <code>audio_retention</code> still maps to the two modes, and omitted mode fields preserve the current choice. Explicit reverse mutation after lock returns 409. Details also include <code>audio_assets</code> and read-only <code>audio_generation</code>. Recognition-only has no audio asset/replay. Recording uploads validate both capture ownership and generation; stale uploads after clear return 409.</p>
+<p>Meeting writes return <code>meeting_mode</code>, <code>mode_locked</code> and <code>capture_state</code> (<code>mode_locked</code> is false for a blank meeting and true once capture starts or content exists); legacy <code>audio_retention</code> still maps to the two modes, and omitted mode fields preserve the current choice. Explicit reverse mutation after lock returns 409. Details also include <code>audio_assets</code> and read-only <code>audio_generation</code>. Recognition-only has no audio asset/replay. Recording uploads validate both capture ownership and generation; stale uploads after clear return 409.</p>
 <p>Import requires an account, never overwrites a meeting, and returns a locked, finished recording + recognition meeting with replayable source. Even legacy <code>retain_audio=false</code> cannot downgrade it. Repeating a completed token returns the existing result; cancelled/failed tokens cannot silently recognize again. Empty files return 400, size limits 413, invalid container/MIME 415, conflicts/cancellation 409, invalid model output 502, storage failure 503, and ASR timeout 504. Failures create no half-finished meeting.</p>
 <h2 id="text">Text processing<a class="headerlink" href="#text" title="Permanent link">&para;</a></h2>
 <table>
@@ -1776,6 +1776,18 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>GET /api/channels</code></td>
+<td>Every model channel: capability, kind (<code>api</code>/<code>local</code>), provider, model, health (<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>, from real calls only), automatic routing order and whether it is active; no secrets</td>
+</tr>
+<tr>
+<td><code>GET /api/voice-library</code></td>
+<td>Voice library: engines, voices, play/download URLs for each voice's 3 clips, original files, duration and sample rate, which voices can be synthesized, default voice, whole-release zip (<code>bundle_url</code>); <code>available: false</code> before import</td>
+</tr>
+<tr>
+<td><code>GET /api/voice-library/audio/{path}</code></td>
+<td>Read-only listening clips (only files listed in the manifest), Range supported; <code>?download=1</code> downloads as an attachment</td>
+</tr>
 <tr>
 <td><code>GET /api/asr/channels</code></td>
 <td>Available recognition channels</td>
