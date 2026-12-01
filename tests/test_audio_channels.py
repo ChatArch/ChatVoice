@@ -1,7 +1,4 @@
 """Audio selection is explicit and local-clone availability stays truthful."""
-import asyncio
-import json
-
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -83,3 +80,32 @@ def test_ready_local_job_records_positive_health(flows_app, monkeypatch):
             assert (await client.get("/api/voice-clone/jobs/local")).status_code == 200
             assert flows_app._CHANNEL_HEALTH.view("voice-clone-sidecar")["state"] == "available"
     run_flow(scenario())
+
+
+def test_catalog_keeps_partial_independent_channel_selected_when_legacy_is_ready(app_module, monkeypatch):
+    monkeypatch.setenv("CHATVOICE_TTS_API_KEY", "")
+    monkeypatch.setitem(app_module._CHATVOICE_ENV, "CHATVOICE_TTS_API_KEY", "")
+    monkeypatch.setattr(app_module, "_token_plan_ready", lambda: True)
+    calls = []
+    monkeypatch.setattr(app_module, "_legacy_tts_blocking", lambda *_: calls.append("legacy"))
+    client = TestClient(app_module.app)
+    catalog = client.get("/api/audio/channels").json()
+    channels = {item["id"]: item for item in catalog["channels"]}
+    assert catalog["default_channel"] == "tts-api"
+    assert channels["tts-api"]["selectable"] is False
+    assert channels["tts-api"]["reason"]
+    assert channels["tts-token-plan"]["selectable"] is True
+    for payload in ({"text": "test"}, {"text": "test", "channel": catalog["default_channel"]}):
+        response = client.post("/api/tts", json=payload)
+        assert response.status_code == 503, response.text
+    assert calls == [], "invalid independent configuration must never consume legacy credentials"
+
+
+def test_legacy_channel_voice_ids_labels_and_default_match_status(app_module, monkeypatch):
+    monkeypatch.setattr(app_module, "_tts_values", lambda: {})
+    catalog = app_module._audio_channels()
+    legacy = next(item for item in catalog["channels"] if item["id"] == "tts-token-plan")
+    status = app_module._tts_status()
+    assert catalog["default_channel"] == "tts-token-plan"
+    assert legacy["voices"] == status["voices"]
+    assert legacy["default_voice"] == status["default_voice"] == app_module.DEFAULT_VOICE

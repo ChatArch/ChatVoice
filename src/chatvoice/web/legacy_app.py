@@ -4291,8 +4291,9 @@ def _audio_channels() -> dict[str, Any]:
                         "requires_reference_text": False})
     entries.extend(_clone_channels())
     active = _tts_channel_id()
-    default = next((item["id"] for item in entries if item["id"] == active and item["selectable"]), None)
-    default = default or next((item["id"] for item in entries if item["selectable"]), active)
+    # A partial explicit configuration fails closed. Keep its channel selected
+    # so the user sees the problem instead of silently switching credentials.
+    default = active if any(item["id"] == active for item in entries) else next((item["id"] for item in entries if item["selectable"]), active)
     return {"default_channel": default, "channels": entries}
 
 
