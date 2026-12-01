@@ -1908,6 +1908,8 @@ def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request
     tags = _normalize_meeting_tags(record.tags)
     preview = " ".join(segment["text"] for segment in segments)[:120]
     content_started = bool(segments) or record.duration_seconds > 0
+    mode_locked = content_started or bool(record.summary_content.strip() or summary_chat_messages
+                                          or record.todo_markdown.strip() or record.todo_chat_messages)
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
         existing = connection.execute(
             "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
@@ -1921,8 +1923,13 @@ def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request
             requested_mode = legacy_mode
         if existing is not None:
             current_mode = existing["meeting_mode"]
-            if requested_mode is not None and bool(existing["mode_locked"]) and requested_mode != current_mode:
+            existing_locked = bool(existing["mode_locked"]) or any(
+                str(existing[name] or "").strip() not in {"", "[]"}
+                for name in ("summary_content", "summary_chat_json", "todo_markdown", "todo_chat_json")
+            )
+            if requested_mode is not None and existing_locked and requested_mode != current_mode:
                 raise HTTPException(status_code=409, detail="会议模式已锁定，不能切换纯识别与录音识别")
+            mode_locked = mode_locked or existing_locked
             selected_mode = requested_mode or current_mode
         else:
             selected_mode = requested_mode or "recognition"
@@ -1967,9 +1974,9 @@ def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request
                 preview,
                 int(selected_mode == "recording"),
                 selected_mode,
-                # Only recorded content (or capture start, which sets it itself) locks the mode;
-                # a blank meeting can switch "keep recording" on and off.
-                int(content_started),
+                # Saved notes/Todo lock the mode, but do not end a not-yet-started capture.
+                # A genuinely blank meeting can switch "keep recording" on and off.
+                int(mode_locked),
                 "finished" if content_started else "blank",
             ),
         )
@@ -2516,9 +2523,8 @@ async def voice_clone_status() -> JSONResponse:
         )
     payload["configured"] = True
     payload["status"] = "ready" if payload.get("ok") else "degraded"
-    if payload.get("ok"):
-        _CHANNEL_HEALTH.record_ok(VOICECLONE_CHANNEL_ID)
-    else:
+    # Reachability is not successful synthesis; completed jobs own positive health.
+    if not payload.get("ok"):
         _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "degraded")
     _VOICECLONE_LAST_STATUS.update({key: payload.get(key) for key in ("engine", "provider", "model_version", "device") if isinstance(payload.get(key), str)})
     return JSONResponse(payload)
@@ -3723,7 +3729,22 @@ async def _send_asr_stream_result(client: WebSocket, session: AsrStreamSession, 
             }
         )
         heartbeat_task = asyncio.create_task(_send_asr_processing_heartbeat(client, session, index, started, final))
-        result = await asyncio.to_thread(transcribe_audio_bytes, session.channel, wav_bytes, f"stream-chunk-{index}.wav", True)
+        while True:
+            try:
+                result = await asyncio.to_thread(transcribe_audio_bytes, session.channel, wav_bytes, f"stream-chunk-{index}.wav", True)
+                break
+            except (PlanError, ApiServerAsrError, FunasrUnavailableError) as exc:
+                if session.selected_channel != "auto":
+                    raise
+                order = _ASR_ROUTER.auto_order()
+                # Continue only forward: never replay a local revision through a
+                # recovered cloud channel, or retry experimental/manual routes.
+                following = [channel for channel in order[order.index(session.channel) + 1:]
+                             if channel == order[-1] or _ASR_ROUTER._skip_reason(channel) is None]
+                if not following:
+                    raise
+                session.fallback_reason = session.fallback_reason or exc.reason
+                session.channel = following[0]
     except Exception as exc:
         _record_asr_error(session.channel, exc)
         with suppress(Exception):
@@ -3974,7 +3995,7 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
             if recovery:
                 local.window_index += 1
                 await client.send_json({"demo_event": "asr.stream.done", "final": False, "rollover": True, "window_index": local.window_index})
-            await client.send_json({"demo_event": "asr.stream.started", "channel": next_channel, "selected_channel": "auto", "fallback_reason": reason,
+            await client.send_json({"demo_event": "asr.stream.started", "channel": local.channel, "selected_channel": "auto", "fallback_reason": reason,
                                     "sample_rate": session.sample_rate, "chunk_seconds": session.chunk_seconds,
                                     "max_connection_seconds": session.max_connection_seconds})
             return local

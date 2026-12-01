@@ -7,7 +7,7 @@ import subprocess
 def test_meeting_home_controller_completes_under_normal_suite():
     node = shutil.which('node')
     assert node, 'Node.js 22+ is required for frontend controller tests'
-    result = subprocess.run([node, str(Path(__file__).with_name('nonbrowser_meeting_home.cjs'))],
+    result = subprocess.run([node, '--test-reporter=tap', str(Path(__file__).with_name('nonbrowser_meeting_home.cjs'))],
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
     lines = result.stdout.splitlines()
