@@ -68,7 +68,7 @@ test('Choosing another voice in a dropdown swaps that section only', async () =>
 
 test('"用这个音色合成" switches to synthesis with that voice selected', async () => {
   const app = libraryApp();
-  app.run("renderTtsVoices({ tts: { voices: [{ id: 'zh_male_m191_uranus_bigtts', label: '云舟 2.0 · 男声' }, { id: 'zh_female_vv_uranus_bigtts', label: 'VV 女声' }], default_voice: 'zh_male_m191_uranus_bigtts' } })");
+  app.run("renderTtsVoices({ tts: { configured: true, voices: [{ id: 'zh_male_m191_uranus_bigtts', label: '云舟 2.0 · 男声' }, { id: 'zh_female_vv_uranus_bigtts', label: 'VV 女声' }], default_voice: 'zh_male_m191_uranus_bigtts' } })");
   app.run("switchProductView('library')");
   await app.settle(() => app.element('library-grid').innerHTML.includes('library-engine'));
   app.run("useLibraryVoice('zh_female_vv_uranus_bigtts', 'VV 女声')");

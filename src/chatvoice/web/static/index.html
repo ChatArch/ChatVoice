@@ -406,15 +406,15 @@
     .studio-label { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 8px; }
     .studio-label span { font-size: 13px; font-weight: 600; }
     .studio-label small { color: var(--text-3); font-size: 12px; }
-    .voice-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-    .voice-card { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-align: left; }
-    .voice-card:hover { border-color: var(--border-strong); }
-    .voice-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .voice-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 700; }
-    .clone-voice-card .voice-avatar { background: var(--rec-soft); color: var(--rec); }
-    .voice-card strong { display: block; font-size: 13.5px; font-weight: 600; }
-    .voice-card small { display: block; color: var(--text-3); font-size: 12px; }
-    .voice-check { display: none; }
+    .studio-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+    .studio-select-field { min-width: 0; }
+    .studio-select-field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    .studio-select-field select { width: 100%; min-width: 0; max-width: 100%; min-height: 44px; padding: 9px 32px 9px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); text-overflow: ellipsis; }
+    .studio-select-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .studio-channel-detail { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; margin: 9px 0 16px; }
+    .studio-channel-detail p { flex: 1; min-width: 0; margin: 0; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
+    #clone-reference-text { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; padding: 10px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); resize: vertical; }
+    @media (max-width: 600px) { .studio-selectors { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
     .voice-note { margin: 8px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-size: 12.5px; }
     .voice-note.ok { background: var(--ok-soft); color: var(--ok); }
     .format-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--surface-2); }
@@ -1093,7 +1093,7 @@
         <div>
           <p class="studio-kicker">语音合成</p>
           <h1>语音合成</h1>
-          <p>选音色，输入文字，生成后试听或下载。</p>
+          <p>选渠道和音色，输入文字，生成后试听或下载。</p>
         </div>
         <span class="studio-model-badge" id="tts-model-badge">TTS</span>
       </header>
@@ -1102,12 +1102,17 @@
         <section class="studio-card studio-composer" aria-labelledby="tts-composer-title">
           <header class="studio-card-header"><h2 id="tts-composer-title">生成</h2><span class="studio-step">01</span></header>
 
-          <div class="studio-label"><span>音色</span><button class="link-button" id="open-library-from-studio" type="button">去音色库试听</button></div>
-          <div class="voice-options" id="voice-options">
-            <button class="voice-card clone-voice-card" id="clone-voice-card" data-voice="clone" type="button">
-              <span class="voice-avatar">●</span><span><strong>克隆声音</strong><small id="clone-source-status">上传或录一段参考音</small></span><i class="voice-check"></i>
-            </button>
+          <div class="studio-selectors">
+            <div class="studio-select-field">
+              <label for="audio-channel">音频渠道</label>
+              <select id="audio-channel" aria-describedby="audio-channel-status"><option value="">正在读取渠道…</option></select>
+            </div>
+            <div class="studio-select-field">
+              <label for="tts-voice-select">音色</label>
+              <select id="tts-voice-select"><option value="">先选择渠道</option></select>
+            </div>
           </div>
+          <div class="studio-channel-detail"><p id="audio-channel-status" role="status">正在读取渠道…</p><button class="link-button" id="open-library-from-studio" type="button">去音色库试听</button></div>
           <p class="voice-note" id="system-key-status" hidden></p>
 
           <div id="system-format-row">
@@ -1129,7 +1134,7 @@
               <div class="clone-field"><label for="clone-duration-factor">语速</label><select id="clone-duration-factor"><option value="1">正常</option><option value="0.85">慢一点</option><option value="1.15">快一点</option></select></div>
               <button class="clone-submit secondary" id="record-clone-reference" type="button">录参考音</button>
             </div>
-            <label class="clone-consent-row"><input id="clone-consent" type="checkbox" /> <span>我已获得声音本人授权</span></label>
+            <label class="clone-consent-row"><input id="clone-consent" type="checkbox" /> <span id="clone-consent-label">我已获得声音本人授权</span></label>
             <audio class="clone-reference-preview" id="clone-reference-preview" controls preload="metadata" hidden></audio>
             <div class="clone-progress" id="clone-progress" hidden><span id="clone-progress-bar"></span></div>
             <p class="clone-help" id="clone-help">参考音只在本页使用，不会保存。</p>
@@ -1539,6 +1544,12 @@
     let selectedTtsVoice = '';
     let selectedTtsFormat = 'mp3';
     let voiceSource = 'system';
+    let audioChannels = [];
+    let selectedAudioChannel = '';
+    let audioSelectionEpoch = 0;
+    let ttsRequestController = null;
+    let generatedAudioVoice = '';
+    let cloneStatusRequest = 0;
     let systemTtsKeyConfigured = false;
     let ttsAudioUrl = null;
     let generatedAudioExtension = 'mp3';
@@ -1551,8 +1562,10 @@
     let cloneRecorderStream = null;
     let cloneRecorderChunks = [];
     let cloneJobPollTimer = null;
+    let activeCloneJobId = null;
     let cloneGenerating = false;
     let cloneGenerationEpoch = 0;
+    let cloneCaptureEpoch = 0;
     let ttsGenerating = false;
     let meetingTitleMode = 'default';
     let titleGenerationAttempted = false;
@@ -2026,18 +2039,116 @@
     }
 
     function selectTtsVoice(voice) {
-      if (voice === 'clone') {
-        voiceSource = 'clone';
+      if (voice === 'clone' && currentAudioChannel()?.capability !== 'voiceclone') {
+        const clone = audioChannels.find((item) => item.capability === 'voiceclone' && item.kind === 'api' && item.selectable)
+          || audioChannels.find((item) => item.capability === 'voiceclone' && item.selectable)
+          || audioChannels.find((item) => item.capability === 'voiceclone');
+        if (clone) { selectAudioChannel(clone.id); return; }
+        voiceSource = 'clone'; // Older status payloads keep the local clone route usable.
       } else {
-        voiceSource = 'system';
+        const channel = currentAudioChannel();
+        if (channel && !channel.voices.some((item) => item.id === voice)) return;
+        if (voice !== selectedTtsVoice) invalidateAudioSelection();
+        voiceSource = channel?.capability === 'voiceclone' || voice === 'clone' ? 'clone' : 'system';
         selectedTtsVoice = voice;
       }
-      document.querySelectorAll('.voice-card').forEach((card) => card.classList.toggle('active', card.dataset.voice === voice));
+      $('tts-voice-select').value = voice;
       $('system-format-row').hidden = voiceSource !== 'system';
       $('clone-panel').hidden = voiceSource !== 'clone';
-      $('system-key-status').hidden = voiceSource !== 'system' || systemTtsKeyConfigured;
-      $('synthesize-voice').innerHTML = voiceSource === 'clone' ? '用克隆声音生成' : '生成';
+      $('studio-compare').hidden = voiceSource === 'clone';
+      resetVoiceButtonLabel();
       updateVoiceSubmitState();
+    }
+
+    function currentAudioChannel() {
+      return audioChannels.find((item) => item.id === selectedAudioChannel) || null;
+    }
+
+    function invalidateAudioSelection() {
+      stopCloneReferenceRecording();
+      releaseCloneJob();
+      audioSelectionEpoch += 1;
+      cloneGenerationEpoch += 1;
+      clearTimeout(cloneJobPollTimer);
+      cloneJobPollTimer = null;
+      cloneGenerating = false;
+      ttsRequestController?.abort();
+      ttsRequestController = null;
+      ttsGenerating = false;
+      compareEpoch += 1;
+      $('compare-generate').disabled = false;
+    }
+
+    function cloneChannelReady() {
+      const channel = currentAudioChannel();
+      if (channel?.capability === 'voiceclone') return Boolean(channel.selectable && (channel.kind === 'api' || (localVoiceCloneStatus?.configured && localVoiceCloneStatus?.ok)));
+      return Boolean(localVoiceCloneStatus?.configured && localVoiceCloneStatus?.ok);
+    }
+
+    function selectAudioChannel(id) {
+      const channel = audioChannels.find((item) => item.id === id);
+      if (!channel) return;
+      if (id !== selectedAudioChannel) {
+        invalidateAudioSelection();
+        $('clone-consent').checked = false;
+        compareSelection = new Set();
+        compareUrls.forEach((url) => URL.revokeObjectURL(url));
+        compareUrls = [];
+        $('compare-results').innerHTML = '';
+        $('compare-status').textContent = '';
+      }
+      selectedAudioChannel = id;
+      $('audio-channel').value = id;
+      voiceSource = channel.capability === 'voiceclone' ? 'clone' : 'system';
+      const voices = Array.isArray(channel.voices) ? channel.voices : [];
+      if (!voices.some((item) => item.id === selectedTtsVoice)) selectedTtsVoice = voices.find((item) => item.id === channel.default_voice)?.id || voices[0]?.id || '';
+      const select = $('tts-voice-select');
+      select.querySelectorAll('option').forEach((item) => item.remove());
+      (voices.length ? voices : [{ id: '', label: channel.reason || '没有可用音色' }]).forEach((voice) => {
+        const option = document.createElement('option');
+        option.value = voice.id;
+        option.textContent = voice.label;
+        select.appendChild(option);
+      });
+      select.value = selectedTtsVoice;
+      select.disabled = !channel.selectable || voices.length < 2;
+      systemTtsKeyConfigured = Boolean(channel.selectable && channel.capability === 'tts');
+      const healthLabels = { available: '可用', failed: '调用异常', unverified: '未验证', unconfigured: '未配置', unintegrated: '未接入' };
+      const detail = channel.reason || (channel.capability === 'voiceclone' ? '上传参考音后生成' : `${voices.length} 个音色`);
+      $('audio-channel-status').textContent = [channel.provider, channel.model, detail, healthLabels[channel.health?.state]].filter(Boolean).join(' · ');
+      $('tts-model-badge').textContent = channel.model || 'TTS';
+      $('system-key-status').textContent = channel.reason || '当前渠道暂不可用';
+      $('system-key-status').hidden = Boolean(channel.selectable);
+      $('system-format-row').hidden = voiceSource !== 'system';
+      $('clone-panel').hidden = voiceSource !== 'clone';
+      $('clone-consent-label').textContent = channel.kind === 'api'
+        ? `我已获得声音本人授权，同意将参考音发送至${channel.provider}进行本次合成`
+        : '我已获得声音本人授权，同意使用本地服务生成';
+      $('studio-compare').hidden = voiceSource === 'clone';
+      if (!cloneGenerating) $('clone-help').textContent = cloneReferenceBlob ? `参考音：${cloneReferenceName} · ${humanBytes(cloneReferenceBlob.size)}` : '上传或录 10–20 秒参考音，生成结果可试听和下载。';
+      renderCompareVoices(voiceSource === 'system' && channel.selectable ? voices : []);
+      resetVoiceButtonLabel();
+      updateVoiceSubmitState();
+    }
+
+    function renderAudioChannels(payload) {
+      if (!payload || !Array.isArray(payload.channels)) return;
+      audioChannels = payload.channels.map((item) => ({ ...item, voices: Array.isArray(item.voices) ? item.voices : [] }));
+      const select = $('audio-channel');
+      select.querySelectorAll('option').forEach((item) => item.remove());
+      audioChannels.forEach((channel) => {
+        const option = document.createElement('option');
+        option.value = channel.id;
+        const label = channel.capability === 'voiceclone' ? channel.label : channel.provider || channel.label;
+        option.textContent = `${label} · ${channel.kind === 'local' ? '本地' : 'API'}${channel.selectable ? '' : '（' + (channel.reason || '未配置') + '）'}`;
+        // Unavailable channels stay selectable for their visible explanation, never for generation.
+        select.appendChild(option);
+      });
+      const next = audioChannels.find((item) => item.id === selectedAudioChannel)
+        || audioChannels.find((item) => item.id === payload.default_channel)
+        || audioChannels.find((item) => item.selectable)
+        || audioChannels[0];
+      if (next) selectAudioChannel(next.id);
     }
 
     function selectedVoiceId() {
@@ -2465,43 +2576,58 @@
 
     async function synthesizeVoice() {
       if (voiceSource === 'clone') { await createClonedVoice(); return; }
-      if (!systemTtsKeyConfigured) { showToast('系统音色未配置'); return; }
+      if (!systemTtsKeyConfigured) { showToast(currentAudioChannel()?.reason || '当前渠道暂不可用'); return; }
       const text = $('tts-text').value.trim();
       const voice = selectedVoiceId();
       if (!text) { showToast('请先输入要生成的文字'); return; }
       if (!voice || ttsGenerating) return;
+      const channel = currentAudioChannel();
+      const channelId = selectedAudioChannel;
+      const format = selectedTtsFormat;
+      const label = channel?.voices.find((item) => item.id === voice)?.label || voice;
+      const epoch = audioSelectionEpoch;
+      const controller = new AbortController();
+      ttsRequestController = controller;
       ttsGenerating = true;
-      $('synthesize-voice').disabled = true;
+      updateVoiceSubmitState();
       $('synthesize-voice').textContent = '正在生成…';
       $('result-empty').textContent = '正在把文字转换成声音…';
       try {
         const response = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, voice, format: selectedTtsFormat }),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+          body: JSON.stringify({ text, voice, format, ...(channelId ? { channel: channelId } : {}) }),
         });
         if (!response.ok) throw new Error(await responseError(response, '声音生成服务暂不可用'));
         const audio = await response.blob();
+        if (epoch !== audioSelectionEpoch) return;
         if (!audio.size) throw new Error('声音服务返回了空音频');
+        const actualChannel = response.headers.get('X-TTS-Channel');
+        const actualVoice = response.headers.get('X-TTS-Voice');
+        if ((actualChannel && channelId && actualChannel !== channelId) || (actualVoice && actualVoice !== voice)) throw new Error('返回音色与所选渠道不一致');
         if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
         ttsAudioUrl = URL.createObjectURL(audio);
-        generatedAudioExtension = selectedTtsFormat;
+        generatedAudioExtension = format;
+        generatedAudioVoice = voice;
         $('tts-audio').src = ttsAudioUrl;
         $('result-player').hidden = false;
         $('result-empty').textContent = '已生成，可以试听';
-        $('result-voice').textContent = ([...document.querySelectorAll('.voice-card')].find((card) => card.classList.contains('active'))?.querySelector('strong')?.textContent || '').trim() || response.headers.get('X-TTS-Voice') || response.headers.get('X-Qwen-Voice') || voice;
+        $('result-voice').textContent = label;
         const elapsed = response.headers.get('X-Elapsed-Ms');
         $('result-elapsed').textContent = elapsed ? `${(Number(elapsed) / 1000).toFixed(1)} s` : '—';
         $('result-size').textContent = humanBytes(response.headers.get('X-Audio-Bytes') || audio.size);
         $('studio-result').classList.add('ready');
         showToast('声音已经生成');
       } catch (error) {
+        if (epoch !== audioSelectionEpoch || error.name === 'AbortError') return;
         $('result-empty').textContent = `生成失败：${error.message || String(error)}`;
         $('studio-result').classList.remove('ready');
       } finally {
-        ttsGenerating = false;
-        $('synthesize-voice').disabled = false;
-        $('synthesize-voice').innerHTML = '生成';
+        if (ttsRequestController === controller) {
+          ttsRequestController = null;
+          ttsGenerating = false;
+          resetVoiceButtonLabel();
+          updateVoiceSubmitState();
+        }
       }
     }
 
@@ -2517,14 +2643,18 @@
     }
 
     function updateVoiceSubmitState() {
-      const cloneReady = Boolean(localVoiceCloneStatus && localVoiceCloneStatus.configured && localVoiceCloneStatus.ok);
+      const cloneReady = cloneChannelReady();
+      const channel = currentAudioChannel();
       const btn = $('synthesize-voice');
       if (voiceSource === 'clone') {
         btn.disabled = cloneGenerating || !cloneReady;
-        btn.title = cloneReady ? '先选参考音并确认授权' : '克隆服务暂不可用';
+        btn.title = cloneReady ? '先选参考音并确认授权' : channel?.reason || '克隆服务暂不可用';
+        $('clone-capability').classList.toggle('ready', cloneReady);
+        $('clone-capability').textContent = cloneReady ? (channel?.kind === 'api' ? 'API 克隆' : '本地克隆') : '当前渠道不可用';
+        if (!cloneReady) $('clone-help').textContent = channel?.reason || '本地克隆服务未启动，可在渠道中选择已配置的 API。';
       } else {
-        btn.disabled = ttsGenerating || !systemTtsKeyConfigured;
-        btn.title = systemTtsKeyConfigured ? '用系统音色生成' : '系统音色未配置';
+        btn.disabled = ttsGenerating || !systemTtsKeyConfigured || !selectedTtsVoice;
+        btn.title = systemTtsKeyConfigured ? '使用当前渠道与音色生成' : channel?.reason || '当前渠道暂不可用';
       }
       $('record-clone-reference').disabled = cloneGenerating || !cloneReady;
     }
@@ -2541,46 +2671,34 @@
     }
 
     async function refreshVoiceCloneStatus() {
+      const request = ++cloneStatusRequest;
       try {
         const response = await fetch('/api/voice-clone/status', { cache: 'no-store' });
-        localVoiceCloneStatus = await response.json();
-      } catch (error) {
-        localVoiceCloneStatus = { configured: true, ok: false, status: 'offline', message: '连不上克隆服务' };
+        if (!response.ok) throw new Error('status unavailable');
+        const payload = await response.json();
+        if (request !== cloneStatusRequest) return localVoiceCloneStatus;
+        localVoiceCloneStatus = payload;
+        if (Array.isArray(payload.channels)) {
+          const known = new Map(payload.channels.map((item) => [item.id, item]));
+          const channels = audioChannels.map((item) => known.has(item.id) ? { ...item, ...known.get(item.id) } : item);
+          renderAudioChannels({ default_channel: selectedAudioChannel, channels });
+        }
+      } catch (_) {
+        if (request !== cloneStatusRequest) return localVoiceCloneStatus;
+        localVoiceCloneStatus = { configured: true, ok: false, status: 'offline' };
       }
-      const ready = Boolean(localVoiceCloneStatus && localVoiceCloneStatus.configured && localVoiceCloneStatus.ok);
-      $('clone-capability').classList.toggle('ready', ready);
-      $('clone-capability').textContent = ready ? '克隆可用' : localVoiceCloneStatus?.configured ? '克隆服务离线' : '克隆未配置';
-      $('clone-help').textContent = ready ? '参考音只在本页使用，不会保存。' : '克隆服务暂时不可用。';
-      if (!cloneReferenceBlob) $('clone-source-status').textContent = ready ? '上传或录一段参考音' : '暂不可用';
       updateVoiceSubmitState();
       return localVoiceCloneStatus;
     }
 
     function renderTtsVoices(status) {
+      if (status?.audio_channels) { renderAudioChannels(status.audio_channels); return; }
+      // Compatibility with servers which only expose the active TTS configuration.
       const voices = status?.tts?.voices || [];
-      const container = $('voice-options');
-      container.querySelectorAll('.voice-card').forEach((card) => {
-        if (card.id !== 'clone-voice-card') card.remove();
-      });
-      voices.forEach((voice) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'voice-card';
-        card.dataset.voice = voice.id;
-        const avatar = document.createElement('span');
-        avatar.className = 'voice-avatar';
-        avatar.textContent = voice.label.slice(0, 1);
-        const label = document.createElement('strong');
-        label.textContent = voice.label;
-        const check = document.createElement('i');
-        check.className = 'voice-check';
-        card.append(avatar, label, check);
-        container.insertBefore(card, $('clone-voice-card'));
-      });
-      if (!voices.some((voice) => voice.id === selectedTtsVoice)) selectedTtsVoice = status?.tts?.default_voice || '';
-      $('tts-model-badge').textContent = status?.tts?.model || 'TTS';
-      selectTtsVoice(voiceSource === 'clone' ? 'clone' : selectedTtsVoice);
-      renderCompareVoices(voices);
+      const provider = status?.tts?.provider || '当前合成渠道';
+      renderAudioChannels({ default_channel: '', channels: [{ id: '', capability: 'tts', label: provider,
+        provider, kind: 'api', model: status?.tts?.model || '', configured: Boolean(status?.tts?.configured || systemTtsKeyConfigured),
+        selectable: Boolean(status?.tts?.configured || systemTtsKeyConfigured), voices, default_voice: status?.tts?.default_voice }] });
     }
 
     function configureVoiceCloning(status) {
@@ -2589,19 +2707,17 @@
       voiceCloningConfigured = localConfigured || Boolean(keys.voice_cloning_key_configured || status === true);
       systemTtsKeyConfigured = Boolean(status?.tts?.configured);
       renderTtsVoices(status);
-      const note = $('system-key-status');
-      note.textContent = systemTtsKeyConfigured ? '可以直接生成。' : '系统音色暂不可用，可以改用克隆声音。';
-      note.classList.toggle('ok', systemTtsKeyConfigured);
-      note.hidden = voiceSource !== 'system' || systemTtsKeyConfigured;
       updateVoiceSubmitState();
       refreshVoiceCloneStatus();
     }
 
     function setCloneReference(blob, name = 'reference.wav') {
+      releaseCloneJob();
       cloneGenerationEpoch += 1;
       clearTimeout(cloneJobPollTimer);
       cloneJobPollTimer = null;
       cloneGenerating = false;
+      $('clone-consent').checked = false;
       resetVoiceButtonLabel();
       cloneReferenceBlob = blob;
       cloneReferenceName = name || 'reference.wav';
@@ -2609,11 +2725,25 @@
       cloneReferenceUrl = blob ? URL.createObjectURL(blob) : null;
       $('clone-reference-preview').hidden = !cloneReferenceUrl;
       if (cloneReferenceUrl) $('clone-reference-preview').src = cloneReferenceUrl;
-      $('clone-source-status').textContent = blob ? `已选：${cloneReferenceName}` : '上传或录一段参考音';
       $('clone-help').textContent = blob
         ? `参考音：${cloneReferenceName} · ${humanBytes(blob.size)}`
         : '上传或录 10–20 秒参考音后即可生成。';
       updateVoiceSubmitState();
+    }
+
+    function stopCloneReferenceRecording() {
+      cloneCaptureEpoch += 1;
+      const recorder = cloneRecorder;
+      cloneRecorder = null;
+      if (recorder) {
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        if (recorder.state !== 'inactive') { try { recorder.stop(); } catch (_) {} }
+      }
+      cloneRecorderStream?.getTracks().forEach((track) => track.stop());
+      cloneRecorderStream = null;
+      cloneRecorderChunks = [];
+      $('record-clone-reference').textContent = '录参考音';
     }
 
     async function toggleCloneRecording() {
@@ -2621,25 +2751,39 @@
         cloneRecorder.stop();
         return;
       }
+      if (!cloneChannelReady()) { showToast('当前克隆渠道暂不可用'); return; }
       if (storageMode !== 'account' || !authUser) { showToast('请先登录账号'); return; }
+      const captureEpoch = ++cloneCaptureEpoch;
+      let stream = null;
       try {
-        cloneRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        cloneRecorderChunks = [];
-        cloneRecorder = new MediaRecorder(cloneRecorderStream);
-        cloneRecorder.ondataavailable = (event) => { if (event.data && event.data.size) cloneRecorderChunks.push(event.data); };
-        cloneRecorder.onstop = () => {
-          const blob = new Blob(cloneRecorderChunks, { type: cloneRecorder.mimeType || 'audio/webm' });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (captureEpoch !== cloneCaptureEpoch) { stream.getTracks().forEach((track) => track.stop()); return; }
+        const chunks = [];
+        const recorder = new MediaRecorder(stream);
+        cloneRecorderStream = stream;
+        cloneRecorder = recorder;
+        recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
+        recorder.onstop = () => {
+          stream.getTracks().forEach((track) => track.stop());
+          if (cloneRecorder === recorder) { cloneRecorder = null; cloneRecorderStream = null; }
+          if (captureEpoch !== cloneCaptureEpoch) return;
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
           setCloneReference(blob, 'recorded-reference.webm');
-          cloneRecorderStream?.getTracks().forEach((track) => track.stop());
-          cloneRecorderStream = null;
           $('record-clone-reference').textContent = '录参考音';
         };
-        cloneRecorder.start();
+        recorder.start();
         $('record-clone-reference').textContent = '停止录音';
         $('clone-help').textContent = '正在录参考音，建议 10–20 秒后停止。';
-      } catch (error) {
-        showToast('无法使用麦克风录参考音');
+      } catch (_) {
+        stream?.getTracks().forEach((track) => track.stop());
+        if (captureEpoch === cloneCaptureEpoch) { cloneRecorder = null; cloneRecorderStream = null; showToast('无法使用麦克风录参考音'); }
       }
+    }
+
+    function releaseCloneJob(jobId = activeCloneJobId) {
+      if (!jobId) return;
+      if (activeCloneJobId === jobId) activeCloneJobId = null;
+      fetch(`/api/voice-clone/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE', headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {} }).catch(() => {});
     }
 
     async function pollCloneJob(jobId, generationEpoch = cloneGenerationEpoch) {
@@ -2659,11 +2803,12 @@
           if (generationEpoch !== cloneGenerationEpoch) return;
           if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
           ttsAudioUrl = URL.createObjectURL(audio);
-          generatedAudioExtension = 'wav';
+          generatedAudioExtension = audio.type.includes('mpeg') ? 'mp3' : 'wav';
+          generatedAudioVoice = 'clone';
           $('tts-audio').src = ttsAudioUrl;
           $('result-player').hidden = false;
           $('result-empty').textContent = '已生成，可以试听';
-          $('result-voice').textContent = '克隆声音';
+          $('result-voice').textContent = `克隆声音 · ${currentAudioChannel()?.provider || '本地'}`;
           $('result-elapsed').textContent = '—';
           $('result-size').textContent = humanBytes(audio.size);
           $('studio-result').classList.add('ready');
@@ -2672,6 +2817,8 @@
           cloneGenerating = false;
           resetVoiceButtonLabel();
           updateVoiceSubmitState();
+          // The browser owns the result Blob now; release the temporary server job.
+          releaseCloneJob(jobId);
           return;
         }
         if (job.status === 'failed') throw new Error(`${job.error_type || 'VoiceCloneError'}：${job.error_message || '生成失败'}`);
@@ -2680,13 +2827,14 @@
         if (generationEpoch !== cloneGenerationEpoch) return;
         cloneGenerating = false;
         resetVoiceButtonLabel();
+        releaseCloneJob(jobId);
         setCloneProgress(0, `生成失败：${error.message || String(error)}`);
         updateVoiceSubmitState();
       }
     }
 
     async function createClonedVoice() {
-      const ready = Boolean(localVoiceCloneStatus && localVoiceCloneStatus.configured && localVoiceCloneStatus.ok);
+      const ready = cloneChannelReady();
       if (!ready) { showToast('克隆服务暂不可用'); return; }
       if (storageMode !== 'account' || !authUser) { showToast('请先登录账号'); return; }
       if (!cloneReferenceBlob) { showToast('请先上传或录制参考音频'); return; }
@@ -2694,12 +2842,15 @@
       const text = $('tts-text').value.trim();
       if (!text) { showToast('请先输入要生成的文字'); return; }
       cloneGenerating = true;
+      const channel = currentAudioChannel();
       const generationEpoch = ++cloneGenerationEpoch;
       updateVoiceSubmitState();
       $('synthesize-voice').textContent = '提交中…';
       setCloneProgress(0.05, '正在提交…');
       const form = new FormData();
       form.append('text', text);
+      if (selectedAudioChannel) form.append('channel', selectedAudioChannel);
+      form.append('consent', 'true');
       form.append('lang', $('clone-language').value);
       form.append('duration_factor', $('clone-duration-factor').value || '1');
       form.append('reference_audio', cloneReferenceBlob, cloneReferenceName);
@@ -2707,8 +2858,12 @@
         const response = await fetch('/api/voice-clone/jobs', { method: 'POST', headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {}, body: form });
         if (!response.ok) throw new Error(await responseError(response, '创建复刻任务失败'));
         const job = await response.json();
-        if (generationEpoch !== cloneGenerationEpoch) return;
+        if (generationEpoch !== cloneGenerationEpoch) {
+          releaseCloneJob(job.job_id);
+          return;
+        }
         $('synthesize-voice').textContent = '生成中…';
+        activeCloneJobId = job.job_id;
         await pollCloneJob(job.job_id, generationEpoch);
       } catch (error) {
         if (generationEpoch !== cloneGenerationEpoch) return;
@@ -5365,9 +5520,10 @@
     }
 
     function useLibraryVoice(voiceId, label) {
+      const channel = audioChannels.find((item) => item.capability === 'tts' && item.selectable && item.voices.some((voice) => voice.id === voiceId));
+      if (!channel) { showToast('这个音色暂时不能合成'); return; }
       if (!switchProductView('studio')) return;
-      const card = [...document.querySelectorAll('.voice-card')].find((item) => item.dataset.voice === voiceId);
-      if (!card) { showToast('这个音色暂时不能合成'); return; }
+      selectAudioChannel(channel.id);
       selectTtsVoice(voiceId);
       $('tts-text').focus();
       showToast(`已选择：${label}`);
@@ -5403,6 +5559,7 @@
       if (!text) { showToast('先在上面输入要朗读的文字'); return; }
       if (voices.length < 2) { showToast('至少选两个音色来对比'); return; }
       if (!systemTtsKeyConfigured) { showToast('系统音色未配置'); return; }
+      const channelId = selectedAudioChannel;
       const epoch = ++compareEpoch;
       compareUrls.forEach((url) => URL.revokeObjectURL(url));
       compareUrls = [];
@@ -5422,9 +5579,13 @@
           item.state = 'running';
           render();
           try {
-            const response = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: item.voice.id, format: 'mp3' }) });
+            const response = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: item.voice.id, format: 'mp3', ...(channelId ? { channel: channelId } : {}) }) });
             if (!response.ok) throw new Error('tts failed');
             const blob = await response.blob();
+            if (epoch !== compareEpoch) return;
+            const actualChannel = response.headers.get('X-TTS-Channel');
+            const actualVoice = response.headers.get('X-TTS-Voice');
+            if ((actualChannel && channelId && actualChannel !== channelId) || (actualVoice && actualVoice !== item.voice.id)) throw new Error('channel mismatch');
             if (!blob.size) throw new Error('empty audio');
             item.url = URL.createObjectURL(blob);
             compareUrls.push(item.url);
@@ -5508,10 +5669,8 @@
       }
       switchProductView(button.dataset.product);
     }));
-    $('voice-options').addEventListener('click', (event) => {
-      const button = event.target.closest('.voice-card');
-      if (button && $('voice-options').contains(button)) selectTtsVoice(button.dataset.voice);
-    });
+    $('audio-channel').addEventListener('change', () => selectAudioChannel($('audio-channel').value));
+    $('tts-voice-select').addEventListener('change', () => selectTtsVoice($('tts-voice-select').value));
     document.querySelectorAll('.format-button').forEach((button) => button.addEventListener('click', () => {
       selectedTtsFormat = button.dataset.format;
       document.querySelectorAll('.format-button').forEach((item) => item.classList.toggle('active', item === button));
@@ -5528,7 +5687,7 @@
       if (!ttsAudioUrl) return;
       const link = document.createElement('a');
       link.href = ttsAudioUrl;
-      link.download = `voicenote-${selectedVoiceId().replace(/[^A-Za-z0-9_-]/g, '-')}.${generatedAudioExtension || selectedTtsFormat}`;
+      link.download = `voicenote-${(generatedAudioVoice || selectedVoiceId()).replace(/[^A-Za-z0-9_-]/g, '-')}.${generatedAudioExtension || selectedTtsFormat}`;
       link.click();
     });
     $('conversation-main').addEventListener('click', () => {
