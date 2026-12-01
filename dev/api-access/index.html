@@ -1777,6 +1777,18 @@
 </thead>
 <tbody>
 <tr>
+<td><code>GET /api/channels</code></td>
+<td>全部模型渠道：能力、类型（<code>api</code>/<code>local</code>）、提供方、模型、健康（<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>，只认真实调用）、自动路由顺序与是否生效；不含密钥</td>
+</tr>
+<tr>
+<td><code>GET /api/voice-library</code></td>
+<td>音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、哪些音色能直接合成、默认音色；未导入时 <code>available: false</code></td>
+</tr>
+<tr>
+<td><code>GET /api/voice-library/audio/{path}</code></td>
+<td>只读试听音频（仅清单里列出的文件），支持 Range；<code>?download=1</code> 以附件下载</td>
+</tr>
+<tr>
 <td><code>GET /api/asr/channels</code></td>
 <td>当前可选识别通道</td>
 </tr>

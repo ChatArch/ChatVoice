@@ -1777,6 +1777,18 @@
 </thead>
 <tbody>
 <tr>
+<td><code>GET /api/channels</code></td>
+<td>Every model channel: capability, kind (<code>api</code>/<code>local</code>), provider, model, health (<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>, from real calls only), automatic routing order and whether it is active; no secrets</td>
+</tr>
+<tr>
+<td><code>GET /api/voice-library</code></td>
+<td>Voice library: engines, voices, play/download URLs for each voice's 3 clips, which voices can be synthesized, default voice; <code>available: false</code> before import</td>
+</tr>
+<tr>
+<td><code>GET /api/voice-library/audio/{path}</code></td>
+<td>Read-only listening clips (only files listed in the manifest), Range supported; <code>?download=1</code> downloads as an attachment</td>
+</tr>
+<tr>
 <td><code>GET /api/asr/channels</code></td>
 <td>Available recognition channels</td>
 </tr>
