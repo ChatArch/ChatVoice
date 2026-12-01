@@ -2697,7 +2697,7 @@ async def meeting_notes_polish(req: MeetingNotesRequest) -> JSONResponse:
         detail = exc.read().decode("utf-8", "replace")[:700]
         raise HTTPException(status_code=502, detail={"error_type": "HTTPError", "status": exc.code, "message": detail}) from exc
     except Exception as exc:
-        _CHANNEL_HEALTH.record_failure(channel_id, "request")
+        _CHANNEL_HEALTH.record_failure(channel_id, _text_failure_reason(exc))
         raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:700]}) from exc
     _CHANNEL_HEALTH.record_ok(channel_id)
     return JSONResponse(result)
@@ -2709,8 +2709,8 @@ def _todo_model_call(*, transcript: str, instruction: str) -> dict[str, Any]:
         result = _meeting_notes_blocking(_TodoModelRequest(transcript=transcript, instruction=instruction))
     except HTTPException:
         raise
-    except Exception:
-        _CHANNEL_HEALTH.record_failure(channel_id, "request")
+    except Exception as exc:
+        _CHANNEL_HEALTH.record_failure(channel_id, _text_failure_reason(exc))
         raise
     _CHANNEL_HEALTH.record_ok(channel_id)
     return result
@@ -2934,7 +2934,7 @@ async def meeting_title(req: MeetingTitleRequest) -> JSONResponse:
         detail = exc.read().decode("utf-8", "replace")[:700]
         raise HTTPException(status_code=502, detail={"error_type": "HTTPError", "status": exc.code, "message": detail}) from exc
     except Exception as exc:
-        _CHANNEL_HEALTH.record_failure(channel_id, "request")
+        _CHANNEL_HEALTH.record_failure(channel_id, _text_failure_reason(exc))
         raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:700]}) from exc
     _CHANNEL_HEALTH.record_ok(channel_id)
     return JSONResponse(result)
@@ -4079,6 +4079,11 @@ async def asr_stream(client: WebSocket) -> None:
 _TTS_PROVIDERS = {"volcengine": "火山引擎", "openai": "OpenAI 兼容接口", "qwen": "阿里云百炼"}
 
 
+def _text_failure_reason(exc: BaseException) -> str:
+    status = getattr(exc, "status", None)
+    return f"http-{status}" if isinstance(status, int) else "request"
+
+
 def _tts_channel_id() -> str:
     """The TTS channel that /api/tts uses now (independent first, then Token Plan)."""
     independent = tts_api.tts_status(_tts_values())
@@ -4122,7 +4127,7 @@ def _asr_model_channels(active_asr: str) -> list[Channel]:
         Channel("funasr-cpu", "asr", "local", "FunASR", funasr_model, "本地 CPU", configured=True,
                 note="模型已加载" if "cpu" in warm else None),
         Channel(DOUBAO_CHANNEL, "asr", "api", "豆包网页", "豆包识别", "豆包网页", configured=True,
-                auto=False, experimental=True, note="仅手动选择"),
+                auto=False, experimental=True),
     ]
     for item in items:
         item.health = _ASR_ROUTER.channel_health(item.id)

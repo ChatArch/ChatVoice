@@ -138,6 +138,7 @@ Content-Type: application/json
 
 | 方法与路径 | 说明 |
 | --- | --- |
+| `GET /api/channels` | 全部模型渠道：能力、类型（`api`/`local`）、提供方、模型、健康（`available`/`failed`/`unverified`/`unconfigured`，只认真实调用）、自动路由顺序与是否生效；不含密钥 |
 | `GET /api/asr/channels` | 当前可选识别通道 |
 | `POST /api/asr` | multipart：`file`、可选 `channel`/`correct`；返回 `raw_text`、`corrected_text`、`channel`、`meta` |
 | `WS /ws/asr/stream` | 网页使用的有界 PCM16 流；不是通用云 ASR 协议 |

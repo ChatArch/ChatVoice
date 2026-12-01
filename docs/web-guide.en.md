@@ -1,6 +1,6 @@
 # Web Guide
 
-Speakr has three top-level modes: **meeting recording, voice studio and realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, summary, note refinement and Todo are views of the same meeting.
+The Speakr page is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. The top bar has three entries: **Meeting, Voice and Conversation** (会议 / 声音 / 对话). Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported.
 
 | Goal | Entry | Stored content |
 | --- | --- | --- |
@@ -21,20 +21,26 @@ Account and guest data do not automatically migrate between modes. Sending audio
 
 ## Record and transcribe {#recording}
 
-1. Create a meeting and select Auto (prefer Agent Plan) or a fixed channel in the existing Settings page. A browser with no saved preference uses the server default `auto`; explicit choices persist in that browser. Settings shows the actual channel, cached health and fallback reason. An active probe requires sign-in and a manual click; refresh does not run one. Opening Settings rereads cached health without inference; a stale cache does not mean an expired subscription. Agent Plan and optional HTTP ASR key readiness are shown separately, so an unused HTTP channel does not imply Plan recognition is unconfigured.
-2. A blank meeting defaults to **recognition-only**, discarding source audio without replay. Signed-in users may click **Enable recording + recognition** once before start; activation immediately greys and disables the button and retains this meeting's audio. Starting recognition-only without activation also disables it. Guests are recognition-only. Grant microphone access over HTTPS remotely.
+1. Create a meeting and select Auto (API first, local fallback) or one fixed recognition channel in **Settings → Speech recognition**. A browser with no saved preference uses the server default `auto`; explicit choices persist in that browser. Settings shows the channel actually in use and any fallback reason. The Volcengine check requires sign-in and a manual click; refresh does not run one. Opening Settings rereads status every time; "unverified" only means no recent real call, not an expired subscription.
+2. A blank meeting defaults to **transcript-only**, discarding source audio without replay. Signed-in users may click **Keep recording** (保留录音) once before start; activation immediately greys and disables the button and retains this meeting's audio. Starting recognition-only without activation also disables it. Guests are recognition-only. Grant microphone access over HTTPS remotely.
 3. Pause and let the current recognition window commit; resuming continues the same meeting.
 4. Starting locks the mode permanently for this meeting. Finish and wait for the last recognition result; in recording-and-transcription, also wait for the audio-save confirmation before replay/download.
 
-Use **top-right menu → Settings → speech recognition backend** to select local **FunASR GPU**, **Volcengine Agent Plan**, or **Doubao web ASR (experimental)**. The same browser preference applies to audio import; it does not change another user's choice or the server default. Selection is locked while recording, paused, finishing or importing. Switch after completion, before starting a new recording.
+Use **top-right ⋯ → Settings → Speech recognition** to select **Volcengine recognition**, **local GPU**, **local CPU** or **Doubao web (experimental)**; **Recognition API** also appears when an HTTP ASR endpoint is configured. The same browser preference applies to audio import; it does not change another user's choice or the server default. Selection is locked while recording, paused, finishing or importing. Switch after completion, before starting a new recording.
 
 Doubao needs no account API key, but sends audio to Doubao's servers. It uses a normal web visitor and an unofficial speech protocol that may change or become unavailable; it does not guarantee low latency, long-term stability, timestamps or diarization. Recording audio is sent once per commit window, with explicit final-result and session-completion checks rather than cumulative replay. Merely opening Settings never probes Doubao or sends audio. Availability is established by the actual recognition request.
 
-Auto still routes only between Agent Plan and local FunASR GPU; it never silently selects Doubao. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through local FunASR GPU. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel reports its own failure. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.
+Auto is always API first, local last: Volcengine recognition → Recognition API (when configured) → local FunASR GPU → local FunASR CPU; it never selects Doubao. A channel-level failure (missing configuration, authentication, quota, network, model that cannot load) skips that channel for a while; a bad audio file never triggers a channel switch. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through the next channel in that order. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel reports its own failure. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.
 
 Edit or refresh the title, add tags, and open saved history. Copying a transcript does not export raw audio. Clearing, creating or deleting an active meeting interrupts recording resources; confirm that you intend to discard the active state.
 
 The mode cannot switch after starting or finishing. Recognition-only cannot gain audio later, and a recording-and-transcription meeting cannot become recognition-only. A further recording requires a new meeting; pause/resume stays in the same capture. Clearing audio does not unlock the mode; deleting a meeting removes its associated files. Only the owner can replay/download audio. Archives are limited to 128 MiB.
+
+## Model channels {#channels}
+
+**Settings → Model channels** lists every model integration: speech recognition, speech synthesis, notes, titles, realtime conversation and voice cloning. Each row shows the kind (API / local), provider and model, health, whether it takes part in automatic routing ("auto #N" or "manual only") and whether it is in effect.
+
+Health counts real calls only: **available** means a real call succeeded in the last 5 minutes; **failed** shows the last failure reason; older or never-called channels show **unverified**; missing configuration shows **unconfigured**. The list contains no secrets. See [`GET /api/channels`](api-access.md#audio).
 
 ## Import existing audio {#audio-import}
 

@@ -286,3 +286,29 @@ def test_tts_success_and_failure_update_channel_health(audio_app, monkeypatch):
     assert asyncio.run(call()).status_code == 502
     state = {item["id"]: item for item in _channels(audio_app)["channels"]}[channel_id]["health"]["state"]
     assert state == "failed"
+
+
+def test_text_channel_failure_keeps_upstream_status_for_the_list(audio_app, monkeypatch):
+    import urllib.error
+
+    monkeypatch.setenv("CHATVOICE_MEETING_NOTES_API_BASE", "https://ark.example.test/api/v3")
+    monkeypatch.setenv("CHATVOICE_MEETING_NOTES_API_KEY", "test-only-notes-key")
+    monkeypatch.setenv("CHATVOICE_MEETING_NOTES_MODEL", "unsupported-model")
+
+    def rejected(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(audio_app.text_api, "_open_request", rejected)
+
+    async def call():
+        transport = httpx.ASGITransport(app=audio_app.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:18087") as client:
+            return await client.post("/api/meeting-notes/polish", json={"transcript": "测试"})
+
+    response = asyncio.run(call())
+    assert response.status_code == 502
+    assert "test-only-notes-key" not in response.text
+    notes = [item for item in _channels(audio_app)["channels"] if item["capability"] == "notes"]
+    assert [item["id"] for item in notes] == ["notes-api"]
+    assert notes[0]["health"]["state"] == "failed"
+    assert notes[0]["health"]["reason"] == "http-404"

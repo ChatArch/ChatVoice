@@ -25,8 +25,8 @@ test('Settings defaults to auto, preserves an explicit choice, and probes only o
   };
   await app.run('refreshStatus()');
   assert.equal(app.element('asr-channel').value, 'auto');
-  assert.match(app.element('asr-route-status').textContent, /funasr-gpu/);
-  assert.match(app.element('asr-route-status').textContent, /entitlement/);
+  assert.match(app.element('asr-route-status').textContent, /本地 GPU/);
+  assert.match(app.element('asr-route-status').textContent, /套餐不可用/);
   assert.equal(app.requests.filter(item => item.url === '/api/asr/health/probe').length, 0);
 
   app.element('asr-channel').value = 'volcengine-plan';
@@ -43,27 +43,60 @@ test('Opening Settings refreshes cached route health without an active probe', a
   app.element('asr-channel').value = 'auto';
   let state = 'stale';
   app.respond = async url => {
+    if (url === '/api/channels' || url === '/api/heartbeat' || url === '/api/tokens') return json({});
     assert.ok(url.startsWith('/api/asr/health?'));
     return json({ selected: 'auto', actual: 'volcengine-plan', plan: { configured: true, state } });
   };
   await app.run('refreshAsrRouteStatus()');
-  assert.match(app.element('asr-route-status').textContent, /缓存待刷新/);
+  assert.match(app.element('asr-route-status').textContent, /未验证/);
+  assert.doesNotMatch(app.element('asr-route-status').textContent, /可用/);
   state = 'healthy';
   await app.element('settings-menu').dispatch('click', { target: app.element('open-settings') });
-  assert.equal(app.requests.length, 2, 'opening the dialog must read fresh cached health');
+  const healthReads = () => app.requests.filter(item => item.url.startsWith('/api/asr/health?')).length;
+  assert.equal(healthReads(), 2, 'opening the dialog must read fresh cached health');
+  assert.ok(app.requests.some(item => item.url === '/api/channels'), 'opening the dialog refreshes the channel list');
   await app.settle(() => app.element('asr-route-status').textContent.includes('可用'));
   assert.equal(app.requests.filter(item => item.method === 'POST').length, 0);
 });
 
-test('Plan and HTTP ASR key readiness use separate existing metadata', () => {
+test('Model channel list shows kind, honest health, auto order and the route in effect', () => {
   const app = harness();
-  const row = label => app.element('api-key-status-list').innerHTML.split('</li>').find(item => item.includes(label));
-  app.run(`renderServerKeyStatus({ asr_channels: { 'volcengine-plan': { api_key_configured: true } }, asr_api: { url_configured: false }, api_keys: { asr_api_key_configured: false } })`);
-  assert.match(row('Agent Plan ASR Key') || '', /class="ready">已配置/);
-  assert.match(row('HTTP ASR API Key') || '', />未配置/);
-  app.run(`renderServerKeyStatus({ asr_channels: { 'volcengine-plan': { api_key_configured: false } }, api_keys: { asr_api_key_configured: true } })`);
-  assert.match(row('Agent Plan ASR Key') || '', />未配置/);
-  assert.match(row('HTTP ASR API Key') || '', /class="ready">已配置/);
+  const payload = {
+    capabilities: [{ id: 'asr', label: '语音识别' }, { id: 'tts', label: '语音合成' }],
+    routing: { asr: { order: ['volcengine-plan', 'api-server', 'funasr-gpu', 'funasr-cpu'], active: 'volcengine-plan' } },
+    channels: [
+      { id: 'volcengine-plan', capability: 'asr', kind: 'api', provider: '火山引擎', model: 'Seed ASR 流式', label: '火山语音识别', configured: true, auto: true, order: 1, active: true, health: { state: 'unverified', last_ok_at: null } },
+      { id: 'api-server', capability: 'asr', kind: 'api', provider: 'HTTP 接口', model: 'HTTP ASR', label: '语音识别 API', configured: false, auto: true, order: 2, active: false, health: { state: 'unconfigured' } },
+      { id: 'funasr-gpu', capability: 'asr', kind: 'local', provider: 'FunASR', model: 'SenseVoiceSmall', label: '本地 GPU', configured: true, auto: true, order: 3, active: false, health: { state: 'available', checked_at: Date.now() / 1000 } },
+      { id: 'doubao-web', capability: 'asr', kind: 'api', provider: '豆包网页', model: '豆包识别', label: '豆包网页', configured: true, auto: false, order: null, active: false, experimental: true, health: { state: 'failed', reason: 'network' } },
+      { id: 'tts-volcengine', capability: 'tts', kind: 'api', provider: '火山引擎', model: 'doubao-seed-tts-2.0', label: '语音合成', configured: true, auto: true, order: 1, active: true, health: { state: 'unverified' } },
+    ],
+  };
+  app.run(`renderModelChannels(${JSON.stringify(payload)})`);
+  const html = app.element('model-channels').innerHTML;
+  const row = id => html.split('</li>').find(item => item.includes(`data-channel-id="${id}"`)) || '';
+  assert.match(row('volcengine-plan'), /data-health="unverified"/);
+  assert.match(row('volcengine-plan'), /未验证/);
+  assert.doesNotMatch(row('volcengine-plan'), />可用/);
+  assert.match(row('volcengine-plan'), /API/);
+  assert.match(row('volcengine-plan'), /自动第 1 位/);
+  assert.match(row('volcengine-plan'), /data-active="true"/);
+  assert.match(row('api-server'), /未配置/);
+  assert.match(row('api-server'), /data-active="false"/);
+  assert.match(row('funasr-gpu'), /本地/);
+  assert.match(row('funasr-gpu'), /data-health="available"/);
+  assert.match(row('doubao-web'), /仅手动/);
+  assert.match(row('doubao-web'), /异常/);
+  assert.match(row('tts-volcengine'), /data-active="true"/);
+  assert.doesNotMatch(html, /CHATVOICE_|sk-sp/);
+  // The ASR row in effect follows this browser's route, e.g. a Plan fallback to the local GPU.
+  app.element('asr-channel').value = 'auto';
+  app.run(`renderAsrRouteStatus({ selected: 'auto', actual: 'funasr-gpu', fallback_reason: 'quota', plan: { configured: true, state: 'unavailable' } })`);
+  const after = app.element('model-channels').innerHTML;
+  const rowAfter = id => after.split('</li>').find(item => item.includes(`data-channel-id="${id}"`)) || '';
+  assert.match(rowAfter('funasr-gpu'), /data-active="true"/);
+  assert.match(rowAfter('volcengine-plan'), /data-active="false"/);
+  assert.match(rowAfter('tts-volcengine'), /data-active="true"/);
 });
 
 test('An older route read cannot overwrite a newer selected channel', async () => {
@@ -76,7 +109,7 @@ test('An older route read cannot overwrite a newer selected channel', async () =
   await app.run('refreshAsrRouteStatus()');
   pending.resolve(json({ selected: 'auto', actual: 'volcengine-plan', plan: { configured: true, state: 'stale' } }));
   await old;
-  assert.match(app.element('asr-route-status').textContent, /实际 funasr-gpu/);
+  assert.match(app.element('asr-route-status').textContent, /当前：本地 GPU/);
 });
 
 test('A manual Plan probe keeps the current fixed channel in route status', async () => {
@@ -91,7 +124,7 @@ test('A manual Plan probe keeps the current fixed channel in route status', asyn
     return json({ selected: 'funasr-gpu', actual: 'funasr-gpu', plan: { configured: true, state: 'healthy' } });
   };
   await app.element('probe-asr-plan').click();
-  assert.match(app.element('asr-route-status').textContent, /实际 funasr-gpu/);
+  assert.match(app.element('asr-route-status').textContent, /当前：本地 GPU/);
   assert.equal(app.element('asr-channel').value, 'funasr-gpu');
   assert.equal(app.requests.filter(item => item.method === 'POST').length, 1);
 });
@@ -116,7 +149,7 @@ test('Cached health reading bounds body consumption and clears its timer', async
   for (const callback of [...app.timers.values()]) callback();
   await reading;
   assert.equal(signal.aborted, true);
-  assert.match(app.element('asr-route-status').textContent, /状态暂不可用/);
+  assert.match(app.element('asr-route-status').textContent, /读不到状态/);
   assert.equal(app.timers.size, 0);
 });
 
@@ -125,10 +158,10 @@ test('Doubao selection explains its own experimental cloud boundary without a Pl
   app.element('asr-channel').value = 'doubao-web';
   app.run(`renderAsrRouteStatus({ selected: 'doubao-web', actual: 'doubao-web', plan: { configured: false, state: 'unknown' } })`);
   const status = app.element('asr-route-status').textContent;
-  assert.match(status, /实际 doubao-web/);
+  assert.match(status, /当前：豆包网页/);
   assert.match(status, /豆包.*实验/);
-  assert.match(status, /无需 API Key/);
-  assert.doesNotMatch(status, /Agent Plan.*等待配置/);
+  assert.match(status, /不需要 Key/);
+  assert.doesNotMatch(status, /火山|Agent Plan/);
 });
 
 test('Provider choice is locked during capture/import and unlocks after completion', () => {
@@ -166,12 +199,12 @@ for (const interaction of ['reopen', 'change-selection']) {
       app.element('asr-channel').value = 'funasr-gpu';
       await app.element('asr-channel').dispatch('change');
     }
-    await app.settle(() => app.element('asr-route-status').textContent.includes('缓存待刷新'));
+    await app.settle(() => app.element('asr-route-status').textContent.includes('未验证') || app.element('asr-route-status').textContent.includes('本地 GPU'));
     pending.resolve();
     await probing;
-    assert.match(app.element('asr-route-status').textContent, /、可用/);
+    if (interaction === 'reopen') assert.match(app.element('asr-route-status').textContent, /最近验证可用/);
     assert.equal(app.requests.filter(item => item.url.startsWith('/api/asr/health?')).length, 2);
-    if (interaction === 'change-selection') assert.match(app.element('asr-route-status').textContent, /实际 funasr-gpu/);
+    if (interaction === 'change-selection') assert.match(app.element('asr-route-status').textContent, /当前：本地 GPU/);
     assert.equal(app.requests.filter(item => item.method === 'POST').length, 1);
   });
 }

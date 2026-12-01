@@ -12,6 +12,7 @@ import math
 import time
 from typing import Any
 from urllib.parse import urlsplit
+import urllib.error
 import urllib.request
 
 
@@ -21,6 +22,10 @@ class TextConfigurationError(ValueError):
 
 class TextRequestError(RuntimeError):
     """Upstream text request failed; message is safe for public responses."""
+
+    def __init__(self, message: str, *, status: int | None = None):
+        super().__init__(message)
+        self.status = status  # upstream HTTP status when known, for channel health only
 
 
 @dataclass(frozen=True)
@@ -128,6 +133,8 @@ def complete_text(settings: TextSettings, messages: list[dict[str, str]], *, tim
         return {'model': settings.model, 'content': content.strip(), 'raw_usage': body.get('usage')}
     except TextRequestError:
         raise
+    except urllib.error.HTTPError as exc:
+        raise TextRequestError('Text service request failed or returned an invalid response', status=exc.code) from None
     except Exception:
         raise TextRequestError('Text service request failed or returned an invalid response') from None
 
