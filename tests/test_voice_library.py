@@ -42,9 +42,10 @@ def make_release(base, name="20261120-v1"):
                 "variant": variant, "label": label, "voice": voice, "text_id": text_id, "src": preview, "original": original,
                 "preview_sha256": hashlib.sha256(preview_bytes).hexdigest(), "original_sha256": hashlib.sha256(original_bytes).hexdigest(),
                 "model": "doubao-seed-tts-2.0" if engine == "volc" else "other", "duration_seconds": "12.5",
+                "elapsed_seconds": "2.25", "original_extension": "wav", "source_sample_rate": "24000",
             })
     manifest = {
-        "corpus": [{"id": text_id, "title": title, "text": "示例文本。"} for text_id, title in TEXTS],
+        "corpus": [{"id": text_id, "title": title, "text": "示例文本。", "source": "原创", "focus": "停顿与情绪"} for text_id, title in TEXTS],
         "engines": ENGINES,
         "variants": [{"id": v, "engine": e, "label": l, "voice": voice} for v, e, l, voice in VARIANTS],
         "clips": clips,
@@ -73,8 +74,10 @@ def test_import_copies_release_verifies_every_clip_and_keeps_the_source(tmp_path
     assert report["mismatches"] == []
     copied = root / source.name
     assert (copied / "data.json").is_file() and (copied / "licenses" / "kokoro.txt").is_file()
-    # The old static site and the bulk zip are not part of the library.
-    assert not (copied / "index.html").exists() and not (copied / "tts-listening-samples.zip").exists()
+    # The Lab's download-all zip comes along (byte-identical); the old static site does not.
+    assert not (copied / "index.html").exists()
+    assert (copied / "tts-listening-samples.zip").read_bytes() == (source / "tts-listening-samples.zip").read_bytes()
+    assert report["bundle"] == "tts-listening-samples.zip"
     library = load_library(root)
     assert library.release == source.name
     assert library.default_variant == "volc-05"
@@ -123,6 +126,13 @@ def test_payload_marks_only_channel_voices_as_synthesizable_and_hides_research(t
     clip = voices["volc-05"]["clips"][0]
     assert clip["url"] == "/api/voice-library/audio/audio/volc-05--poem.mp3"
     assert clip["download_url"].endswith("?download=1")
+    assert clip["original_url"] == "/api/voice-library/audio/audio/volc-05--poem-original.wav"
+    assert clip["original_download_url"].endswith("-original.wav?download=1")
+    assert clip["original_ext"] == "wav"
+    assert clip["elapsed_seconds"] == 2.25 and clip["sample_rate"] == 24000
+    assert payload["texts"][0]["source"] == "原创" and payload["texts"][0]["focus"] == "停顿与情绪"
+    assert payload["bundle_url"] == "/api/voice-library/audio/tts-listening-samples.zip?download=1"
+    assert payload["bundle_bytes"] == 3
     assert len(voices["volc-05"]["clips"]) == 3
     for engine in payload["engines"]:
         assert engine["summary"] and len(engine["summary"]) <= 40 and engine["summary"].count("。") <= 1
@@ -209,6 +219,8 @@ def test_audio_route_serves_ranges_and_downloads_only_listed_files(library_app):
     download = _get(library_app, "/api/voice-library/audio/audio/volc-05--poem.mp3?download=1")
     assert download.status_code == 200
     assert "attachment" in download.headers["content-disposition"]
+    bundle = _get(library_app, "/api/voice-library/audio/tts-listening-samples.zip?download=1")
+    assert bundle.status_code == 200 and "attachment" in bundle.headers["content-disposition"]
     original = _get(library_app, "/api/voice-library/audio/audio/volc-05--poem-original.wav")
     assert original.status_code == 200 and original.headers["content-type"].startswith("audio/")
     for bad in ["data.json", "audio/../data.json", "audio/%2e%2e/data.json", "licenses/kokoro.txt", "audio/missing.mp3", "..%2F..%2Fetc%2Fpasswd"]:
@@ -246,3 +258,21 @@ def test_unconnected_engines_are_listed_as_not_integrated_channels(library_app):
         assert (item["auto"], item["active"], item["configured"]) == (False, False, False)
     assert channels["tts-kokoro"]["kind"] == "local"
     assert channels["tts-edge"]["kind"] == "api"
+
+
+def test_bundle_can_be_added_to_an_existing_import(tmp_path):
+    from chatvoice.voice_library import add_bundle, import_release, load_library
+
+    source = make_release(tmp_path / "src")
+    zip_bytes = (source / "tts-listening-samples.zip").read_bytes()
+    (source / "tts-listening-samples.zip").unlink()
+    root = tmp_path / "voice-library"
+    import_release(source, root)
+    assert load_library(root).bundle is None
+    (source / "tts-listening-samples.zip").write_bytes(zip_bytes)
+    report = add_bundle(source, root)
+    assert report["bundle"] == "tts-listening-samples.zip" and report["byte_identical"]
+    library = load_library(root)
+    assert library.bundle == "tts-listening-samples.zip"
+    assert library.resolve("tts-listening-samples.zip") is not None
+    assert add_bundle(source, root)["already_present"] is True

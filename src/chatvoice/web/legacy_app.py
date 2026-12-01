@@ -1967,7 +1967,9 @@ def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request
                 preview,
                 int(selected_mode == "recording"),
                 selected_mode,
-                int(content_started or selected_mode == "recording"),
+                # Only recorded content (or capture start, which sets it itself) locks the mode;
+                # a blank meeting can switch "keep recording" on and off.
+                int(content_started),
                 "finished" if content_started else "blank",
             ),
         )

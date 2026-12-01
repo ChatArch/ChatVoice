@@ -18,7 +18,7 @@ Every blank meeting defaults to **recognition-only**, discarding source audio wi
 | Recognition-only | Discard all source audio after processing and expose no replay | Default for accounts and guests |
 | Recording + recognition | Capture from recording start, associate it with this meeting after normal completion, and allow replay | Logged-in accounts |
 
-Enabling recording locks that choice immediately but still permits the first capture. Starting recognition-only without activation also greys the button and locks the route before text arrives. Pause/resume and normal tail finalization remain part of that capture. After finish, create a new meeting for more audio. Clear, reopen and reload do not unlock, and started meetings reject another recording or import. Recording archives remain limited to 128 MiB.
+In a blank meeting, Keep recording can be switched on and off; starting a capture (or importing) locks the route as chosen at that moment and greys the button as "locked". Pause/resume and normal tail finalization remain part of that capture. After finish, create a new meeting for more audio. Clear, reopen and reload do not unlock, and started meetings reject another recording or import. Recording archives remain limited to 128 MiB.
 
 The backend stores lock, start/final state and owned capture identity, rejecting later changes in either direction. Legacy records and mixed retained assets migrate conservatively as finished and are never deleted by classification.
 

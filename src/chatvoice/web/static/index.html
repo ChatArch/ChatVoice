@@ -344,6 +344,7 @@
     .audio-control-row > span { color: var(--text-3); }
     .audio-control-row button { height: 28px; padding: 0 10px; font-size: 12.5px; }
     #audio-retention-mode[aria-pressed="true"] { border-color: var(--rec); color: var(--rec); background: var(--rec-soft); }
+    #audio-retention-mode:disabled { opacity: .55; }
     #meeting-mode-lock-label { font-weight: 500; color: var(--text-2); }
     #import-meeting-audio { margin-left: auto; }
     .audio-retention-hint { margin: 0; color: var(--text-3); font-size: 12px; line-height: 1.5; }
@@ -459,35 +460,99 @@
     .link-button { margin-left: auto; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 12.5px; }
     .link-button:hover { text-decoration: underline; }
 
-    /* Voice library */
-    .voice-library { overflow-y: auto; padding: 24px 28px 32px; }
-    .library-head, .library-filters, .library-engine-note, .library-grid { max-width: 1080px; margin-left: auto; margin-right: auto; }
+    /* Voice library (the former TTS Lab: same words, different voices) */
+    .voice-library { overflow-y: auto; padding: 24px 28px 40px; }
+    .library-head, .library-stats, .library-toolbar, .library-grid, .library-texts { max-width: 1080px; margin-left: auto; margin-right: auto; }
+    .library-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; }
     .library-head h1 { margin: 0; font-size: 22px; font-weight: 700; }
     .library-head p { margin: 2px 0 0; color: var(--text-2); font-size: 13.5px; }
-    .library-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
-    .library-filter { height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 550; }
-    .library-filter[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
-    .library-filter small { margin-left: 4px; opacity: .7; font-weight: 500; }
-    .library-engine-note { min-height: 20px; margin-top: 8px; margin-bottom: 12px; color: var(--text-3); font-size: 12.5px; }
-    .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .library-stats { margin-top: 6px; margin-bottom: 0; color: var(--text-3); font-size: 12.5px; }
+    .library-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; margin-bottom: 14px; }
+    .segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 9px; background: var(--surface-2); }
+    .segmented button { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+    .library-normalize { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12.5px; }
+    .library-grid { display: grid; gap: 14px; }
     .library-empty { color: var(--text-3); font-size: 13.5px; }
-    .library-card { display: flex; flex-direction: column; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-    .library-card.default { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .library-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .library-card header strong { margin-right: auto; font-size: 14.5px; font-weight: 650; }
-    .library-clips { display: grid; gap: 2px; margin: 10px 0; padding: 0; list-style: none; }
-    .library-clip { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 36px; }
-    .library-play { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); font-size: 11px; }
-    .library-play:hover { border-color: var(--text); }
-    .library-play.playing { border-color: var(--rec); background: var(--rec); color: #fff; }
-    .library-clip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
-    .library-clip small { color: var(--text-3); font-family: var(--mono); font-size: 12px; }
-    .library-clip a { color: var(--text-2); font-size: 12.5px; text-decoration: none; }
-    .library-clip a:hover { color: var(--accent-text); text-decoration: underline; }
-    .library-card footer { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
-    .library-use { width: 100%; height: 34px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; }
+    .library-engine, .library-wall-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+    .library-engine-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+    .library-engine-title h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 15.5px; font-weight: 700; }
+    .library-engine-title p { margin: 2px 0 0; color: var(--text-3); font-size: 12.5px; }
+    .library-voice-pick { display: flex; align-items: center; gap: 8px; }
+    .library-voice-pick label { color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
+    .library-voice-pick select { width: auto; min-width: 170px; max-width: 260px; height: 34px; }
+    .library-favorite { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-3); font-size: 15px; }
+    .library-favorite.active { color: var(--warn); border-color: var(--warn); }
+    .library-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+    .library-clip { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 12px; border-radius: var(--radius); background: var(--surface-2); }
+    .library-clip-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .library-clip-caption strong { font-size: 13.5px; font-weight: 650; }
+    .library-clip-caption span { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+    .library-clip p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.65; }
+    .library-clip audio { width: 100%; height: 36px; }
+    .library-clip-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12.5px; }
+    .library-clip-links a { color: var(--accent-text); text-decoration: none; }
+    .library-clip-links a:hover { text-decoration: underline; }
+    .library-clip-links span { color: var(--text-3); }
+    .library-engine-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; color: var(--text-3); font-size: 12px; }
+    .library-use { height: 32px; padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; }
     .library-use:hover { background: var(--accent-hover); }
-    .library-listen-only { display: block; padding: 7px 0 1px; color: var(--text-3); font-size: 12.5px; text-align: center; }
+    .library-listen-only { color: var(--text-3); font-size: 12.5px; }
+    .library-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .library-wall-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .library-wall-card header strong { display: block; font-size: 14.5px; font-weight: 650; }
+    .library-wall-card header small { color: var(--text-3); font-size: 12px; }
+    .library-wall-card .library-clip { background: var(--surface-2); }
+    .library-wall-card .library-engine-foot { margin-top: 10px; }
+    .library-note { margin: 0; color: var(--text-3); font-size: 12.5px; }
+    .library-texts { margin-top: 28px; }
+    .library-texts h2 { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+    .library-corpus { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .library-text-card { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+    .library-text-card h3 { margin: 0; font-size: 14.5px; font-weight: 650; }
+    .library-text-card small { color: var(--text-3); font-size: 12px; }
+    .library-text-card p { margin: 8px 0 0; font-size: 14px; line-height: 1.8; white-space: pre-line; }
+    .library-text-card .focus { color: var(--text-3); font-size: 12.5px; }
+
+    /* Multi-voice comparison */
+    .studio-compare { grid-column: 1 / -1; }
+    .compare-hint { margin: -4px 0 10px; color: var(--text-3); font-size: 12.5px; }
+    .compare-voices { display: flex; flex-wrap: wrap; gap: 6px; }
+    .compare-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 13px; cursor: pointer; }
+    .compare-chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+    .compare-chip input { margin: 0; accent-color: var(--accent); }
+    .compare-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+    .compare-status { color: var(--text-3); font-size: 12.5px; }
+    .compare-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+    .compare-results:empty { display: none; }
+    .compare-result { display: grid; gap: 6px; padding: 12px; border-radius: var(--radius); background: var(--surface-2); }
+    .compare-result strong { font-size: 13.5px; }
+    .compare-result small { color: var(--text-3); font-size: 12px; }
+    .compare-result audio { width: 100%; height: 36px; }
+    .compare-result a { color: var(--accent-text); font-size: 12.5px; text-decoration: none; }
+    .compare-result.failed small { color: var(--danger); }
+
+    /* Recording home: nothing opens until 新建会议 */
+    .meeting-home { display: none; }
+    .recorder-shell.home > .meeting-header, .recorder-shell.home > .content-tabs, .recorder-shell.home > .content-scroll, .recorder-shell.home > .recording-console { display: none; }
+    .recorder-shell.home > .meeting-home { display: flex; flex: 1; min-height: 0; overflow-y: auto; justify-content: center; padding: 10vh 24px 32px; }
+    .meeting-home-inner { width: 100%; max-width: 560px; text-align: center; }
+    .meeting-home h1 { margin: 0; font-size: 26px; font-weight: 700; }
+    .meeting-home p { margin: 6px 0 0; color: var(--text-2); font-size: 14px; }
+    .home-primary { height: 48px; margin-top: 22px; padding: 0 26px; border: 0; border-radius: 999px; background: var(--rec); color: #fff; font-size: 15px; font-weight: 700; box-shadow: 0 6px 18px color-mix(in srgb, var(--rec) 35%, transparent); }
+    .home-primary:hover { transform: translateY(-1px); }
+    .meeting-home-recent { margin-top: 28px; text-align: left; }
+    .meeting-home-recent:empty { display: none; }
+    .meeting-home-recent h2 { margin: 0 0 6px; color: var(--text-3); font-size: 12.5px; font-weight: 600; }
+    .home-recent-item { display: block; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); text-align: left; }
+    .home-recent-item + .home-recent-item { margin-top: 6px; }
+    .home-recent-item:hover { border-color: var(--border-strong); }
+    .home-recent-item strong, .home-recent-item small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .home-recent-item strong { font-size: 14px; font-weight: 600; }
+    .home-recent-item small { color: var(--text-3); font-size: 12px; }
+    .meeting-home-links { display: flex; justify-content: center; gap: 8px; margin-top: 22px; }
+    .meeting-home-links button { height: 32px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-2); font-size: 13px; }
+    .meeting-home-links button:hover { border-color: var(--border-strong); color: var(--text); }
 
     /* Conversation */
     .realtime-chat { display: flex; flex-direction: column; min-height: 0; }
@@ -696,7 +761,10 @@
       .record-toggle { width: 58px; height: 58px; }
       .finish-control, .reset-control { padding: 0 12px; }
       .voice-studio, .voice-library { padding: 14px 12px 20px; }
-      .library-grid { grid-template-columns: minmax(0, 1fr); }
+      .library-voice-pick { width: 100%; }
+      .library-voice-pick select { flex: 1; min-width: 0; max-width: none; }
+      .library-clips, .library-wall, .library-corpus, .compare-results { grid-template-columns: minmax(0, 1fr); }
+      .recorder-shell.home > .meeting-home { padding-top: 6vh; }
       .studio-card { padding: 14px; }
       .clone-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .clone-reference-field { grid-column: 1 / -1; }
@@ -786,7 +854,19 @@
       </nav>
     </header>
 
-    <section class="recorder-shell product-view" id="recorder-shell" data-product-view="meeting">
+    <section class="recorder-shell product-view home" id="recorder-shell" data-product-view="meeting">
+      <section class="meeting-home" id="meeting-home" aria-labelledby="meeting-home-title">
+        <div class="meeting-home-inner">
+          <h1 id="meeting-home-title">录音转写</h1>
+          <p>新建一个会议，边说边出文字，结束后整理纪要和待办。</p>
+          <button class="home-primary" id="home-new-meeting" type="button">＋ 新建会议</button>
+          <div class="meeting-home-recent" id="meeting-home-recent" aria-label="最近的会议"></div>
+          <nav class="meeting-home-links" aria-label="其他功能">
+            <button type="button" data-home-go="studio">语音合成</button>
+            <button type="button" data-home-go="library">音色库</button>
+          </nav>
+        </div>
+      </section>
       <header class="meeting-header">
         <div class="meeting-title-row">
           <input id="meeting-title" aria-label="会议标题" value="新录音" />
@@ -1083,6 +1163,17 @@
             <button class="download-voice" id="download-voice" type="button">下载</button>
           </div>
         </section>
+
+        <section class="studio-card studio-compare" id="studio-compare" aria-labelledby="compare-title">
+          <header class="studio-card-header"><h2 id="compare-title">多音色对比</h2></header>
+          <p class="compare-hint">用上面这段文字，让几个音色各读一遍，放在一起听。</p>
+          <div class="compare-voices" id="compare-voices" role="group" aria-label="对比的音色"></div>
+          <div class="compare-actions">
+            <button class="primary-studio-button" id="compare-generate" type="button">生成对比</button>
+            <span class="compare-status" id="compare-status" role="status"></span>
+          </div>
+          <div class="compare-results" id="compare-results" aria-live="polite"></div>
+        </section>
       </div>
     </section>
 
@@ -1090,13 +1181,17 @@
       <header class="library-head">
         <div>
           <h1>音色库</h1>
-          <p id="library-summary">每个音色三段试听，可以播放和下载。</p>
+          <p id="library-summary">同一段文字，不同的声音。先听，再选。</p>
         </div>
+        <a class="btn" id="library-bundle" href="#" download hidden>下载全部试听</a>
       </header>
-      <div class="library-filters" id="library-filters" role="group" aria-label="按引擎筛选"></div>
-      <p class="library-engine-note" id="library-engine-note"></p>
+      <p class="library-stats" id="library-engine-note"></p>
+      <div class="library-toolbar" id="library-filters"></div>
       <div class="library-grid" id="library-grid" aria-live="polite"><p class="library-empty">读取中…</p></div>
-      <audio id="library-player" preload="none" hidden></audio>
+      <section class="library-texts" aria-labelledby="library-texts-title">
+        <h2 id="library-texts-title">三段固定文本</h2>
+        <div class="library-corpus" id="library-corpus"></div>
+      </section>
     </section>
 
     <section class="realtime-chat product-view" id="realtime-chat" data-product-view="conversation" data-state="idle" hidden>
@@ -1588,12 +1683,12 @@
       $('record-toggle').disabled = meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'finishing'].includes(recorderState);
       $('account-action').disabled = meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || active;
       $('audio-retention-mode').setAttribute('aria-pressed', String(audioRetentionMode === 'retain'));
-      $('audio-retention-mode').textContent = audioRetentionMode === 'retain' ? '已保留录音' : '保留录音';
-      $('meeting-mode-lock-label').textContent = meetingModeLocked ? (audioRetentionMode === 'retain' ? '录音 + 转写（已锁定）' : '仅转写（已锁定）') : '仅转写';
+      $('audio-retention-mode').textContent = audioRetentionMode === 'retain' ? '保留录音：开' : '保留录音：关';
+      $('meeting-mode-lock-label').textContent = (audioRetentionMode === 'retain' ? '录音 + 转写' : '仅转写') + (meetingModeLocked ? '（已锁定）' : '');
       $('audio-retention-hint').textContent = retainedAudioError || (storageMode !== 'account'
         ? '登录后可导入音频、保留录音。'
         : audioRetentionMode === 'retain'
-          ? '本次会议会保存录音，可回放。'
+          ? (meetingModeLocked ? '本次会议会保存录音，可回放。' : '会保存录音，可回放；开始录音前可以关掉。')
           : meetingModeLocked ? '本次会议不保存录音。' : '');
       $('local-save-status').textContent = meetingAudioClearRunning ? '正在清理录音…' : retainedAudioSaving ? '正在保存录音…' : retainedAudioError ? '录音保存出错'
         : audioRetentionMode === 'retain' ? '保存录音' : '不保存录音';
@@ -1608,11 +1703,10 @@
         audioRetentionMode = 'discard'; showToast('请先登录再保存原始录音'); updateAudioRetentionUi(); return;
       }
       audioRetentionMode = mode === 'retain' ? 'retain' : 'discard';
-      if (audioRetentionMode === 'retain') meetingModeLocked = true;
       retainedAudioError = '';
       updateAudioRetentionUi();
       if (persist) scheduleMeetingSave(0);
-      if (announce) showToast(audioRetentionMode === 'retain' ? '录音+识别已启用，按钮已锁定' : '当前为纯识别模式');
+      if (announce) showToast(audioRetentionMode === 'retain' ? '已开启保留录音' : '已关闭保留录音');
     }
 
     function renderMeetingAudioAssets(assets = []) {
@@ -2486,6 +2580,7 @@
       if (!voices.some((voice) => voice.id === selectedTtsVoice)) selectedTtsVoice = status?.tts?.default_voice || '';
       $('tts-model-badge').textContent = status?.tts?.model || 'TTS';
       selectTtsVoice(voiceSource === 'clone' ? 'clone' : selectedTtsVoice);
+      renderCompareVoices(voices);
     }
 
     function configureVoiceCloning(status) {
@@ -3772,6 +3867,7 @@
     }
 
     function renderMeetingIndex() {
+      renderMeetingHomeRecent();
       if (activeProductView === 'conversation') return;
       const query = $('meeting-search').value.trim().toLowerCase();
       const filtered = meetingIndex.filter((meeting) => `${meeting.title} ${meeting.preview} ${(meeting.tags || []).join(' ')}`.toLowerCase().includes(query));
@@ -3814,6 +3910,28 @@
       if (activeMeetingId) return;
       activeMeetingId = createRecordId();
       activeMeetingCreatedAt = new Date().toISOString();
+      syncMeetingHome();
+    }
+
+    function renderMeetingHomeRecent() {
+      const recent = meetingIndex.slice(0, 5);
+      $('meeting-home-recent').innerHTML = recent.length ? `<h2>最近</h2>${recent.map((meeting) => `
+        <button class="home-recent-item" type="button" data-meeting-id="${escapeHtml(meeting.id)}"><strong>${escapeHtml(meeting.title || '新录音')}</strong><small>${escapeHtml(meetingIndexPreview(meeting))}</small></button>`).join('')}` : '';
+    }
+
+    function syncMeetingHome() {
+      const home = !activeMeetingId;
+      $('recorder-shell').classList.toggle('home', home);
+      if (home) renderMeetingHomeRecent();
+    }
+
+    function goMeetingHome() {
+      activeMeetingId = null;
+      activeMeetingCreatedAt = null;
+      resetSession({ announce: false, persist: false });
+      $('meeting-title').value = '新录音';
+      setMeetingTags([], { persist: false });
+      syncMeetingHome();
     }
 
     async function saveActiveMeeting() {
@@ -3883,6 +4001,7 @@
         const meeting = await getStoredMeeting(meetingId);
         if (!meeting) throw new Error('会议记录不存在');
         activeMeetingId = meeting.id;
+        syncMeetingHome();
         activeMeetingCreatedAt = meeting.created_at;
         showingDemo = false;
         const persistedMode = meeting.meeting_mode || (meeting.audio_retention ? 'recording' : 'recognition');
@@ -3948,6 +4067,7 @@
       if (activeMeetingId && !showingDemo) await saveActiveMeeting();
       activeMeetingId = createRecordId();
       activeMeetingCreatedAt = new Date().toISOString();
+      syncMeetingHome();
       $('meeting-title').value = '新录音';
       audioRetentionMode = 'discard';
       meetingModeLocked = false;
@@ -3988,9 +4108,7 @@
         await removeStoredMeeting(meetingId);
         meetingIndex = meetingIndex.filter((item) => item.id !== meetingId);
         if (activeMeetingId === meetingId) {
-          activeMeetingId = null;
-          activeMeetingCreatedAt = null;
-          await createNewMeeting({ announce: false });
+          goMeetingHome();
         }
         renderMeetingIndex();
       } catch (error) {
@@ -4071,8 +4189,8 @@
       $('meeting-title').value = '新录音';
       setMeetingTags([], { persist: false });
       await Promise.all([fetchMeetingIndex(), fetchConversationIndex()]);
-      if (meetingIndex.length) await openMeeting(meetingIndex[0].id);
-      else await createNewMeeting({ announce: false });
+      // Land on the home screen; a meeting opens only from 新建会议 or the list.
+      syncMeetingHome();
       showToast(mode === 'guest' ? '已进入访客模式，记录只保存在当前浏览器' : '登录成功，会议记录将同步到服务器');
     }
 
@@ -5105,11 +5223,60 @@
       }
     }
 
-    const LIBRARY_ENGINE_SHORT = { volc: '火山', kokoro: 'Kokoro', index: 'IndexTTS', edge: 'Edge' };
+    const LIBRARY_FAVORITES_KEY = 'speakr.voice-favorites.v1';
     let voiceLibrary = null;
     let voiceLibraryLoading = null;
-    let libraryEngineFilter = 'all';
-    let libraryPlayingUrl = '';
+    let libraryView = 'engines';
+    let libraryText = 'all';
+    let libraryNormalize = true;
+    const libraryChosen = {};
+    let libraryFavorites = new Set();
+    try { libraryFavorites = new Set(JSON.parse(localStorage.getItem(LIBRARY_FAVORITES_KEY) || '[]')); } catch (_) {}
+
+    const librarySeconds = (value) => (Number(value) ? `${Number(value).toFixed(1)} 秒` : '');
+
+    function libraryClipMarkup(voice, clip, texts) {
+      const text = texts[clip.text_id] || {};
+      const title = String(text.title || clip.text_id).split(' · ')[0];
+      const body = String(text.text || '');
+      const excerpt = clip.text_id === 'poem' || body.length <= 40 ? body : `${body.slice(0, 39)}…`;
+      const source = libraryNormalize || !clip.original_url ? clip.url : clip.original_url;
+      const timing = [librarySeconds(clip.duration_seconds), clip.elapsed_seconds ? `生成 ${librarySeconds(clip.elapsed_seconds)}` : ''].filter(Boolean).join(' · ');
+      return `<article class="library-clip" data-text="${escapeHtml(clip.text_id)}">
+        <div class="library-clip-caption"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(timing)}</span></div>
+        <p>${escapeHtml(excerpt)}</p>
+        <audio controls preload="none" src="${escapeHtml(source)}" aria-label="${escapeHtml(`${voice.label} · ${title}`)}"></audio>
+        <div class="library-clip-links"><a href="${escapeHtml(clip.download_url)}" download>↓ 试听 MP3</a>${clip.original_download_url ? `<a href="${escapeHtml(clip.original_download_url)}" download>原始 ${escapeHtml(String(clip.original_ext || '').toUpperCase())}</a>` : ''}${clip.sample_rate ? `<span>${clip.sample_rate / 1000} kHz</span>` : ''}</div>
+      </article>`;
+    }
+
+    function libraryUseMarkup(voice) {
+      return voice.synth_voice
+        ? `<button class="library-use" type="button" data-use-voice="${escapeHtml(voice.synth_voice)}" data-voice-label="${escapeHtml(voice.label)}">用这个音色合成</button>`
+        : '<span class="library-listen-only">仅试听</span>';
+    }
+
+    function libraryFavoriteMarkup(voice) {
+      const active = libraryFavorites.has(voice.id);
+      return `<button class="library-favorite${active ? ' active' : ''}" type="button" data-library-favorite="${escapeHtml(voice.id)}" aria-pressed="${active ? 'true' : 'false'}" aria-label="${active ? '取消收藏' : '收藏这个音色'}" title="${active ? '取消收藏' : '收藏这个音色'}">${active ? '★' : '☆'}</button>`;
+    }
+
+    function renderLibraryToolbar() {
+      const texts = voiceLibrary.texts || [];
+      const textButtons = [{ id: 'all', title: '全部三段' }, ...texts].map((text) => `<button type="button" data-library-text="${escapeHtml(text.id)}" aria-pressed="${text.id === libraryText ? 'true' : 'false'}">${escapeHtml(String(text.title).split(' · ')[0])}</button>`).join('');
+      const views = [['engines', '按来源'], ['voices', '全部音色'], ['favorites', '☆ 收藏']].map(([id, label]) => `<button type="button" data-library-view="${id}" aria-pressed="${id === libraryView ? 'true' : 'false'}">${label}</button>`).join('');
+      $('library-filters').innerHTML = `<div class="segmented" role="group" aria-label="测试文本">${textButtons}</div><div class="segmented" role="group" aria-label="视图">${views}</div><label class="library-normalize"><input type="checkbox" data-library-normalize ${libraryNormalize ? 'checked' : ''}> 音量对齐</label>`;
+    }
+
+    function renderLibraryCorpus() {
+      $('library-corpus').innerHTML = (voiceLibrary.texts || []).map((text) => `<article class="library-text-card"><h3>${escapeHtml(text.title)}</h3><small>${escapeHtml([text.source, `${String(text.text || '').length} 字`].filter(Boolean).join(' · '))}</small><p>${escapeHtml(text.id === 'poem' ? String(text.text || '').replace(/。/g, '。\n') : text.text)}</p>${text.focus ? `<p class="focus">重点听：${escapeHtml(text.focus)}</p>` : ''}</article>`).join('');
+      const bundle = $('library-bundle');
+      bundle.hidden = !voiceLibrary.bundle_url;
+      if (voiceLibrary.bundle_url) {
+        bundle.href = voiceLibrary.bundle_url;
+        bundle.textContent = `下载全部试听（${Math.round(Number(voiceLibrary.bundle_bytes || 0) / 1048576)} MB）`;
+      }
+    }
 
     function renderVoiceLibrary() {
       const grid = $('library-grid');
@@ -5117,29 +5284,62 @@
         grid.innerHTML = `<p class="library-empty">${voiceLibrary ? '音色库还没有导入。' : '音色库暂时读不到，请稍后再试。'}</p>`;
         $('library-filters').innerHTML = '';
         $('library-engine-note').textContent = '';
+        $('library-corpus').innerHTML = '';
+        $('library-bundle').hidden = true;
         return;
       }
       const engines = voiceLibrary.engines || [];
       const voices = voiceLibrary.voices || [];
-      const count = (id) => voices.filter((voice) => id === 'all' || voice.engine === id).length;
-      $('library-filters').innerHTML = [{ id: 'all' }, ...engines].map((engine) => `<button class="library-filter" type="button" data-library-engine="${escapeHtml(engine.id)}" aria-pressed="${engine.id === libraryEngineFilter ? 'true' : 'false'}">${escapeHtml(engine.id === 'all' ? '全部' : LIBRARY_ENGINE_SHORT[engine.id] || engine.name)}<small>${count(engine.id)}</small></button>`).join('');
-      const engine = engines.find((item) => item.id === libraryEngineFilter);
-      $('library-engine-note').textContent = engine ? `${engine.name}：${engine.summary}` : `${voices.length} 个音色。火山的音色可以直接拿来合成，其他仅供试听。`;
       const texts = Object.fromEntries((voiceLibrary.texts || []).map((text) => [text.id, text]));
-      // Default voice first, then voices that can be synthesized, then listen-only ones.
-      const ordered = [...voices].sort((a, b) => (Number(Boolean(b.default)) - Number(Boolean(a.default))) || (Number(Boolean(b.synth_voice)) - Number(Boolean(a.synth_voice))));
-      grid.innerHTML = ordered.filter((voice) => libraryEngineFilter === 'all' || voice.engine === libraryEngineFilter).map((voice) => `
-        <article class="library-card${voice.default ? ' default' : ''}" data-library-voice="${escapeHtml(voice.id)}" data-engine="${escapeHtml(voice.engine)}">
-          <header><strong>${escapeHtml(voice.label)}</strong><span class="chip">${escapeHtml(LIBRARY_ENGINE_SHORT[voice.engine] || voice.engine)}</span>${voice.default ? '<span class="chip active-chip">默认</span>' : ''}</header>
-          <ul class="library-clips">${(voice.clips || []).map((clip) => {
-            const text = texts[clip.text_id] || {};
-            const title = String(text.title || clip.text_id).split(' · ')[0];
-            const playing = clip.url === libraryPlayingUrl;
-            const seconds = Math.round(Number(clip.duration_seconds || 0));
-            return `<li class="library-clip"><button class="library-play${playing ? ' playing' : ''}" type="button" data-clip-url="${escapeHtml(clip.url)}" aria-label="播放 ${escapeHtml(voice.label)} · ${escapeHtml(title)}">${playing ? '❚❚' : '▶'}</button><span title="${escapeHtml(text.title || '')}">${escapeHtml(title)}</span><small>${seconds ? formatTime(seconds) : ''}</small><a href="${escapeHtml(clip.download_url)}" download>下载</a></li>`;
-          }).join('')}</ul>
-          <footer>${voice.synth_voice ? `<button class="library-use" type="button" data-use-voice="${escapeHtml(voice.synth_voice)}" data-voice-label="${escapeHtml(voice.label)}">用这个音色合成</button>` : '<span class="library-listen-only">仅试听</span>'}</footer>
-        </article>`).join('');
+      const counts = voiceLibrary.counts || {};
+      $('library-engine-note').textContent = `${counts.engines || engines.length} 个引擎 · ${counts.voices || voices.length} 个音色 · ${counts.clips || 0} 段试听 · ${(voiceLibrary.texts || []).length} 段固定文本`;
+      renderLibraryToolbar();
+      renderLibraryCorpus();
+      const clipsOf = (voice) => (voice.clips || []).filter((clip) => libraryText === 'all' || clip.text_id === libraryText);
+      if (libraryView === 'engines') {
+        grid.innerHTML = engines.map((engine) => {
+          const engineVoices = voices.filter((voice) => voice.engine === engine.id);
+          if (!engineVoices.length) return '';
+          const fallback = engineVoices.find((voice) => voice.default) || engineVoices[0];
+          const chosen = engineVoices.find((voice) => voice.id === libraryChosen[engine.id]) || fallback;
+          libraryChosen[engine.id] = chosen.id;
+          return `<section class="library-engine" data-library-engine="${escapeHtml(engine.id)}" data-library-voice="${escapeHtml(chosen.id)}">
+            <div class="library-engine-head">
+              <div class="library-engine-title"><h3>${escapeHtml(engine.name)}<span class="chip">${escapeHtml(engine.kind)}</span></h3><p>${escapeHtml(engine.summary)}</p></div>
+              <div class="library-voice-pick"><label for="library-select-${escapeHtml(engine.id)}">${engineVoices.length} 种音色</label><select id="library-select-${escapeHtml(engine.id)}" data-library-select="${escapeHtml(engine.id)}" aria-label="${escapeHtml(engine.name)}的音色">${engineVoices.map((voice) => `<option value="${escapeHtml(voice.id)}"${voice.id === chosen.id ? ' selected' : ''}>${escapeHtml(voice.label)}</option>`).join('')}</select>${libraryFavoriteMarkup(chosen)}</div>
+            </div>
+            <div class="library-clips">${clipsOf(chosen).map((clip) => libraryClipMarkup(chosen, clip, texts)).join('')}</div>
+            <div class="library-engine-foot"><span>${chosen.default ? '默认音色' : ''}</span>${libraryUseMarkup(chosen)}</div>
+          </section>`;
+        }).join('');
+        return;
+      }
+      const wallText = libraryText === 'all' ? 'poem' : libraryText;
+      const listed = libraryView === 'favorites' ? voices.filter((voice) => libraryFavorites.has(voice.id)) : voices;
+      if (!listed.length) {
+        grid.innerHTML = '<p class="library-empty">还没有收藏。点音色旁的 ☆，把喜欢的声音放在一起听。</p>';
+        return;
+      }
+      const engineNames = Object.fromEntries(engines.map((engine) => [engine.id, engine.name]));
+      grid.innerHTML = `${libraryText === 'all' ? '<p class="library-note">都读同一段“古诗”，方便逐个比较；用上面的文本切换换一段。</p>' : ''}<div class="library-wall">${listed.map((voice) => {
+        const clip = (voice.clips || []).find((item) => item.text_id === wallText);
+        if (!clip) return '';
+        return `<article class="library-wall-card" data-library-voice="${escapeHtml(voice.id)}" data-engine="${escapeHtml(voice.engine)}">
+          <header><span><strong>${escapeHtml(voice.label)}</strong><small>${escapeHtml(engineNames[voice.engine] || voice.engine)}${voice.default ? ' · 默认' : ''}</small></span>${libraryFavoriteMarkup(voice)}</header>
+          ${libraryClipMarkup(voice, clip, texts)}
+          <div class="library-engine-foot"><span></span>${libraryUseMarkup(voice)}</div>
+        </article>`;
+      }).join('')}</div>`;
+    }
+
+    function selectLibraryVoice(engine, voiceId) { stopLibraryPlayback(); libraryChosen[engine] = voiceId; renderVoiceLibrary(); }
+    function setLibraryView(view) { stopLibraryPlayback(); libraryView = ['engines', 'voices', 'favorites'].includes(view) ? view : 'engines'; renderVoiceLibrary(); }
+    function setLibraryText(text) { stopLibraryPlayback(); libraryText = text || 'all'; renderVoiceLibrary(); }
+    function setLibraryNormalize(on) { stopLibraryPlayback(); libraryNormalize = Boolean(on); renderVoiceLibrary(); }
+    function toggleLibraryFavorite(voiceId) {
+      if (libraryFavorites.has(voiceId)) libraryFavorites.delete(voiceId); else libraryFavorites.add(voiceId);
+      try { localStorage.setItem(LIBRARY_FAVORITES_KEY, JSON.stringify([...libraryFavorites])); } catch (_) { showToast('浏览器不允许保存，收藏只在本页有效'); }
+      renderVoiceLibrary();
     }
 
     async function loadVoiceLibrary(force = false) {
@@ -5161,22 +5361,7 @@
     }
 
     function stopLibraryPlayback() {
-      const player = $('library-player');
-      if (player.src && !player.paused) player.pause();
-      libraryPlayingUrl = '';
-      document.querySelectorAll('.library-play').forEach((button) => { button.classList.remove('playing'); button.textContent = '▶'; });
-    }
-
-    async function toggleLibraryClip(button) {
-      const url = button.dataset.clipUrl;
-      const player = $('library-player');
-      if (libraryPlayingUrl === url && !player.paused) { stopLibraryPlayback(); return; }
-      stopLibraryPlayback();
-      player.src = url;
-      libraryPlayingUrl = url;
-      button.classList.add('playing');
-      button.textContent = '❚❚';
-      try { await player.play(); } catch (_) { stopLibraryPlayback(); showToast('无法播放，请稍后再试'); }
+      $('library-grid').querySelectorAll('audio').forEach((item) => { try { item.pause(); } catch (_) {} });
     }
 
     function useLibraryVoice(voiceId, label) {
@@ -5186,6 +5371,74 @@
       selectTtsVoice(voiceId);
       $('tts-text').focus();
       showToast(`已选择：${label}`);
+    }
+
+    const COMPARE_LIMIT = 6;
+    let compareVoices = [];
+    let compareSelection = new Set();
+    let compareEpoch = 0;
+    let compareUrls = [];
+
+    function renderCompareVoices(voices) {
+      compareVoices = Array.isArray(voices) ? voices : [];
+      const known = new Set(compareVoices.map((voice) => voice.id));
+      compareSelection = new Set([...compareSelection].filter((id) => known.has(id)));
+      if (!compareSelection.size) compareVoices.slice(0, 3).forEach((voice) => compareSelection.add(voice.id));
+      $('compare-voices').innerHTML = compareVoices.length
+        ? compareVoices.map((voice) => `<label class="compare-chip"><input type="checkbox" data-compare-voice="${escapeHtml(voice.id)}"${compareSelection.has(voice.id) ? ' checked' : ''}> ${escapeHtml(voice.label)}</label>`).join('')
+        : '<p class="compare-hint">系统音色暂不可用。</p>';
+    }
+
+    function toggleCompareVoice(voiceId, on) {
+      if (on && !compareSelection.has(voiceId) && compareSelection.size >= COMPARE_LIMIT) {
+        showToast(`最多同时对比 ${COMPARE_LIMIT} 个音色`);
+      } else if (on) compareSelection.add(voiceId);
+      else compareSelection.delete(voiceId);
+      renderCompareVoices(compareVoices);
+    }
+
+    async function generateComparison() {
+      const text = $('tts-text').value.trim();
+      const voices = compareVoices.filter((voice) => compareSelection.has(voice.id));
+      if (!text) { showToast('先在上面输入要朗读的文字'); return; }
+      if (voices.length < 2) { showToast('至少选两个音色来对比'); return; }
+      if (!systemTtsKeyConfigured) { showToast('系统音色未配置'); return; }
+      const epoch = ++compareEpoch;
+      compareUrls.forEach((url) => URL.revokeObjectURL(url));
+      compareUrls = [];
+      const results = voices.map((voice) => ({ voice, state: 'waiting' }));
+      const render = () => {
+        $('compare-results').innerHTML = results.map((item) => `<article class="compare-result${item.state === 'failed' ? ' failed' : ''}" data-compare-result="${escapeHtml(item.voice.id)}"><strong>${escapeHtml(item.voice.label)}</strong>${item.state === 'done'
+          ? `<audio controls preload="metadata" src="${escapeHtml(item.url)}"></audio><small>${escapeHtml(item.detail)}</small><a href="${escapeHtml(item.url)}" download="${escapeHtml(`voice-compare-${item.voice.id}.mp3`)}">下载</a>`
+          : `<small>${item.state === 'failed' ? '生成失败' : item.state === 'running' ? '正在生成…' : '排队中'}</small>`}</article>`).join('');
+        const done = results.filter((item) => item.state === 'done').length;
+        $('compare-status').textContent = `${done} / ${results.length}`;
+      };
+      $('compare-generate').disabled = true;
+      render();
+      try {
+        for (const item of results) {
+          if (epoch !== compareEpoch) return;
+          item.state = 'running';
+          render();
+          try {
+            const response = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: item.voice.id, format: 'mp3' }) });
+            if (!response.ok) throw new Error('tts failed');
+            const blob = await response.blob();
+            if (!blob.size) throw new Error('empty audio');
+            item.url = URL.createObjectURL(blob);
+            compareUrls.push(item.url);
+            const elapsed = Number(response.headers.get('X-Elapsed-Ms') || 0);
+            item.detail = [humanBytes(blob.size), elapsed ? `${(elapsed / 1000).toFixed(1)} 秒` : ''].filter(Boolean).join(' · ');
+            item.state = 'done';
+          } catch (_) {
+            item.state = 'failed';
+          }
+          if (epoch === compareEpoch) render();
+        }
+      } finally {
+        if (epoch === compareEpoch) $('compare-generate').disabled = false;
+      }
     }
 
     async function refreshStatus() {
@@ -5339,7 +5592,7 @@
       else await startRecordingSession();
     });
     $('finish-recording').addEventListener('click', () => finishRecording());
-    $('audio-retention-mode').addEventListener('click', () => setAudioRetentionMode('retain'));
+    $('audio-retention-mode').addEventListener('click', () => setAudioRetentionMode(audioRetentionMode === 'retain' ? 'discard' : 'retain'));
     $('import-meeting-audio').addEventListener('click', () => {
       if (!storageMode) { showEntryDialog(); return; }
       if (storageMode !== 'account') { $('meeting-import-status').textContent = '登录后才能导入音频。'; showToast($('meeting-import-status').textContent); return; }
@@ -5406,19 +5659,40 @@
     });
     $('probe-asr-plan').addEventListener('click', probeAsrPlan);
     $('library-filters').addEventListener('click', (event) => {
-      const button = event.target.closest('[data-library-engine]');
-      if (!button) return;
-      libraryEngineFilter = button.dataset.libraryEngine;
-      renderVoiceLibrary();
+      const text = event.target.closest('[data-library-text]');
+      if (text) { setLibraryText(text.dataset.libraryText); return; }
+      const view = event.target.closest('[data-library-view]');
+      if (view) setLibraryView(view.dataset.libraryView);
+    });
+    $('library-filters').addEventListener('change', (event) => {
+      if (event.target.closest('[data-library-normalize]')) setLibraryNormalize(event.target.checked);
+    });
+    $('library-grid').addEventListener('change', (event) => {
+      const select = event.target.closest('[data-library-select]');
+      if (select) selectLibraryVoice(select.dataset.librarySelect, select.value);
     });
     $('library-grid').addEventListener('click', (event) => {
-      const play = event.target.closest('[data-clip-url]');
-      if (play) { toggleLibraryClip(play); return; }
+      const favorite = event.target.closest('[data-library-favorite]');
+      if (favorite) { toggleLibraryFavorite(favorite.dataset.libraryFavorite); return; }
       const use = event.target.closest('[data-use-voice]');
       if (use) useLibraryVoice(use.dataset.useVoice, use.dataset.voiceLabel);
     });
-    $('library-player').addEventListener('ended', stopLibraryPlayback);
+    // Only one clip plays at a time (as in the Lab).
+    $('library-grid').addEventListener('play', (event) => {
+      $('library-grid').querySelectorAll('audio').forEach((item) => { if (item !== event.target) item.pause(); });
+    }, true);
+    $('compare-voices').addEventListener('change', (event) => {
+      const box = event.target.closest('[data-compare-voice]');
+      if (box) toggleCompareVoice(box.dataset.compareVoice, box.checked);
+    });
+    $('compare-generate').addEventListener('click', generateComparison);
     $('open-library-from-studio').addEventListener('click', () => switchProductView('library'));
+    $('home-new-meeting').addEventListener('click', () => createNewMeeting());
+    $('meeting-home-recent').addEventListener('click', (event) => {
+      const item = event.target.closest('[data-meeting-id]');
+      if (item) openMeeting(item.dataset.meetingId);
+    });
+    document.querySelectorAll('[data-home-go]').forEach((button) => button.addEventListener('click', () => switchProductView(button.dataset.homeGo)));
     document.querySelectorAll('[data-theme-choice]').forEach((button) => button.addEventListener('click', () => {
       const theme = applyTheme(button.dataset.themeChoice);
       try { if (theme === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, theme); } catch (_) {}
@@ -5584,6 +5858,7 @@
     try { applyTheme(localStorage.getItem(THEME_KEY)); } catch (_) { applyTheme('system'); }
     setRealtimeState('idle');
     renderTranscript();
+    syncMeetingHome();
     refreshStatus();
     setInterval(() => refreshHeartbeat(), 15000);
     function syncRecordingConsoleLayout() {

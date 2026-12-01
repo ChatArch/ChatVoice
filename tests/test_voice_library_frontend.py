@@ -11,5 +11,5 @@ def test_voice_library_controller_completes_under_normal_suite():
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
     lines = result.stdout.splitlines()
-    for marker in ('# tests 5', '# pass 5', '# fail 0', '# cancelled 0'):
+    for marker in ('# tests 8', '# pass 8', '# fail 0', '# cancelled 0'):
         assert lines.count(marker) == 1, result.stdout + result.stderr

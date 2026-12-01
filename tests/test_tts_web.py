@@ -117,6 +117,7 @@ const $ = id => elements[id] || (elements[id] = new Element());
 const document = {createElement: () => new Element(), querySelectorAll: () => [...cards]};
 let selectedTtsVoice = 'speaker-two', voiceSource = 'clone', systemTtsKeyConfigured = true;
 function updateVoiceSubmitState() {}
+function renderCompareVoices() {}
 '''
     for name in ('selectTtsVoice', 'renderTtsVoices'):
         argument = 'voice' if name == 'selectTtsVoice' else 'status'

@@ -69,7 +69,7 @@ These endpoints require account cookies and ownership, with CSRF for writes. Rea
 | `POST /api/meetings/{id}/import` | Multipart `file`, `import_token`, optional `channel`, `correct`; always retains source, up to 128 MiB |
 | `DELETE /api/meeting-imports/{import_token}` | Cancel an owned import, also removing a just-committed meeting in a completion race |
 
-Meeting writes return `meeting_mode`, `mode_locked` and `capture_state`; legacy `audio_retention` still maps to the two modes, and omitted mode fields preserve the current choice. Explicit reverse mutation after lock returns 409. Details also include `audio_assets` and read-only `audio_generation`. Recognition-only has no audio asset/replay. Recording uploads validate both capture ownership and generation; stale uploads after clear return 409.
+Meeting writes return `meeting_mode`, `mode_locked` and `capture_state` (`mode_locked` is false for a blank meeting and true once capture starts or content exists); legacy `audio_retention` still maps to the two modes, and omitted mode fields preserve the current choice. Explicit reverse mutation after lock returns 409. Details also include `audio_assets` and read-only `audio_generation`. Recognition-only has no audio asset/replay. Recording uploads validate both capture ownership and generation; stale uploads after clear return 409.
 
 Import requires an account, never overwrites a meeting, and returns a locked, finished recording + recognition meeting with replayable source. Even legacy `retain_audio=false` cannot downgrade it. Repeating a completed token returns the existing result; cancelled/failed tokens cannot silently recognize again. Empty files return 400, size limits 413, invalid container/MIME 415, conflicts/cancellation 409, invalid model output 502, storage failure 503, and ASR timeout 504. Failures create no half-finished meeting.
 
@@ -139,7 +139,7 @@ The response contains complete `content`, short `reply`, and `model`. Summary/cu
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/channels` | Every model channel: capability, kind (`api`/`local`), provider, model, health (`available`/`failed`/`unverified`/`unconfigured`, from real calls only), automatic routing order and whether it is active; no secrets |
-| `GET /api/voice-library` | Voice library: engines, voices, play/download URLs for each voice's 3 clips, which voices can be synthesized, default voice; `available: false` before import |
+| `GET /api/voice-library` | Voice library: engines, voices, play/download URLs for each voice's 3 clips, original files, duration and sample rate, which voices can be synthesized, default voice, whole-release zip (`bundle_url`); `available: false` before import |
 | `GET /api/voice-library/audio/{path}` | Read-only listening clips (only files listed in the manifest), Range supported; `?download=1` downloads as an attachment |
 | `GET /api/asr/channels` | Available recognition channels |
 | `POST /api/asr` | Multipart `file`, optional `channel`/`correct`; returns `raw_text`, `corrected_text`, `channel`, `meta` |

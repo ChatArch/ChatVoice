@@ -444,16 +444,23 @@ const cases = {
     assert.equal(app.element('audio-retention-mode').disabled,false);
     await app.element('audio-retention-mode').click();
     assert.equal(app.run('audioRetentionMode'),'retain');
-    assert.equal(app.element('audio-retention-mode').disabled,true,'click activation must immediately grey and disable');
-    assert.equal(app.run('meetingModeLocked'),true);
+    assert.equal(app.element('audio-retention-mode').getAttribute('aria-pressed'),'true');
+    assert.equal(app.element('audio-retention-mode').disabled,false,'a blank meeting keeps the switch usable');
+    assert.equal(app.run('meetingModeLocked'),false);
     await app.element('audio-retention-mode').click();
-    app.run("setAudioRetentionMode('discard', {persist:false,announce:false})");
-    assert.equal(app.run('audioRetentionMode'),'retain','activated switch cannot turn off even before starting');
+    assert.equal(app.run('audioRetentionMode'),'discard','the switch turns off again before recording');
+    assert.equal(app.element('audio-retention-mode').getAttribute('aria-pressed'),'false');
+    await app.element('audio-retention-mode').click();
+    assert.equal(app.run('audioRetentionMode'),'retain');
     await app.run('saveActiveMeeting()');
     const payload=JSON.parse(app.requests.filter(item => item.method === 'PUT').at(-1).body);
-    assert.equal(payload.meeting_mode,'recording');assert.equal(payload.mode_locked,true);
+    assert.equal(payload.meeting_mode,'recording');assert.equal(payload.mode_locked,false);
     await app.element('record-toggle').click();
-    assert.ok(app.requests.some(item => item.method === 'POST' && item.url.endsWith('/capture/start')),'activated route still allows first capture');
+    assert.ok(app.requests.some(item => item.method === 'POST' && item.url.endsWith('/capture/start')),'the chosen mode is used by the first capture');
+    await app.settle(() => app.run('meetingModeLocked') === true);
+    assert.equal(app.element('audio-retention-mode').disabled,true,'recording locks the switch');
+    app.run("setAudioRetentionMode('discard', {persist:false,announce:false})");
+    assert.equal(app.run('audioRetentionMode'),'retain','a started meeting cannot change mode');
   },
   async finishNewMeetingRace() {
     const app = harness();
