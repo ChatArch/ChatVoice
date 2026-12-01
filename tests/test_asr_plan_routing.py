@@ -232,6 +232,7 @@ def test_plan_stream_commit_uses_new_connection_without_replaying_samples(audio_
     results = [message["result"] for message in client.sent if message.get("demo_event") == "asr.stream.result"]
     assert [result["raw_text"] for result in results] == ["window 1", "window 2"]
     assert all(result["stream"]["final"] for result in results)
+    assert [result["board_event"]["item_id"] for result in results] == ["asr-plan-1", "asr-plan-2"]
 
 
 @pytest.mark.parametrize("action", ["asr.stream.finish", "asr.stream.commit"])

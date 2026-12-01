@@ -29,17 +29,18 @@ def test_meeting_ui_exposes_two_route_toggle_lock_and_truthful_audio_controls():
     start = source.index('id="meeting-audio-controls"')
     controls = source[start:source.index('<div class="waveform-wrap">', start)]
     assert source.index('id="recording-console"') < start
-    assert 'var(--recording-console-space' in source
+    # The console sits in normal flow under the transcript, so it can never cover text.
+    assert '.recording-console { flex: none;' in source
     assert 'ResizeObserver' in source
 
     assert 'id="audio-retention-mode"' in controls
     assert '<select id="audio-retention-mode">' not in controls
     assert 'class="mode-toggle"' in controls
-    assert '纯识别' in controls and '录音+识别' in controls and '已锁定' in source
+    assert '仅转写' in controls and '保留录音' in controls and '已锁定' in source
     assert 'id="audio-retention-hint"' in controls
-    assert "原始音频用后即弃，不提供回放" in controls
+    assert "不保存录音" in source[start:source.index('</footer>', start)]
     assert 'id="meeting-audio-assets"' in controls
-    assert "播放录音" in source and "下载" in source
+    assert "录音 ${index + 1}" in source and "下载" in source
 
     assert "audio-retention-mode').addEventListener('click'" in source
     assert "meeting-audio-assets').addEventListener('click'" in source

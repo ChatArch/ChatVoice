@@ -18,7 +18,8 @@ def test_capture_mode_locks_before_transcript_and_rejects_late_switch_or_append(
             created = await client.put(path, headers=csrf, json=_meeting_payload(meeting_mode="recording"))
             assert created.status_code == 200
             assert created.json()["capture_state"] == "blank"
-            assert created.json()["mode_locked"] is True
+            # A blank meeting can still switch; capture start below is what locks it.
+            assert created.json()["mode_locked"] is False
 
             started = await client.post(
                 path + "/capture/start",

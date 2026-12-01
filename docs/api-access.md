@@ -69,7 +69,7 @@ app = create_app(login_ui=LoginUI(
 | `POST /api/meetings/{id}/import` | multipart：`file`、`import_token`，可选 `channel`、`correct`；固定保留原文件，最大 128 MiB |
 | `DELETE /api/meeting-imports/{import_token}` | 取消自己的导入；完成与取消交错时也清理刚建立的会议 |
 
-会议保存返回 `meeting_mode`、`mode_locked`、`capture_state`；旧 `audio_retention` 字段继续映射两种模式，省略模式字段会保留既有选择。锁定后显式反向修改返回 409。详情还返回 `audio_assets` 和只读 `audio_generation`。纯识别无音频资产/回放；录音上传同时校验采集身份与代次，清空后的旧上传返回 409。
+会议保存返回 `meeting_mode`、`mode_locked`、`capture_state`（空白会议 `mode_locked` 为 false，开始采集或已有内容后为 true）；旧 `audio_retention` 字段继续映射两种模式，省略模式字段会保留既有选择。锁定后显式反向修改返回 409。详情还返回 `audio_assets` 和只读 `audio_generation`。纯识别无音频资产/回放；录音上传同时校验采集身份与代次，清空后的旧上传返回 409。
 
 导入要求账号且不覆盖已有会议，固定返回已锁定、已完成的录音+识别 `meeting` 并保留可回放原文件；旧客户端提交 `retain_audio=false` 也不会降级。相同完成 token 返回既有结果。取消或失败 token 不能静默重复识别。空文件 400、超限 413、容器/MIME 错误 415、冲突/取消 409、无效模型结果 502、存储失败 503、识别超时 504；失败时不留下半成品会议。
 
@@ -138,6 +138,9 @@ Content-Type: application/json
 
 | 方法与路径 | 说明 |
 | --- | --- |
+| `GET /api/channels` | 全部模型渠道：能力、类型（`api`/`local`）、提供方、模型、健康（`available`/`failed`/`unverified`/`unconfigured`，只认真实调用）、自动路由顺序与是否生效；不含密钥 |
+| `GET /api/voice-library` | 音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、原始文件、时长和采样率、哪些音色能直接合成、默认音色、整包 zip 地址（`bundle_url`）；未导入时 `available: false` |
+| `GET /api/voice-library/audio/{path}` | 只读试听音频（仅清单里列出的文件），支持 Range；`?download=1` 以附件下载 |
 | `GET /api/asr/channels` | 当前可选识别通道 |
 | `POST /api/asr` | multipart：`file`、可选 `channel`/`correct`；返回 `raw_text`、`corrected_text`、`channel`、`meta` |
 | `WS /ws/asr/stream` | 网页使用的有界 PCM16 流；不是通用云 ASR 协议 |

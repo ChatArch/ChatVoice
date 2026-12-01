@@ -52,43 +52,38 @@ def test_one_time_api_token_value_is_cleared_when_settings_panel_closes_or_logou
     assert "clearApiTokenOutput()" in logout_body
 
 
-def test_settings_panel_surfaces_server_side_api_key_status_without_browser_secret_inputs():
+def test_settings_panel_lists_model_channels_without_browser_secret_inputs():
     source = _script_source()
     settings_markup = source[source.index('<dialog id="settings-dialog">'):source.index('<dialog id="entry-dialog"')]
 
-    assert "api-key-config-title" in settings_markup
-    assert "服务端 API Key" in settings_markup
-    assert "CHATVOICE_ASR_API_KEY" in settings_markup
-    assert "CHATVOICE_OPENAI_API_KEY" in settings_markup
-    assert "CHATVOICE_MEETING_NOTES_PROVIDER" in settings_markup
-    assert "CHATVOICE_MEETING_NOTES_CRS_PROFILE" in settings_markup
-    assert "Summarize / Polish CRS" in settings_markup
-    assert "sk-sp" in settings_markup
-    assert "DASHSCOPE_API_KEY" not in settings_markup
-    assert "api-key-status-list" in settings_markup
+    # Every model integration is shown as a channel; keys stay on the server.
+    assert 'id="model-channels"' in settings_markup
+    assert "模型渠道" in settings_markup
+    for state in ["可用", "异常", "未验证", "未配置"]:
+        assert state in settings_markup
+    assert "先用 API，再用本地模型" in settings_markup
     assert "type=\"password\"" not in settings_markup
+    assert "CHATVOICE_" not in settings_markup
+    assert "sk-sp" not in settings_markup
+    assert "DASHSCOPE_API_KEY" not in settings_markup
 
-    assert "function renderServerKeyStatus" in source
-    status_body = _function_body(source, "renderServerKeyStatus")
-    assert "api_keys" in status_body
-    assert "asr_api_key_configured" in status_body
-    assert "model_api_key_configured" in status_body
-    assert "model_api_key_is_token_plan" in status_body
-    assert "status.meeting_notes" in status_body
-    assert "crs-chat-completions" in status_body
-    assert "voiceclone.url_configured" in status_body
-    assert "voice_cloning_key_configured" not in status_body
-    assert "DASHSCOPE_API_KEY" not in status_body
-
-    refresh_body = _function_body(source, "refreshStatus")
-    assert "renderServerKeyStatus" in refresh_body
+    assert "function renderServerKeyStatus" not in source
+    render_body = _function_body(source, "renderModelChannels")
+    for field in ["channel.kind", "channel.health", "channel.auto", "channel.order", "channel.provider", "channel.model", "channel.experimental"]:
+        assert field in render_body
+    assert "selectedAsrRoute?.actual" in render_body
+    assert "escapeHtml(channel.label)" in render_body
+    load_body = _function_body(source, "loadModelChannels")
+    assert "'/api/channels'" in load_body
+    assert "loadModelChannels()" in _function_body(source, "refreshStatus")
+    assert "loadModelChannels()" in _function_body(source, "openSettingsDialog")
 
 
 def test_settings_panel_and_recorder_surface_asr_heartbeat_state():
     source = _script_source()
     settings_markup = source[source.index('<dialog id="settings-dialog">'):source.index('<dialog id="entry-dialog"')]
 
-    assert "识别服务心跳" in settings_markup
+    assert 'id="asr-health-title">服务<' in settings_markup
     assert "asr-health-status-list" in settings_markup
     assert "asr-health-message" in settings_markup
     assert "function renderAsrHealthStatus" in source
@@ -213,27 +208,24 @@ def test_homepage_toolbar_uses_left_history_menu_and_right_settings_menu_only():
     source = _script_source()
     site_bar = source[source.index('<header class="site-bar">'):source.index('<section class="recorder-shell')]
     transcript_panel = source[source.index('<section class="tab-panel active" id="transcript-panel"'):source.index('<section class="tab-panel" id="summary-panel"')]
-    toolbar_css = source[source.index(".toolbar-menu {"):source.index(".settings-icon {")]
+    style_source = source[:source.index("</style>")]
 
     assert "brand-cluster" in site_bar
     assert "id=\"toggle-sidebar\"" in site_bar
     assert site_bar.index('id="toggle-sidebar"') < site_bar.index('class="brand"')
     assert "product-tabs" in site_bar
     assert "product-tab active" in site_bar
-    assert "id=\"meeting-product-tab\"" in site_bar
-    assert "id=\"studio-product-tab\"" in site_bar
-    assert "id=\"conversation-product-tab\"" in site_bar
+    for tab in ["meeting-product-tab", "studio-product-tab", "conversation-product-tab"]:
+        assert f"id=\"{tab}\"" in site_bar
     assert "workspace-label" not in site_bar
     assert "language-button" not in site_bar
     assert "id=\"toggle-settings-menu\"" in site_bar
-    assert ">•••</button>" in site_bar
     assert "id=\"settings-menu\"" in site_bar
     assert "toolbar-menu-list" in site_bar
-    assert "打开设置，包含识别状态、模型和 API Token" in site_bar
     assert "<b>设置</b>" in site_bar
     assert "id=\"open-user-management\"" in site_bar
     assert "href=\"/user-management/users\"" in site_bar
-    assert "<b>管理员页面</b>" in site_bar
+    assert "<b>用户管理</b>" in site_bar
     assert "id=\"open-user-management\" href=\"/user-management/users\" role=\"menuitem\" hidden" in site_bar
     assert "product-menu-action" not in site_bar
     assert "open-model-status" not in site_bar
@@ -242,23 +234,13 @@ def test_homepage_toolbar_uses_left_history_menu_and_right_settings_menu_only():
     assert "https://arch.gh.wzhecnu.cn/ChatVoice/" in site_bar
     assert "https://github.com/ChatArch/ChatVoice" in site_bar
     assert "id=\"copy-transcript\"" not in site_bar
-    assert "复制文字记录" not in site_bar
     assert "id=\"copy-transcript\"" in transcript_panel
-    assert "复制文字" in transcript_panel
 
     assert "function toggleSettingsMenu" in source
     assert "function openSettingsDialog" in source
-    assert ".site-bar {" in source and "z-index: 80" in source
-    assert ".toolbar-menu" in source and "z-index: 120" in source
-    assert "width: max-content" in toolbar_css
-    assert "min-width: 128px" in toolbar_css
-    assert "width: 156px" not in toolbar_css
-    assert "width: 228px" not in toolbar_css
-    assert "width: min(246px" not in source
-    assert ".toolbar-menu-list { display: grid; grid-template-columns: 1fr" in toolbar_css
-    assert ".toolbar-menu-action[hidden] { display: none !important; }" in source
-    assert "grid-template-columns: 26px max-content" in toolbar_css
-    assert "grid-template-columns: repeat(3" not in toolbar_css
+    # Hidden menu entries (admin link) must stay hidden whatever the menu layout.
+    assert "[hidden] { display: none !important; }" in style_source
+    assert ".toolbar-menu {" in style_source
     assert "querySelectorAll('.product-menu-action').forEach" not in source
     assert "querySelectorAll('.product-tab').forEach" in source
     assert "button.dataset.product === 'copilot'" in source
@@ -302,16 +284,8 @@ def test_title_action_buttons_are_icon_only_to_keep_title_row_compact():
     assert "refreshButton.textContent" not in title_mode_body
     assert "textContent = mode === 'generating'" not in title_mode_body
 
-    css_block = source[source.index(".title-action-button.icon-only") : source.index(".title-action-button.primary")]
-    assert "max-width: 34px" in css_block
-    assert "position: relative" in css_block
-    assert ".title-action-button.icon-only strong { display: none; }" in css_block
-    assert ".title-action-button.icon-only::after" in css_block
-    assert "content: attr(aria-label)" in css_block
-    assert ".title-action-button.icon-only:hover::after" in css_block
-    assert ".title-action-button.icon-only:focus::after" in css_block
-    assert ".title-action-button.icon-only:focus-visible::after" in css_block
-    assert "@media (hover: none)" in css_block
+    css = source[source.index(".title-action-button {"):source.index("}", source.index(".title-action-button {"))]
+    assert "width: 34px" in css and "height: 34px" in css
 
 
 def test_meeting_tag_picker_supports_presets_custom_values_and_saved_metadata():
@@ -320,17 +294,11 @@ def test_meeting_tag_picker_supports_presets_custom_values_and_saved_metadata():
     style_source = source[:source.index("</style>")]
 
     assert "meeting-context-row" in header_markup
-    assert "id=\"meeting-tags\"" in header_markup
-    assert "id=\"toggle-tag-picker\"" in header_markup
-    assert "id=\"meeting-tag-summary\"" in header_markup
-    assert "id=\"tag-picker\"" in header_markup
-    assert "id=\"selected-tag-list\"" in header_markup
+    for element_id in ["meeting-tags", "toggle-tag-picker", "meeting-tag-summary", "tag-picker", "selected-tag-list", "custom-meeting-tag", "clear-meeting-tags"]:
+        assert f"id=\"{element_id}\"" in header_markup
     assert "data-preset-tag=\"thought\"" in header_markup
     assert "data-preset-tag=\"diary\"" in header_markup
-    assert "id=\"custom-meeting-tag\"" in header_markup
-    assert "id=\"clear-meeting-tags\"" in header_markup
-    assert "None" in header_markup
-    assert "多选分类" in header_markup
+    assert ">清空</button>" in header_markup
 
     assert ".meeting-context-row" in style_source
     assert ".meeting-tag-control" in style_source
@@ -375,14 +343,16 @@ def test_raw_audio_retention_is_default_off_and_explicit_account_opt_in():
     footer_markup = source[source.index('<footer class="recording-console'):source.index('</footer>', source.index('<footer class="recording-console'))]
     entry_markup = source[source.index('<dialog id="entry-dialog"'):source.index('<div class="toast"')]
 
-    assert "纯识别：原始音频用后即弃，不提供回放" in footer_markup
-    assert "默认不保存" in entry_markup
-    assert "可明确选择私有保留" in entry_markup
-    assert "服务器只保存文字和摘要" in footer_markup
-    assert "服务器不保存录音" in entry_markup
-    assert "访客仅保存文字和摘要" in entry_markup
-    assert '<button class="mode-toggle" id="audio-retention-mode" type="button" aria-pressed="false">启用录音+识别</button>' in footer_markup
-    assert 'id="meeting-mode-lock-label"' in footer_markup
+    # Default is transcript-only; keeping audio is an explicit account choice.
+    assert "不保存录音" in footer_markup
+    assert "默认不保存录音" in entry_markup
+    assert "可选择保留录音" in entry_markup
+    assert "记录只存在这个浏览器" in entry_markup
+    assert '<button class="mode-toggle" id="audio-retention-mode" type="button" aria-pressed="false">保留录音</button>' in footer_markup
+    assert 'id="meeting-mode-lock-label">仅转写<' in footer_markup
+    retention_body = _function_body(source, "updateAudioRetentionUi")
+    assert "登录后可导入音频、保留录音。" in retention_body
+    assert "本次会议不保存录音。" in retention_body
 
     forbidden = [
         "保存到本机",
@@ -409,27 +379,22 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     studio_markup = source[source.index('<section class="voice-studio product-view"'):source.index('<section class="realtime-chat product-view"')]
 
     # Unified single composer: cloned voice and system voices are selectable in one list.
-    assert "选择音色" in studio_markup
+    assert ">音色<" in studio_markup
     assert "voice-options" in studio_markup
     assert "clone-voice-card" in studio_markup
-    assert "共用下面同一个文本框" in studio_markup
     assert "renderTtsVoices" in source
     assert "status?.tts?.voices" in source
-    assert "我的复刻声音" in studio_markup
+    assert "克隆声音" in studio_markup
     assert "clone-source-status" in studio_markup
     assert "clone-reference-file" in studio_markup
     assert "record-clone-reference" in studio_markup
     assert "clone-consent" in studio_markup
-    assert "声音复刻步骤" in studio_markup
-    assert "参考音频" in studio_markup
-    assert "对比试听" in studio_markup
-    assert "欢迎使用声笺声音工作室。这是一段默认示例文本" in studio_markup
-    assert "不保存为音色库" in studio_markup
+    assert "参考音" in studio_markup
+    assert "已获得声音本人授权" in studio_markup
+    assert "不会保存" in studio_markup
+    assert "欢迎使用 voice" in studio_markup
     style_source = source[:source.index("</style>")]
-    assert ".clone-form { display: grid; grid-template-columns: minmax(150px" in style_source
-    assert "minmax(220px, 1fr) 140px 140px 132px" not in style_source
-    assert ".clone-reference-field { min-width: 0; }" in style_source
-    assert "clone-reference-field { min-width: 220px" not in style_source
+    assert ".clone-form { display: grid;" in style_source
     assert "参考音频公网 URL" not in studio_markup
     assert "clone-audio-url" not in studio_markup
     assert "clone-prefix" not in studio_markup
@@ -438,7 +403,7 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     assert "create-cloned-voice" not in studio_markup
     assert "voice-source-options" not in studio_markup
     assert "voice-source-card" not in studio_markup
-    assert "本地复刻 · 一次性生成" not in studio_markup
+    assert "sidecar" not in studio_markup and "hitk" not in source
 
     configure_body = _function_body(source, "configureVoiceCloning")
     assert "voiceclone_api" in configure_body
@@ -453,7 +418,7 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     assert "!loggedIn" not in submit_state_body
     assert "!hasReference" not in submit_state_body
     assert "!consent" not in submit_state_body
-    assert "本地复刻服务尚未就绪" in create_body
+    assert "克隆服务暂不可用" in create_body
     assert "请先登录账号" in create_body
     assert "请先上传或录制参考音频" in create_body
     assert "请先确认已获得声音本人授权" in create_body
@@ -467,7 +432,7 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     synth_body = _function_body(source, "synthesizeVoice")
     assert "voiceSource === 'clone'" in synth_body
     assert "createClonedVoice" in synth_body
-    assert "系统语音合成尚未配置完成，请检查服务端 TTS 配置" in synth_body
+    assert "系统音色未配置" in synth_body
 
     select_body = _function_body(source, "selectTtsVoice")
     assert "voice === 'clone'" in select_body
@@ -496,9 +461,9 @@ def test_api_token_management_uses_one_time_key_modal_pattern():
     assert "id=\"open-token-create\"" in token_panel
     assert "新建 Token" in token_panel
     assert "id=\"token-create-popover\"" in token_panel
-    assert "配置名称和有效期后生成" in token_panel
-    assert "生成后会自动复制" in token_panel
-    assert "关闭后不能再复制" in token_panel
+    assert "生成后只显示一次" in token_panel
+    assert "已复制" in token_panel
+    assert "关闭后无法再查看" in token_panel
     assert "id=\"api-token-expires\"" in token_panel
     assert "<select id=\"api-token-expires\">" in token_panel
     assert "7 天" in token_panel
@@ -510,9 +475,9 @@ def test_api_token_management_uses_one_time_key_modal_pattern():
     assert "id=\"api-token-result\"" in token_panel
     assert "<code id=\"api-token-output\"></code>" in token_panel
     assert "textarea" not in token_panel
-    assert "生成 Token" in token_panel
+    assert ">生成</button>" in token_panel
     assert "id=\"copy-api-token\"" in token_panel
-    assert "masked key" in token_panel
+    assert "供脚本读取会议文字和纪要" in token_panel
 
     render_body = _function_body(source, "renderApiTokens")
     assert "filter((token) => !token.revoked_at)" in render_body
@@ -526,7 +491,7 @@ def test_api_token_management_uses_one_time_key_modal_pattern():
     assert "api-token-result').hidden = false" in create_body
     assert "api-token-output').textContent = payload.token" in create_body
     assert "copyApiTokenOutput()" in create_body
-    assert "关闭新建弹窗后无法再次查看明文" in create_body
+    assert "关闭后无法再查看" in create_body
 
     clear_body = _function_body(source, "clearApiTokenOutput")
     assert "api-token-output').textContent = ''" in clear_body
@@ -547,8 +512,8 @@ def test_logged_in_recording_has_no_frontend_duration_cap():
 
     assert "登录账号 · 单段" not in source
     assert "2 * 60 * 60" not in source
-    assert "访客使用 · 单段 10 分钟" in source
-    assert "访客试用 · 本段剩余" in source
+    assert "每段最长 10 分钟" in source
+    assert "访客 · 本段剩余" in source
     assert "policy.hidden = !guestMode" in source
 
     timer_body = _function_body(source, "startTimer")
@@ -558,7 +523,7 @@ def test_logged_in_recording_has_no_frontend_duration_cap():
 
 def test_copilot_mobile_layout_stacks_panels_without_fixed_columns():
     source = _script_source()
-    mobile = source[source.index("@media (max-width: 900px)"):source.index("@media (max-width: 680px)")]
+    mobile = source[source.index("@media (max-width: 900px)"):source.index("@media (max-width: 640px)")]
     assert ".copilot-shell" in mobile
     assert "grid-template-columns: minmax(0, 1fr)" in mobile
     assert "height: auto" in mobile

@@ -13,7 +13,10 @@ def test_public_product_navigation_has_only_shipped_products():
     assert nav is not None
     assert "会中助手" not in nav.group()
     assert 'data-product="copilot"' not in nav.group()
-    assert all(f'data-product="{name}"' in nav.group() for name in ("meeting", "studio", "conversation"))
+    # Three main areas; realtime conversation stays reachable from the top-bar menu.
+    assert all(f'data-product="{name}"' in nav.group() for name in ("meeting", "studio", "library"))
+    site_bar = re.search(r'<header class="site-bar">.*?</header>', html, re.S).group()
+    assert 'data-product="conversation"' in site_bar and "会中助手" not in site_bar and 'data-product="copilot"' not in site_bar
 
 
 def test_production_controller_refuses_beta_without_requesting_its_apis():

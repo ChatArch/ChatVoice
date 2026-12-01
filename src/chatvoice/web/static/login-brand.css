@@ -1,17 +1,18 @@
 /* Host presentation only: the form and controller are supplied by ChatLogin. */
 .chatlogin {
-  --cl-bg: #f7f7f5;
-  --cl-card: #fff;
-  --cl-text: #202124;
-  --cl-muted: #62646b;
-  --cl-accent: #202124;
-  --cl-button-text: #fff;
-  --cl-ring: #b9bbc1;
-  --cl-input: #fff;
-  --cl-border: #d8d9dc;
-  --cl-radius: 1.25rem;
-  --cl-shadow: 0 16px 60px rgb(20 20 24 / 8%);
+  --cl-bg: #f5f5f2;
+  --cl-card: #ffffff;
+  --cl-text: #1b1b19;
+  --cl-muted: #57564f;
+  --cl-accent: #1b1b19;
+  --cl-button-text: #ffffff;
+  --cl-ring: #2c64e0;
+  --cl-input: #ffffff;
+  --cl-border: #e1e0da;
+  --cl-radius: 14px;
+  --cl-shadow: 0 6px 24px rgb(20 20 18 / 8%);
   background: var(--cl-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
-.chatlogin h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); }
+.chatlogin h1 { font-size: clamp(1.6rem, 5vw, 2rem); letter-spacing: .02em; }
 .chatlogin__panel { border: 1px solid var(--cl-border); }

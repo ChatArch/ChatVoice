@@ -55,7 +55,7 @@ class ChatVoiceConfig(BaseEnvConfig):
     CHATVOICE_ASR_CHANNEL = EnvField(
         "CHATVOICE_ASR_CHANNEL",
         default="auto",
-        desc="Default ASR preference: auto, volcengine-plan, funasr-gpu, funasr-cpu, api-server or stub-local.",
+        desc="Default ASR preference: auto, volcengine-plan, doubao-web, funasr-gpu, funasr-cpu, api-server or stub-local.",
     )
     CHATVOICE_ASR_PLAN_TRANSPORT = EnvField("CHATVOICE_ASR_PLAN_TRANSPORT", default="volcengine-ws", desc="Agent Plan ASR transport; only volcengine-ws is allowed.")
     CHATVOICE_ASR_PLAN_BASE = EnvField("CHATVOICE_ASR_PLAN_BASE", default="wss://openspeech.bytedance.com/api/v3/plan/sauc/bigmodel_async", desc="Exact Agent Plan ASR WebSocket endpoint.")

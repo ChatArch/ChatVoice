@@ -1,6 +1,6 @@
 # Web Guide
 
-Speakr has three top-level modes: **meeting recording, voice studio and realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, summary, note refinement and Todo are views of the same meeting.
+voice (https://voice.public.wzhecnu.cn/) is the single speech web page, with three areas in the top bar: **Recording & transcription, Speech synthesis and Voice library** (录音转写 / 语音合成 / 音色库). Recording is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. Realtime conversation is under **⋯ → Realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported. The page opens on a home screen; a meeting opens only after **New meeting** or a click on a meeting in the list, and deleting the current meeting returns home.
 
 | Goal | Entry | Stored content |
 | --- | --- | --- |
@@ -8,8 +8,9 @@ Speakr has three top-level modes: **meeting recording, voice studio and realtime
 | Import existing audio or retain a recording | New-meeting mode button and import control | Recognition-only stores text; recording-and-transcription stores playable audio |
 | Summarize and refine wording | Summary / note refinement | Summary and refinement conversation |
 | Build an action plan | Convert to Todo below the summary | Markdown Todo and its conversation |
-| Synthesize speech | Voice studio | Temporary preview/download, not generation history |
-| Talk to an audio model | Realtime conversation | Conversation text |
+| Synthesize speech | Speech synthesis | Temporary preview/download, not generation history |
+| Choose a voice | Voice library | Read-only listening samples, no user data |
+| Talk to an audio model | ⋯ → Realtime conversation | Conversation text |
 | Internal Copilot beta | No web entry | Code and materials retained for possible later development |
 
 ## Choose storage
@@ -21,16 +22,26 @@ Account and guest data do not automatically migrate between modes. Sending audio
 
 ## Record and transcribe {#recording}
 
-1. Create a meeting and select Auto (prefer Agent Plan) or a fixed channel in the existing Settings page. A browser with no saved preference uses the server default `auto`; explicit choices persist in that browser. Settings shows the actual channel, cached health and fallback reason. An active probe requires sign-in and a manual click; refresh does not run one. Opening Settings rereads cached health without inference; a stale cache does not mean an expired subscription. Agent Plan and optional HTTP ASR key readiness are shown separately, so an unused HTTP channel does not imply Plan recognition is unconfigured.
-2. A blank meeting defaults to **recognition-only**, discarding source audio without replay. Signed-in users may click **Enable recording + recognition** once before start; activation immediately greys and disables the button and retains this meeting's audio. Starting recognition-only without activation also disables it. Guests are recognition-only. Grant microphone access over HTTPS remotely.
+1. Create a meeting and select Auto (API first, local fallback) or one fixed recognition channel in **Settings → Speech recognition**. A browser with no saved preference uses the server default `auto`; explicit choices persist in that browser. Settings shows the channel actually in use and any fallback reason. The Volcengine check requires sign-in and a manual click; refresh does not run one. Opening Settings rereads status every time; "unverified" only means no recent real call, not an expired subscription.
+2. A blank meeting defaults to **transcript-only**, discarding source audio without replay. Signed-in users may switch **Keep recording** (保留录音：开/关) on and off freely before start; when on, this meeting's audio is retained for replay. Starting a capture (or importing) locks the mode and the button shows "locked". Guests are recognition-only. Grant microphone access over HTTPS remotely.
 3. Pause and let the current recognition window commit; resuming continues the same meeting.
 4. Starting locks the mode permanently for this meeting. Finish and wait for the last recognition result; in recording-and-transcription, also wait for the audio-save confirmation before replay/download.
 
-Before cloud text has been shown, Auto may recover bounded unconfirmed audio through local FunASR GPU. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel reports its own failure. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.
+Use **top-right ⋯ → Settings → Speech recognition** to select **Volcengine recognition**, **local GPU**, **local CPU** or **Doubao web (experimental)**; **Recognition API** also appears when an HTTP ASR endpoint is configured. The same browser preference applies to audio import; it does not change another user's choice or the server default. Selection is locked while recording, paused, finishing or importing. Switch after completion, before starting a new recording.
+
+Doubao needs no account API key, but sends audio to Doubao's servers. It uses a normal web visitor and an unofficial speech protocol that may change or become unavailable; it does not guarantee low latency, long-term stability, timestamps or diarization. Recording audio is sent once per commit window, with explicit final-result and session-completion checks rather than cumulative replay. Merely opening Settings never probes Doubao or sends audio. Availability is established by the actual recognition request.
+
+Auto is always API first, local last: Volcengine recognition → Recognition API (when configured) → local FunASR GPU → local FunASR CPU; it never selects Doubao. A channel-level failure (missing configuration, authentication, quota, network, model that cannot load) skips that channel for a while; a bad audio file never triggers a channel switch. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through the next channel in that order. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel reports its own failure. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.
 
 Edit or refresh the title, add tags, and open saved history. Copying a transcript does not export raw audio. Clearing, creating or deleting an active meeting interrupts recording resources; confirm that you intend to discard the active state.
 
 The mode cannot switch after starting or finishing. Recognition-only cannot gain audio later, and a recording-and-transcription meeting cannot become recognition-only. A further recording requires a new meeting; pause/resume stays in the same capture. Clearing audio does not unlock the mode; deleting a meeting removes its associated files. Only the owner can replay/download audio. Archives are limited to 128 MiB.
+
+## Model channels {#channels}
+
+**Settings → Model channels** lists every model integration: speech recognition, speech synthesis, notes, titles, realtime conversation and voice cloning. Each row shows the kind (API / local), provider and model, health, whether it takes part in automatic routing ("auto #N" or "manual only") and whether it is in effect.
+
+Health counts real calls only: **available** means a real call succeeded in the last 5 minutes; **failed** shows the last failure reason; older or never-called channels show **unverified**; missing configuration shows **unconfigured**. The list contains no secrets. See [`GET /api/channels`](api-access.md#audio).
 
 ## Import existing audio {#audio-import}
 
@@ -52,11 +63,21 @@ Click **Convert to Todo** below the summary to open a separate Todo page. It may
 
 Todo text and its conversation do not overwrite the summary. Copy or download `.md`; change `- [ ]` to `- [x]` to mark completion. The current surface is a Markdown text editor, not a mind map. See the [Todo guide](markdown-todo.md).
 
-## Voice studio {#studio}
+## Speech synthesis {#studio}
 
-System voices and the cloned-voice option share one text input. System voices come from server configuration and support the displayed MP3/WAV options. Cloning needs an uploaded or recorded reference and explicit voice consent.
+System voices and the cloned-voice option share one text input. Available voices are the configured voices plus the voice-library voices the current synthesis channel can speak (currently the 12 Volcengine voices). The library default (Yunzhou 2.0) is listed first when the channel can use it and is the default when no voice is named. MP3/WAV are supported.
+
+**Compare voices**: below synthesis, tick up to 6 voices and press **Generate comparison**; the same text is synthesized with each voice in turn and the results play side by side.
+
+Cloning needs an uploaded or recorded reference and explicit voice consent.
 
 System TTS and voice cloning use different backends. One failing does not establish failure of the other; inspect the displayed configuration and connection state. See [voice cloning](voice-cloning.md).
+
+## Voice library {#voice-library}
+
+The voice library holds the former TTS Lab samples: 4 engines, 32 voices, 3 clips each (poem, speech, story), 96 clips in total. The page keeps the TTS Lab layout: **By source** shows one panel per engine with a voice dropdown and the three clips side by side; **All voices** lines up all 32 voices on one text; **Favorites** shows starred voices (stored in this browser). Switch the text (all three / poem / speech / story); turning **Volume alignment** off plays the original files. Each clip downloads as preview MP3 and original; **Download all samples** is the whole zip. Volcengine voices show **Use this voice**, which opens speech synthesis with that voice selected; Kokoro, the IndexTTS references and Edge are **listen only**. Kokoro and Edge appear as "not integrated" in the model channel list.
+
+The audio is not in the repository or the wheel. Deployment copies the release into `data/voice-library/` under the data root (each clip SHA256-checked); the page reads it through read-only routes with Range support.
 
 ## Realtime conversation {#realtime}
 

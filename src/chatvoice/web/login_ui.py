@@ -10,10 +10,10 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 
 def install_login_ui(app: FastAPI, static_dir: Path) -> None:
     app.state.login_ui = LoginUI(
-        title="声笺 VoiceNote", appearance="light",
-        subtitle="仅限受邀账号；如需账号请联系管理员。登录后保存文字与摘要，不保存录音。",
+        title="voice", appearance="light",
+        subtitle="仅限受邀账号，需要账号请联系管理员。",
         stylesheet_url="/assets/login-brand.css", guest_url="/?mode=guest",
-        guest_label="访客使用 · 记录仅保存在此浏览器",
+        guest_label="以访客身份使用",
     )
 
     @app.get("/login", response_class=HTMLResponse)
