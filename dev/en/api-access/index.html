@@ -1777,6 +1777,10 @@
 </thead>
 <tbody>
 <tr>
+<td><code>GET /api/audio/channels</code></td>
+<td>Synthesis-page catalog: <code>default_channel</code> and <code>channels</code>; each entry includes <code>id</code>, capability, API/local kind, provider/model, <code>voices</code>, <code>default_voice</code>, <code>selectable</code>, unavailable <code>reason</code> and health; does not probe upstream synthesis</td>
+</tr>
+<tr>
 <td><code>GET /api/channels</code></td>
 <td>Every model channel: capability, kind (<code>api</code>/<code>local</code>), provider, model, health (<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>, from real calls only), automatic routing order and whether it is active; no secrets</td>
 </tr>
@@ -1802,7 +1806,7 @@
 </tr>
 <tr>
 <td><code>POST /api/tts</code></td>
-<td>JSON <code>text</code>, optional <code>voice</code>, <code>format</code> (<code>mp3</code> / <code>wav</code>); returns audio</td>
+<td>JSON <code>text</code>, optional <code>channel</code>, <code>voice</code>, <code>format</code> (<code>mp3</code> / <code>wav</code>); returns the selected channel's audio</td>
 </tr>
 <tr>
 <td><code>GET /api/realtime/models</code></td>
@@ -1814,7 +1818,8 @@
 </tr>
 </tbody>
 </table>
-<p>Independent TTS returns metadata including <code>X-TTS-Provider</code>, <code>X-TTS-Model</code> and <code>X-TTS-Voice</code>. Validate the actual audio, not HTTP 200 alone.</p>
+<p>Read channel IDs and their voices from <code>GET /api/audio/channels</code>. With an explicit <code>channel</code>, an unknown channel, a non-TTS channel or a <code>voice</code> outside that channel returns 400. An unconfigured or unintegrated channel returns 503; there is no silent fallback. Omitting <code>channel</code> retains the existing active server TTS configuration and default-voice behavior.</p>
+<p>TTS responses include <code>X-TTS-Channel</code>, <code>X-TTS-Provider</code>, <code>X-TTS-Model</code> and <code>X-TTS-Voice</code>. Check the channel/voice identity and actual audio, not HTTP 200 alone.</p>
 <p>VoiceClone uses <code>GET /api/voice-clone/status</code>, <code>POST /api/voice-clone/jobs</code>, <code>GET/DELETE /api/voice-clone/jobs/{id}</code> and <code>GET /api/voice-clone/jobs/{id}/audio</code>. See <a href="../voice-cloning/">voice cloning</a> for consent and temporary-job boundaries.</p>
 <p>Job creation accepts multipart <code>reference_audio</code>, <code>text</code>, and optional <code>lang</code> / <code>duration_factor</code>. The web flow handles consent confirmation; this API has no <code>consent</code> field, and callers remain responsible for reference-voice authorization.</p>
 <h2 id="tokens">Tokens and exports<a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
