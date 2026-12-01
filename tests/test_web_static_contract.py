@@ -392,7 +392,7 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     assert "参考音" in studio_markup
     assert "已获得声音本人授权" in studio_markup
     assert "不会保存" in studio_markup
-    assert "欢迎使用声笺" in studio_markup
+    assert "欢迎使用 voice" in studio_markup
     style_source = source[:source.index("</style>")]
     assert ".clone-form { display: grid;" in style_source
     assert "参考音频公网 URL" not in studio_markup

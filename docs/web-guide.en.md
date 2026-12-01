@@ -1,6 +1,6 @@
 # Web Guide
 
-The Speakr page is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. The top bar has three entries: **Meeting, Voice and Conversation** (会议 / 声音 / 对话). Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported.
+voice (https://voice.local.wzhecnu.cn/) is the single speech web page, with three areas in the top bar: **Recording & transcription, Speech synthesis and Voice library** (录音转写 / 语音合成 / 音色库). Recording is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. Realtime conversation is under **⋯ → Realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported.
 
 | Goal | Entry | Stored content |
 | --- | --- | --- |
@@ -8,8 +8,9 @@ The Speakr page is a workbench: the meeting list on the left, the current meetin
 | Import existing audio or retain a recording | New-meeting mode button and import control | Recognition-only stores text; recording-and-transcription stores playable audio |
 | Summarize and refine wording | Summary / note refinement | Summary and refinement conversation |
 | Build an action plan | Convert to Todo below the summary | Markdown Todo and its conversation |
-| Synthesize speech | Voice studio | Temporary preview/download, not generation history |
-| Talk to an audio model | Realtime conversation | Conversation text |
+| Synthesize speech | Speech synthesis | Temporary preview/download, not generation history |
+| Choose a voice | Voice library | Read-only listening samples, no user data |
+| Talk to an audio model | ⋯ → Realtime conversation | Conversation text |
 | Internal Copilot beta | No web entry | Code and materials retained for possible later development |
 
 ## Choose storage
@@ -62,11 +63,17 @@ Click **Convert to Todo** below the summary to open a separate Todo page. It may
 
 Todo text and its conversation do not overwrite the summary. Copy or download `.md`; change `- [ ]` to `- [x]` to mark completion. The current surface is a Markdown text editor, not a mind map. See the [Todo guide](markdown-todo.md).
 
-## Voice studio {#studio}
+## Speech synthesis {#studio}
 
-System voices and the cloned-voice option share one text input. System voices come from server configuration and support the displayed MP3/WAV options. Cloning needs an uploaded or recorded reference and explicit voice consent.
+System voices and the cloned-voice option share one text input. Available voices are the configured voices plus the voice-library voices the current synthesis channel can speak (currently the 12 Volcengine voices). The library default (Yunzhou 2.0) is listed first when the channel can use it and is the default when no voice is named. MP3/WAV are supported. Cloning needs an uploaded or recorded reference and explicit voice consent.
 
 System TTS and voice cloning use different backends. One failing does not establish failure of the other; inspect the displayed configuration and connection state. See [voice cloning](voice-cloning.md).
+
+## Voice library {#voice-library}
+
+The voice library holds the former TTS Lab samples: 4 engines, 32 voices, 3 clips each (poem, speech, story), 96 clips in total. Every clip can be played and downloaded, and voices can be filtered by engine. Volcengine voices show **Use this voice**, which opens speech synthesis with that voice selected; Kokoro, the IndexTTS references and Edge are **listen only**. Kokoro and Edge appear as "not integrated" in the model channel list.
+
+The audio is not in the repository or the wheel. Deployment copies the release into `data/voice-library/` under the data root (each clip SHA256-checked); the page reads it through read-only routes with Range support.
 
 ## Realtime conversation {#realtime}
 

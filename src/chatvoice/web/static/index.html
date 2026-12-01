@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f5f5f2" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#131312" media="(prefers-color-scheme: dark)" />
-  <title>声笺 · 会议</title>
+  <title>voice · 录音转写</title>
+  <link rel="icon" href="data:," />
   <script>
     try { const theme = localStorage.getItem('speakr.theme.v1'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; } catch (_) {}
   </script>
@@ -455,6 +456,39 @@
     .result-meta strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
     .download-voice { width: 100%; height: 38px; }
 
+    .link-button { margin-left: auto; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 12.5px; }
+    .link-button:hover { text-decoration: underline; }
+
+    /* Voice library */
+    .voice-library { overflow-y: auto; padding: 24px 28px 32px; }
+    .library-head, .library-filters, .library-engine-note, .library-grid { max-width: 1080px; margin-left: auto; margin-right: auto; }
+    .library-head h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .library-head p { margin: 2px 0 0; color: var(--text-2); font-size: 13.5px; }
+    .library-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+    .library-filter { height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 550; }
+    .library-filter[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
+    .library-filter small { margin-left: 4px; opacity: .7; font-weight: 500; }
+    .library-engine-note { min-height: 20px; margin-top: 8px; margin-bottom: 12px; color: var(--text-3); font-size: 12.5px; }
+    .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .library-empty { color: var(--text-3); font-size: 13.5px; }
+    .library-card { display: flex; flex-direction: column; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+    .library-card.default { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .library-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .library-card header strong { margin-right: auto; font-size: 14.5px; font-weight: 650; }
+    .library-clips { display: grid; gap: 2px; margin: 10px 0; padding: 0; list-style: none; }
+    .library-clip { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 36px; }
+    .library-play { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); font-size: 11px; }
+    .library-play:hover { border-color: var(--text); }
+    .library-play.playing { border-color: var(--rec); background: var(--rec); color: #fff; }
+    .library-clip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+    .library-clip small { color: var(--text-3); font-family: var(--mono); font-size: 12px; }
+    .library-clip a { color: var(--text-2); font-size: 12.5px; text-decoration: none; }
+    .library-clip a:hover { color: var(--accent-text); text-decoration: underline; }
+    .library-card footer { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
+    .library-use { width: 100%; height: 34px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 600; }
+    .library-use:hover { background: var(--accent-hover); }
+    .library-listen-only { display: block; padding: 7px 0 1px; color: var(--text-3); font-size: 12.5px; text-align: center; }
+
     /* Conversation */
     .realtime-chat { display: flex; flex-direction: column; min-height: 0; }
     .conversation-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 880px; margin: 0 auto; padding: 16px 28px 10px; }
@@ -564,6 +598,8 @@
     .health.unverified::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }
     .health.unconfigured { color: var(--text-3); }
     .health.unconfigured::before { background: var(--surface-3); }
+    .health.unintegrated { color: var(--text-3); }
+    .health.unintegrated::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--border-strong); border-radius: 2px; }
     .api-key-status-list { display: grid; margin: 0; padding: 0; list-style: none; gap: 4px; }
     .api-key-status-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--text-2); }
     .api-key-status-list small { color: var(--text-3); }
@@ -659,7 +695,8 @@
       .elapsed-time strong { font-size: 18px; }
       .record-toggle { width: 58px; height: 58px; }
       .finish-control, .reset-control { padding: 0 12px; }
-      .voice-studio { padding: 14px 12px 20px; }
+      .voice-studio, .voice-library { padding: 14px 12px 20px; }
+      .library-grid { grid-template-columns: minmax(0, 1fr); }
       .studio-card { padding: 14px; }
       .clone-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .clone-reference-field { grid-column: 1 / -1; }
@@ -683,9 +720,9 @@
   <main class="site-shell">
     <aside class="meeting-sidebar" id="meeting-sidebar" aria-label="会议列表">
       <header class="sidebar-header">
-        <a class="sidebar-brand" href="/" aria-label="声笺首页">
+        <a class="sidebar-brand" href="/" aria-label="voice 首页">
           <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span>声笺</span>
+          <span>voice</span>
         </a>
         <button class="icon-button sidebar-collapse" id="collapse-sidebar" type="button" aria-label="收起侧栏" title="收起侧栏">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13"/></svg>
@@ -718,16 +755,16 @@
         <button class="icon-button sidebar-toggle" id="toggle-sidebar" type="button" aria-label="会议列表" title="会议列表">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
         </button>
-        <a class="brand" href="/" aria-label="声笺首页">
+        <a class="brand" href="/" aria-label="voice 首页">
           <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <strong>声笺</strong>
+          <strong>voice</strong>
         </a>
       </div>
 
       <nav class="product-tabs" aria-label="功能" role="tablist">
-        <button class="product-tab active" id="meeting-product-tab" data-product="meeting" type="button" role="tab" aria-selected="true">会议</button>
-        <button class="product-tab" id="studio-product-tab" data-product="studio" type="button" role="tab" aria-selected="false">声音</button>
-        <button class="product-tab" id="conversation-product-tab" data-product="conversation" type="button" role="tab" aria-selected="false">对话</button>
+        <button class="product-tab active" id="meeting-product-tab" data-product="meeting" type="button" role="tab" aria-selected="true">录音转写</button>
+        <button class="product-tab" id="studio-product-tab" data-product="studio" type="button" role="tab" aria-selected="false">语音合成</button>
+        <button class="product-tab" id="library-product-tab" data-product="library" type="button" role="tab" aria-selected="false">音色库</button>
       </nav>
 
       <nav class="utility-actions" aria-label="工具">
@@ -739,6 +776,7 @@
           <div class="toolbar-menu" id="settings-menu" role="menu" aria-label="菜单" hidden>
             <div class="toolbar-menu-list">
               <button class="toolbar-menu-action" id="open-settings" type="button" role="menuitem" data-settings-focus="asr-channel" aria-label="设置"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg></span><b>设置</b></button>
+              <button class="toolbar-menu-action product-tab" id="conversation-product-tab" data-product="conversation" type="button" role="menuitem" aria-selected="false"><span class="menu-icon" aria-hidden="true">话</span><b>实时对话</b></button>
               <a class="toolbar-menu-action" id="open-user-management" href="/user-management/users" role="menuitem" hidden><span class="menu-icon" aria-hidden="true">管</span><b>用户管理</b></a>
               <a class="toolbar-menu-action" href="https://arch.gh.wzhecnu.cn/ChatVoice/" target="_blank" rel="noreferrer" role="menuitem"><span class="menu-icon" aria-hidden="true">文</span><b>文档</b></a>
               <a class="toolbar-menu-action" href="https://github.com/ChatArch/ChatVoice" target="_blank" rel="noreferrer" role="menuitem"><span class="menu-icon" aria-hidden="true">GH</span><b>GitHub</b></a>
@@ -973,8 +1011,8 @@
     <section class="voice-studio product-view" id="voice-studio" data-product-view="studio" hidden>
       <header class="studio-hero">
         <div>
-          <p class="studio-kicker">声音</p>
-          <h1>文字转语音</h1>
+          <p class="studio-kicker">语音合成</p>
+          <h1>语音合成</h1>
           <p>选音色，输入文字，生成后试听或下载。</p>
         </div>
         <span class="studio-model-badge" id="tts-model-badge">TTS</span>
@@ -984,7 +1022,7 @@
         <section class="studio-card studio-composer" aria-labelledby="tts-composer-title">
           <header class="studio-card-header"><h2 id="tts-composer-title">生成</h2><span class="studio-step">01</span></header>
 
-          <div class="studio-label"><span>音色</span></div>
+          <div class="studio-label"><span>音色</span><button class="link-button" id="open-library-from-studio" type="button">去音色库试听</button></div>
           <div class="voice-options" id="voice-options">
             <button class="voice-card clone-voice-card" id="clone-voice-card" data-voice="clone" type="button">
               <span class="voice-avatar">●</span><span><strong>克隆声音</strong><small id="clone-source-status">上传或录一段参考音</small></span><i class="voice-check"></i>
@@ -1018,7 +1056,7 @@
           </div>
 
           <div class="studio-text-wrap">
-            <textarea id="tts-text" maxlength="800" aria-label="要朗读的文字" placeholder="输入要朗读的文字">欢迎使用声笺。输入任意文字，就能生成语音。</textarea>
+            <textarea id="tts-text" maxlength="800" aria-label="要朗读的文字" placeholder="输入要朗读的文字">欢迎使用 voice。输入任意文字，就能生成语音。</textarea>
             <span class="studio-count"><b id="tts-char-count">0</b> / 800</span>
           </div>
 
@@ -1046,6 +1084,19 @@
           </div>
         </section>
       </div>
+    </section>
+
+    <section class="voice-library product-view" id="voice-library" data-product-view="library" hidden>
+      <header class="library-head">
+        <div>
+          <h1>音色库</h1>
+          <p id="library-summary">每个音色三段试听，可以播放和下载。</p>
+        </div>
+      </header>
+      <div class="library-filters" id="library-filters" role="group" aria-label="按引擎筛选"></div>
+      <p class="library-engine-note" id="library-engine-note"></p>
+      <div class="library-grid" id="library-grid" aria-live="polite"><p class="library-empty">读取中…</p></div>
+      <audio id="library-player" preload="none" hidden></audio>
     </section>
 
     <section class="realtime-chat product-view" id="realtime-chat" data-product-view="conversation" data-state="idle" hidden>
@@ -1151,6 +1202,7 @@
             <span><i class="health failed"></i>异常</span>
             <span><i class="health unverified"></i>未验证</span>
             <span><i class="health unconfigured"></i>未配置</span>
+            <span><i class="health unintegrated"></i>未接入</span>
           </div>
           <div class="model-channels" id="model-channels" aria-live="polite"><p class="settings-note">读取中…</p></div>
           <p class="settings-note">自动时先用 API，再用本地模型。只有最近 5 分钟内真实调用成功才显示“可用”。</p>
@@ -1228,7 +1280,7 @@
 
   <dialog id="entry-dialog" aria-labelledby="entry-title">
     <section class="access-card">
-      <div class="access-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>声笺</strong></div>
+      <div class="access-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>voice</strong></div>
       <div id="mode-view">
         <h2 id="entry-title">怎么使用？</h2>
         <p class="access-intro">两种方式都能实时转写和生成纪要。</p>
@@ -1742,7 +1794,7 @@
 
     function switchProductView(view) {
       // Copilot is parked as an internal beta, not a public product view.
-      if (!['meeting', 'studio', 'conversation'].includes(view)) return false;
+      if (!['meeting', 'studio', 'library', 'conversation'].includes(view)) return false;
       if (view === activeProductView) return true;
       if (meetingImportRunning && view !== 'meeting') { showToast('请先完成或取消音频导入'); return false; }
       if (view !== 'meeting' && ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) {
@@ -1754,14 +1806,16 @@
         return false;
       }
       if (activeProductView === 'copilot' && view !== 'copilot') stopCopilotAudio();
+      if (activeProductView === 'library' && view !== 'library') stopLibraryPlayback();
       activeProductView = view;
+      if (view === 'library') loadVoiceLibrary();
       document.querySelectorAll('[data-product-view]').forEach((panel) => { panel.hidden = panel.dataset.productView !== view; });
       document.querySelectorAll('.product-tab').forEach((button) => {
         const active = button.dataset.product === view;
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', active ? 'true' : 'false');
       });
-      document.title = view === 'meeting' ? '声笺 · 会议' : view === 'studio' ? '声笺 · 声音' : '声笺 · 对话';
+      document.title = { meeting: 'voice · 录音转写', studio: 'voice · 语音合成', library: 'voice · 音色库', conversation: 'voice · 实时对话' }[view] || 'voice';
       $('meeting-search').value = '';
       closeTagPicker();
       updateSidebarContext();
@@ -2029,7 +2083,7 @@
         <article class="conversation-message ${message.role}">
           <span class="message-avatar">${message.role === 'assistant' ? '声' : '我'}</span>
           <div class="message-body">
-            <small>${message.role === 'assistant' ? '声笺' : '你'}</small>
+            <small>${message.role === 'assistant' ? '助手' : '你'}</small>
             <div class="message-bubble${message.final ? '' : ' streaming'}">${escapeHtml(message.text || (message.role === 'assistant' ? '正在组织回答' : '正在识别'))}</div>
           </div>
         </article>
@@ -2142,7 +2196,7 @@
         session: {
           modalities: ['text', 'audio'],
           voice: $('conversation-voice').value,
-          instructions: '你是声笺中的实时语音助手。默认使用自然、简洁的中文口语回答；先直接回应用户，再在必要时补充细节。不要朗读格式符号，不要声称看到了不存在的内容。',
+          instructions: '你是实时语音助手。默认使用自然、简洁的中文口语回答；先直接回应用户，再在必要时补充细节。不要朗读格式符号，不要声称看到了不存在的内容。',
           input_audio_format: 'pcm',
           output_audio_format: 'pcm',
           max_history_turns: 20,
@@ -2570,7 +2624,7 @@
       }
     }
 
-    const CHANNEL_HEALTH_LABELS = { available: '可用', failed: '异常', unverified: '未验证', unconfigured: '未配置' };
+    const CHANNEL_HEALTH_LABELS = { available: '可用', failed: '异常', unverified: '未验证', unconfigured: '未配置', unintegrated: '未接入' };
     const CHANNEL_FAILURE_LABELS = { network: '网络问题', timeout: '超时', authentication: '鉴权失败', quota: '额度用完', entitlement: '套餐不支持', configuration: '配置不完整', permission: '未开启', protocol: '服务异常', request: '调用失败', unavailable: '不可用', degraded: '服务降级', job: '任务失败', redirect: '服务异常' };
     function channelFailureLabel(reason) {
       const http = /^http-(\d{3})$/.exec(String(reason || ''));
@@ -2612,7 +2666,7 @@
               const detail = state === 'failed' ? `（${channelFailureLabel(health.reason)}）`
                 : state === 'unverified' && health.last_ok_at ? `（上次可用 ${channelAgo(health.last_ok_at)}）`
                 : state === 'available' && health.checked_at ? `（${channelAgo(health.checked_at)}）` : '';
-              const routing = channel.auto ? `自动第 ${channel.order} 位` : '仅手动';
+              const routing = state === 'unintegrated' ? '暂未接入合成' : channel.auto ? `自动第 ${channel.order} 位` : '仅手动';
               return `
                 <li class="channel-row${active ? ' active' : ''}" data-channel-id="${escapeHtml(channel.id)}" data-health="${escapeHtml(state)}" data-active="${active ? 'true' : 'false'}" data-auto-order="${channel.auto ? escapeHtml(channel.order) : ''}">
                   <span class="channel-name">${escapeHtml(channel.label)}
@@ -3529,7 +3583,7 @@
         `- 模型：${modelOption?.textContent || $('conversation-model').value}`,
         `- 音色：${voiceOption?.textContent || $('conversation-voice').value}`,
         '',
-        ...messages.flatMap((message) => [`## ${message.role === 'assistant' ? '声笺' : '我'}`, '', message.text.trim(), '']),
+        ...messages.flatMap((message) => [`## ${message.role === 'assistant' ? '助手' : '我'}`, '', message.text.trim(), '']),
       ];
       const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -5051,9 +5105,92 @@
       }
     }
 
+    const LIBRARY_ENGINE_SHORT = { volc: '火山', kokoro: 'Kokoro', index: 'IndexTTS', edge: 'Edge' };
+    let voiceLibrary = null;
+    let voiceLibraryLoading = null;
+    let libraryEngineFilter = 'all';
+    let libraryPlayingUrl = '';
+
+    function renderVoiceLibrary() {
+      const grid = $('library-grid');
+      if (!voiceLibrary || !voiceLibrary.available) {
+        grid.innerHTML = `<p class="library-empty">${voiceLibrary ? '音色库还没有导入。' : '音色库暂时读不到，请稍后再试。'}</p>`;
+        $('library-filters').innerHTML = '';
+        $('library-engine-note').textContent = '';
+        return;
+      }
+      const engines = voiceLibrary.engines || [];
+      const voices = voiceLibrary.voices || [];
+      const count = (id) => voices.filter((voice) => id === 'all' || voice.engine === id).length;
+      $('library-filters').innerHTML = [{ id: 'all' }, ...engines].map((engine) => `<button class="library-filter" type="button" data-library-engine="${escapeHtml(engine.id)}" aria-pressed="${engine.id === libraryEngineFilter ? 'true' : 'false'}">${escapeHtml(engine.id === 'all' ? '全部' : LIBRARY_ENGINE_SHORT[engine.id] || engine.name)}<small>${count(engine.id)}</small></button>`).join('');
+      const engine = engines.find((item) => item.id === libraryEngineFilter);
+      $('library-engine-note').textContent = engine ? `${engine.name}：${engine.summary}` : `${voices.length} 个音色。火山的音色可以直接拿来合成，其他仅供试听。`;
+      const texts = Object.fromEntries((voiceLibrary.texts || []).map((text) => [text.id, text]));
+      // Default voice first, then voices that can be synthesized, then listen-only ones.
+      const ordered = [...voices].sort((a, b) => (Number(Boolean(b.default)) - Number(Boolean(a.default))) || (Number(Boolean(b.synth_voice)) - Number(Boolean(a.synth_voice))));
+      grid.innerHTML = ordered.filter((voice) => libraryEngineFilter === 'all' || voice.engine === libraryEngineFilter).map((voice) => `
+        <article class="library-card${voice.default ? ' default' : ''}" data-library-voice="${escapeHtml(voice.id)}" data-engine="${escapeHtml(voice.engine)}">
+          <header><strong>${escapeHtml(voice.label)}</strong><span class="chip">${escapeHtml(LIBRARY_ENGINE_SHORT[voice.engine] || voice.engine)}</span>${voice.default ? '<span class="chip active-chip">默认</span>' : ''}</header>
+          <ul class="library-clips">${(voice.clips || []).map((clip) => {
+            const text = texts[clip.text_id] || {};
+            const title = String(text.title || clip.text_id).split(' · ')[0];
+            const playing = clip.url === libraryPlayingUrl;
+            const seconds = Math.round(Number(clip.duration_seconds || 0));
+            return `<li class="library-clip"><button class="library-play${playing ? ' playing' : ''}" type="button" data-clip-url="${escapeHtml(clip.url)}" aria-label="播放 ${escapeHtml(voice.label)} · ${escapeHtml(title)}">${playing ? '❚❚' : '▶'}</button><span title="${escapeHtml(text.title || '')}">${escapeHtml(title)}</span><small>${seconds ? formatTime(seconds) : ''}</small><a href="${escapeHtml(clip.download_url)}" download>下载</a></li>`;
+          }).join('')}</ul>
+          <footer>${voice.synth_voice ? `<button class="library-use" type="button" data-use-voice="${escapeHtml(voice.synth_voice)}" data-voice-label="${escapeHtml(voice.label)}">用这个音色合成</button>` : '<span class="library-listen-only">仅试听</span>'}</footer>
+        </article>`).join('');
+    }
+
+    async function loadVoiceLibrary(force = false) {
+      if (voiceLibrary && !force) { renderVoiceLibrary(); return voiceLibrary; }
+      if (voiceLibraryLoading) return voiceLibraryLoading;
+      voiceLibraryLoading = (async () => {
+        try {
+          const response = await fetch('/api/voice-library', { cache: 'no-store' });
+          if (!response.ok) throw new Error('library unavailable');
+          voiceLibrary = await response.json();
+        } catch (_) {
+          voiceLibrary = null;
+        }
+        voiceLibraryLoading = null;
+        renderVoiceLibrary();
+        return voiceLibrary;
+      })();
+      return voiceLibraryLoading;
+    }
+
+    function stopLibraryPlayback() {
+      const player = $('library-player');
+      if (player.src && !player.paused) player.pause();
+      libraryPlayingUrl = '';
+      document.querySelectorAll('.library-play').forEach((button) => { button.classList.remove('playing'); button.textContent = '▶'; });
+    }
+
+    async function toggleLibraryClip(button) {
+      const url = button.dataset.clipUrl;
+      const player = $('library-player');
+      if (libraryPlayingUrl === url && !player.paused) { stopLibraryPlayback(); return; }
+      stopLibraryPlayback();
+      player.src = url;
+      libraryPlayingUrl = url;
+      button.classList.add('playing');
+      button.textContent = '❚❚';
+      try { await player.play(); } catch (_) { stopLibraryPlayback(); showToast('无法播放，请稍后再试'); }
+    }
+
+    function useLibraryVoice(voiceId, label) {
+      if (!switchProductView('studio')) return;
+      const card = [...document.querySelectorAll('.voice-card')].find((item) => item.dataset.voice === voiceId);
+      if (!card) { showToast('这个音色暂时不能合成'); return; }
+      selectTtsVoice(voiceId);
+      $('tts-text').focus();
+      showToast(`已选择：${label}`);
+    }
+
     async function refreshStatus() {
       try {
-        const response = await fetch('/api/status');
+        const response = await fetch('/api/status?models=0');
         const status = await response.json();
         configureVoiceCloning(status);
         loadModelChannels();
@@ -5111,6 +5248,7 @@
 
     document.querySelectorAll('.content-tab').forEach((button) => button.addEventListener('click', () => setActiveTab(button.dataset.tab)));
     document.querySelectorAll('.product-tab').forEach((button) => button.addEventListener('click', () => {
+      closeSettingsMenu();
       if (button.dataset.product === 'copilot') {
         void showCopilotPage();
         return;
@@ -5267,6 +5405,20 @@
       refreshAsrRouteStatus();
     });
     $('probe-asr-plan').addEventListener('click', probeAsrPlan);
+    $('library-filters').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-library-engine]');
+      if (!button) return;
+      libraryEngineFilter = button.dataset.libraryEngine;
+      renderVoiceLibrary();
+    });
+    $('library-grid').addEventListener('click', (event) => {
+      const play = event.target.closest('[data-clip-url]');
+      if (play) { toggleLibraryClip(play); return; }
+      const use = event.target.closest('[data-use-voice]');
+      if (use) useLibraryVoice(use.dataset.useVoice, use.dataset.voiceLabel);
+    });
+    $('library-player').addEventListener('ended', stopLibraryPlayback);
+    $('open-library-from-studio').addEventListener('click', () => switchProductView('library'));
     document.querySelectorAll('[data-theme-choice]').forEach((button) => button.addEventListener('click', () => {
       const theme = applyTheme(button.dataset.themeChoice);
       try { if (theme === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, theme); } catch (_) {}

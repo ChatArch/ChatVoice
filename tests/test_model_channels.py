@@ -201,9 +201,9 @@ def test_channel_list_covers_every_capability_with_required_fields(audio_app):
     for item in channels:
         assert CHANNEL_FIELDS <= set(item), item
         assert item["kind"] in {"api", "local"}
-        assert item["health"]["state"] in {"available", "failed", "unverified", "unconfigured"}
+        assert item["health"]["state"] in {"available", "failed", "unverified", "unconfigured", "unintegrated"}
         if not item["configured"]:
-            assert item["health"]["state"] == "unconfigured"
+            assert item["health"]["state"] in {"unconfigured", "unintegrated"}
             assert item["active"] is False
     asr = {item["id"]: item for item in channels if item["capability"] == "asr"}
     assert set(AUTO_ORDER) | {"doubao-web"} <= set(asr)
@@ -312,3 +312,19 @@ def test_text_channel_failure_keeps_upstream_status_for_the_list(audio_app, monk
     assert [item["id"] for item in notes] == ["notes-api"]
     assert notes[0]["health"]["state"] == "failed"
     assert notes[0]["health"]["reason"] == "http-404"
+
+
+def test_page_status_skips_the_slow_provider_model_list(audio_app, monkeypatch):
+    calls = []
+    monkeypatch.setattr(audio_app, "_fetch_models", lambda: calls.append(1) or {"count": 0, "model_ids": []})
+
+    async def get(path):
+        transport = httpx.ASGITransport(app=audio_app.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1:18087") as client:
+            return await client.get(path)
+
+    page = asyncio.run(get("/api/status?models=0"))
+    assert page.status_code == 200 and "tts" in page.json() and "models" not in page.json()
+    assert calls == []
+    full = asyncio.run(get("/api/status")).json()
+    assert full["models_ok"] is True and calls == [1]

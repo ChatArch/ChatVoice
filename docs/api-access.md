@@ -139,6 +139,8 @@ Content-Type: application/json
 | 方法与路径 | 说明 |
 | --- | --- |
 | `GET /api/channels` | 全部模型渠道：能力、类型（`api`/`local`）、提供方、模型、健康（`available`/`failed`/`unverified`/`unconfigured`，只认真实调用）、自动路由顺序与是否生效；不含密钥 |
+| `GET /api/voice-library` | 音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、哪些音色能直接合成、默认音色；未导入时 `available: false` |
+| `GET /api/voice-library/audio/{path}` | 只读试听音频（仅清单里列出的文件），支持 Range；`?download=1` 以附件下载 |
 | `GET /api/asr/channels` | 当前可选识别通道 |
 | `POST /api/asr` | multipart：`file`、可选 `channel`/`correct`；返回 `raw_text`、`corrected_text`、`channel`、`meta` |
 | `WS /ws/asr/stream` | 网页使用的有界 PCM16 流；不是通用云 ASR 协议 |

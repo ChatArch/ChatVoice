@@ -22,7 +22,7 @@ CAPABILITIES: tuple[tuple[str, str], ...] = (
     ("realtime", "实时对话"),
     ("voice-clone", "声音克隆"),
 )
-HEALTH_STATES = ("available", "failed", "unverified", "unconfigured")
+HEALTH_STATES = ("available", "failed", "unverified", "unconfigured", "unintegrated")
 LONG_FAILURES = {"entitlement", "authentication", "quota"}
 
 
@@ -79,10 +79,13 @@ class Channel:
     health: dict[str, Any] = field(default_factory=dict)
     experimental: bool = False
     note: str | None = None
+    integrated: bool = True  # False: listed for completeness, no synthesis path in ChatVoice yet
 
     def to_dict(self) -> dict[str, Any]:
         health = dict(self.health or {"state": "unverified", "reason": None, "checked_at": None, "last_ok_at": None})
-        if not self.configured:
+        if not self.integrated:
+            health = {"state": "unintegrated", "reason": None, "checked_at": None, "last_ok_at": None}
+        elif not self.configured:
             health = {**health, "state": "unconfigured", "reason": None}
         return {
             "id": self.id,
@@ -91,10 +94,10 @@ class Channel:
             "provider": self.provider,
             "model": self.model,
             "label": self.label,
-            "configured": self.configured,
-            "auto": self.auto,
-            "order": self.order if self.auto else None,
-            "active": bool(self.active and self.configured),
+            "configured": self.configured and self.integrated,
+            "auto": self.auto and self.integrated,
+            "order": self.order if self.auto and self.integrated else None,
+            "active": bool(self.active and self.configured and self.integrated),
             "health": health,
             "experimental": self.experimental,
             "note": self.note,
@@ -107,10 +110,10 @@ def order_api_first(channels: list[Channel]) -> list[Channel]:
     result: list[Channel] = []
     for capability, _ in CAPABILITIES:
         group = [item for item in channels if item.capability == capability]
-        automatic = sorted((item for item in group if item.auto), key=lambda item: item.kind != "api")
+        automatic = sorted((item for item in group if item.auto and item.integrated), key=lambda item: item.kind != "api")
         for index, item in enumerate(automatic, start=1):
             item.order = index
-        manual = [item for item in group if not item.auto]
+        manual = [item for item in group if not (item.auto and item.integrated)]
         result.extend(automatic + manual)
     return result
 

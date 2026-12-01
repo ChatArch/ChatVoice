@@ -25,7 +25,7 @@ def test_packaged_web_app_factory_exposes_core_routes(monkeypatch, tmp_path):
     app = create_app()
     paths = {getattr(route, "path", "") for route in app.routes}
 
-    assert app.title == "ChatVoice Speakr"
+    assert app.title == "ChatVoice"
     assert "/" in paths
     assert "/api/status" in paths
     assert "/api/heartbeat" in paths

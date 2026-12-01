@@ -39,7 +39,8 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from chatvoice import __version__
 from chatvoice import todo_markdown
-from chatvoice import text_api, tts_api
+from chatvoice import text_api, tts_api, voice_library
+import dataclasses
 from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
 from chatvoice.model_channels import CAPABILITIES, Channel, HealthBook, order_api_first, provider_from_host
 from chatvoice.volc_plan_asr import PlanError, PlanStream
@@ -201,7 +202,7 @@ ASR_CHANNELS: dict[str, dict[str, Any]] = {
     },
 }
 
-app = FastAPI(title="ChatVoice Speakr", version=__version__)
+app = FastAPI(title="ChatVoice", version=__version__)
 logger = logging.getLogger("chatvoice")
 _FUNASR_MODELS: dict[tuple[str, str], Any] = {}
 _FUNASR_MODEL_LOCKS: dict[tuple[str, str], threading.Lock] = {}
@@ -245,6 +246,8 @@ MAX_MEETING_TAGS = 24
 MAX_MEETING_TAG_LENGTH = 40
 MEETING_TAG_FORBIDDEN_CHARS = set('<>"`\\')
 MEETING_AUDIO_DIR = _RUNTIME_PATHS.data_dir / "meeting-audio"
+# Copied TTS Lab release (listening samples); never part of git or the wheel.
+VOICE_LIBRARY_DIR = _RUNTIME_PATHS.data_dir / "voice-library"
 AUDIO_UPLOAD_TEMP_DIR = _RUNTIME_PATHS.temp_dir / "audio-uploads"
 MAX_RETAINED_AUDIO_BYTES = 128 * 1024 * 1024
 MAX_IMPORTED_AUDIO_BYTES = 128 * 1024 * 1024
@@ -631,9 +634,36 @@ def _tts_values() -> dict[str, str]:
             for name in tts_api.FIELDS}
 
 
+def _voice_library() -> "voice_library.Library | None":
+    return voice_library.load_library(VOICE_LIBRARY_DIR)
+
+
+def _tts_settings():
+    """Independent TTS settings plus voice-library voices the same channel and model can speak.
+
+    The library default voice (for example 云舟 2.0) goes first, so it is also
+    the default when a request names no voice.
+    """
+    settings = tts_api.resolve_tts_settings(_tts_values())
+    library = _voice_library() if settings is not None else None
+    if library is None:
+        return settings
+    known = {voice_id for voice_id, _ in settings.voices}
+    merged = list(settings.voices) + [(voice_id, label) for voice_id, label, _ in
+                                      library.synth_voices(provider=settings.provider, model=settings.model) if voice_id not in known]
+    default = library.default_voice(voice_id for voice_id, _ in merged)
+    if default:
+        merged.sort(key=lambda item: item[0] != default)
+    return dataclasses.replace(settings, voices=tuple(merged))
+
+
 def _tts_status() -> dict[str, Any]:
     independent = tts_api.tts_status(_tts_values())
     if independent is not None:
+        if independent.get('configured'):
+            settings = _tts_settings()
+            independent = {**independent, 'voices': [{'id': voice_id, 'label': label} for voice_id, label in settings.voices],
+                           'default_voice': settings.voices[0][0]}
         return independent
     key = (_read_profile().get('CHATVOICE_OPENAI_API_KEY') or '').strip()
     return {'provider': 'qwen', 'base_host': urlparse(TOKEN_PLAN_TTS_WS).hostname, 'model': TTS_MODEL,
@@ -690,14 +720,33 @@ def _safe_profile_summary() -> dict[str, Any]:
     }
 
 
+_MODELS_CACHE: dict[str, Any] = {"at": None, "value": None}
+MODELS_CACHE_SECONDS = 600
+MODELS_LIST_TIMEOUT_SECONDS = 5
+
+
 def _fetch_models() -> dict[str, Any]:
+    # The provider's model list changes rarely; listing it on every page load made
+    # /api/status take 5-20 seconds. Successful lists are reused for 10 minutes.
+    cached_at = _MODELS_CACHE["at"]
+    if cached_at is not None and time.monotonic() - cached_at < MODELS_CACHE_SECONDS:
+        return dict(_MODELS_CACHE["value"])
+    failed_at = _MODELS_CACHE.get("failed_at")
+    if failed_at is not None and time.monotonic() - failed_at < 60:
+        raise RuntimeError("model list unavailable (retrying in a minute)")
     key = _token_plan_key()
     url = _token_plan_base() + "/models"
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}", "User-Agent": "qwen-audio-demo/0.1"})
-    with urllib.request.urlopen(request, timeout=20) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(request, timeout=MODELS_LIST_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        _MODELS_CACHE["failed_at"] = time.monotonic()
+        raise
     ids = [item.get("id") for item in payload.get("data", []) if isinstance(item, dict)]
-    return {"count": len(ids), "model_ids": ids}
+    result = {"count": len(ids), "model_ids": ids}
+    _MODELS_CACHE.update(at=time.monotonic(), value=dict(result))
+    return result
 
 
 def _realtime_model_allowed(model: str) -> bool:
@@ -721,7 +770,7 @@ def _available_realtime_models() -> list[dict[str, str]]:
 
 
 def _tts_blocking(req: TTSRequest) -> dict[str, Any]:
-    settings = tts_api.resolve_tts_settings(_tts_values())
+    settings = _tts_settings()
     if settings is not None:
         return tts_api.synthesize(settings, req.text, voice=req.voice, format=req.format)
     return _legacy_tts_blocking(req)
@@ -771,8 +820,11 @@ def index_head() -> Response:
 
 
 @app.get("/api/status")
-def status() -> JSONResponse:
+def status(models: bool = True) -> JSONResponse:
     result = _safe_profile_summary()
+    if not models:
+        # The web page does not need the provider model list; skip the slow upstream call.
+        return JSONResponse(result)
     try:
         result["models"] = _fetch_models()
         result["models_ok"] = True
@@ -2744,7 +2796,7 @@ def _meeting_notes_revision_stream(req: MeetingNotesReviseRequest):
     independent = _independent_text_settings("notes", req.model)
     provider = _meeting_notes_provider()
     model = _meeting_notes_model(req.model)
-    system_prompt = """你是 Speakr 的会议纪要画布编辑助手。你同时维护一份纪要画布，并用简短中文回复用户。
+    system_prompt = """你是会议纪要画布编辑助手。你同时维护一份纪要画布，并用简短中文回复用户。
 
 只能使用会议转写、当前纪要和用户明确提供的信息，不得补造姓名、日期、结论或行动项。如果用户只是提问而没有要求修改，原样保留当前纪要，并依据已有内容回答。
 
@@ -4143,6 +4195,9 @@ def _tts_model_channels() -> list[Channel]:
         items.append(Channel(f"tts-{provider}", "tts", "api", _TTS_PROVIDERS.get(provider, provider), str(independent.get("model") or "—"),
                              "语音合成", configured=bool(independent.get("configured"))))
     items.append(Channel("tts-token-plan", "tts", "api", "阿里云百炼", TTS_MODEL, "系统音色（百炼）", configured=_token_plan_ready()))
+    # Engines heard in the voice library that ChatVoice cannot synthesize with (no resident service).
+    items.append(Channel("tts-kokoro", "tts", "local", "Kokoro", "Kokoro 82M 中文", "Kokoro", configured=False, auto=False, integrated=False))
+    items.append(Channel("tts-edge", "tts", "api", "Microsoft Edge", "Edge 在线语音", "Edge", configured=False, auto=False, integrated=False))
     active = _tts_channel_id()
     for item in items:
         item.active = item.id == active
@@ -4198,6 +4253,34 @@ def _model_channels() -> dict[str, Any]:
 def model_channels() -> JSONResponse:
     """Every model channel, API before local, with health from real calls only."""
     return JSONResponse(_model_channels())
+
+
+@app.get("/api/voice-library")
+def voice_library_index() -> JSONResponse:
+    """Listening samples of every voice; voices the TTS channel can speak link to synthesis."""
+    library = _voice_library()
+    if library is None:
+        return JSONResponse({"available": False})
+    try:
+        settings = _tts_settings()
+    except tts_api.TTSConfigurationError:
+        settings = None
+    synth = [voice_id for voice_id, _ in settings.voices] if settings is not None else []
+    return JSONResponse(library.payload(synth_voice_ids=synth, default_voice_id=library.default_voice(synth),
+                                        audio_base="/api/voice-library/audio"))
+
+
+@app.get("/api/voice-library/audio/{name:path}")
+def voice_library_audio(name: str, download: bool = False) -> FileResponse:
+    """Read-only clip files listed in the library manifest; Range requests are supported."""
+    library = _voice_library()
+    path = library.resolve(name) if library is not None else None
+    if path is None:
+        raise HTTPException(status_code=404, detail="not found")
+    headers = {"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"}
+    if download:
+        return FileResponse(path, media_type=voice_library.media_type(path), filename=f"voice-{path.name}", headers=headers)
+    return FileResponse(path, media_type=voice_library.media_type(path), headers=headers)
 
 
 @app.get("/api/asr/channels")

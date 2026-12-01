@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 
 def install_login_ui(app: FastAPI, static_dir: Path) -> None:
     app.state.login_ui = LoginUI(
-        title="声笺", appearance="light",
+        title="voice", appearance="light",
         subtitle="仅限受邀账号，需要账号请联系管理员。",
         stylesheet_url="/assets/login-brand.css", guest_url="/?mode=guest",
         guest_label="以访客身份使用",

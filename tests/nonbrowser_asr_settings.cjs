@@ -19,7 +19,7 @@ test('Settings defaults to auto, preserves an explicit choice, and probes only o
       return json({ ...health, probe: { functional: false, speech_verified: false } });
     }
     if (url.startsWith('/api/asr/health')) return json(health);
-    if (url === '/api/status') return json({ asr_health: { status: 'ready', recent: {} } });
+    if (url === '/api/status?models=0') return json({ asr_health: { status: 'ready', recent: {} } });
     if (url === '/api/heartbeat') return json({ ok: true, asr: { status: 'ready', recent: {} } });
     return json({});
   };

@@ -139,6 +139,8 @@ The response contains complete `content`, short `reply`, and `model`. Summary/cu
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/channels` | Every model channel: capability, kind (`api`/`local`), provider, model, health (`available`/`failed`/`unverified`/`unconfigured`, from real calls only), automatic routing order and whether it is active; no secrets |
+| `GET /api/voice-library` | Voice library: engines, voices, play/download URLs for each voice's 3 clips, which voices can be synthesized, default voice; `available: false` before import |
+| `GET /api/voice-library/audio/{path}` | Read-only listening clips (only files listed in the manifest), Range supported; `?download=1` downloads as an attachment |
 | `GET /api/asr/channels` | Available recognition channels |
 | `POST /api/asr` | Multipart `file`, optional `channel`/`correct`; returns `raw_text`, `corrected_text`, `channel`, `meta` |
 | `WS /ws/asr/stream` | Bounded PCM16 protocol used by the browser, not a generic cloud-ASR protocol |
