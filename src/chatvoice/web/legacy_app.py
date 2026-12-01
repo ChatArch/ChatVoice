@@ -3566,6 +3566,7 @@ class AsrStreamSession:
         self.window_index = 1
         self.total_pcm_bytes = 0
         self.last_revision_total_bytes = 0
+        self.revision_text_delivered = False
 
     @staticmethod
     def _validate_channel(channel: str) -> str:
@@ -3679,6 +3680,7 @@ class AsrStreamSession:
         self.buffer.clear()
         self.history.clear()
         self.last_revision_total_bytes = 0
+        self.revision_text_delivered = False
         self.window_index += 1
 
 
@@ -3706,6 +3708,7 @@ async def _send_asr_processing_heartbeat(
 
 async def _send_asr_stream_result(client: WebSocket, session: AsrStreamSession, index: int, wav_bytes: bytes, final: bool = False) -> None:
     started = time.monotonic()
+    original_channel = session.channel
     heartbeat_task: asyncio.Task[None] | None = None
     _record_asr_started(session.channel)
     logger.info(
@@ -3734,7 +3737,7 @@ async def _send_asr_stream_result(client: WebSocket, session: AsrStreamSession, 
                 result = await asyncio.to_thread(transcribe_audio_bytes, session.channel, wav_bytes, f"stream-chunk-{index}.wav", True)
                 break
             except (PlanError, ApiServerAsrError, FunasrUnavailableError) as exc:
-                if session.selected_channel != "auto":
+                if session.selected_channel != "auto" or session.revision_text_delivered:
                     raise
                 order = _ASR_ROUTER.auto_order()
                 # Continue only forward: never replay a local revision through a
@@ -3781,7 +3784,14 @@ async def _send_asr_stream_result(client: WebSocket, session: AsrStreamSession, 
     result["board_event"]["item_id"] = f"asr-stream-{index}"
     elapsed_ms = round((time.monotonic() - started) * 1000)
     _record_asr_success(session.channel, elapsed_ms, len(str(result.get("corrected_text") or "")))
+    if session.channel != original_channel:
+        await client.send_json({"demo_event": "asr.stream.started", "channel": session.channel,
+                                "selected_channel": session.selected_channel, "fallback_reason": session.fallback_reason,
+                                "sample_rate": session.sample_rate, "chunk_seconds": session.chunk_seconds,
+                                "max_connection_seconds": session.max_connection_seconds})
     await client.send_json({"demo_event": "asr.stream.result", "result": result, "board_event": result["board_event"]})
+    session.revision_text_delivered = session.revision_text_delivered or bool(
+        str(result.get("corrected_text") or result.get("raw_text") or "").strip())
     logger.info(
         "ASR stream chunk completed channel=%s index=%d text_chars=%d elapsed_ms=%d final=%s",
         session.channel,
@@ -3994,6 +4004,7 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
                 return None
             if recovery:
                 local.window_index += 1
+                local.revision_text_delivered = False
                 await client.send_json({"demo_event": "asr.stream.done", "final": False, "rollover": True, "window_index": local.window_index})
             await client.send_json({"demo_event": "asr.stream.started", "channel": local.channel, "selected_channel": "auto", "fallback_reason": reason,
                                     "sample_rate": session.sample_rate, "chunk_seconds": session.chunk_seconds,

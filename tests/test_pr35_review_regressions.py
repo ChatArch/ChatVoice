@@ -45,6 +45,49 @@ def test_live_auto_http_failure_continues_to_local_without_cloud_replay(audio_ap
     assert result["meta"]["selected_channel"] == "auto"
     assert result["meta"]["actual_channel"] == expected
     assert not any(item["demo_event"] == "asr.stream.error" for item in client.sent)
+    assert any(item["demo_event"] == "asr.stream.started" and item["channel"] == expected for item in client.sent)
+
+
+@pytest.mark.parametrize("new_window", [False, True])
+def test_live_auto_does_not_replay_an_already_displayed_revision(audio_app, monkeypatch, new_window):
+    from chatvoice.asr_routing import AsrRouter
+
+    audio_app._ASR_ROUTER = AsrRouter(settings(), api_server_configured=True)
+    calls = []
+
+    def recognize(channel, *args):
+        calls.append(channel)
+        if len(calls) == 1:
+            return audio_app.normalize_asr_result(channel, "already shown")
+        if channel == "api-server":
+            raise audio_app.ApiServerAsrError("network")
+        return audio_app.normalize_asr_result(channel, "replayed replacement")
+
+    class Client:
+        def __init__(self):
+            self.sent = []
+
+        async def send_json(self, value):
+            self.sent.append(value)
+
+    monkeypatch.setattr(audio_app, "_run_asr_channel", recognize)
+    session = audio_app.AsrStreamSession(channel="api-server")
+    session.selected_channel = "auto"
+    client = Client()
+
+    async def flow():
+        await audio_app._send_asr_stream_result(client, session, 1, b"first")
+        if new_window:
+            session.rotate_window()
+            await audio_app._send_asr_stream_result(client, session, 2, b"new-window-only")
+        else:
+            with pytest.raises(audio_app.ApiServerAsrError):
+                await audio_app._send_asr_stream_result(client, session, 2, b"first-plus-second")
+    asyncio.run(flow())
+    assert calls == ["api-server", "api-server"] + (["funasr-gpu"] if new_window else [])
+    results = [item for item in client.sent if item["demo_event"] == "asr.stream.result"]
+    assert len(results) == (2 if new_window else 1)
+    assert results[0]["result"]["raw_text"] == "already shown"
 
 
 @pytest.mark.parametrize("selected,bad_input", [("api-server", False), ("auto", True)])
