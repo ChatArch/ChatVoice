@@ -1,6 +1,6 @@
 # Web Guide
 
-voice (https://voice.public.wzhecnu.cn/) is the single speech web page, with three areas in the top bar: **Recording & transcription, Speech synthesis and Voice library** (录音转写 / 语音合成 / 音色库). Recording is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. Realtime conversation is under **⋯ → Realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported. The page opens on a home screen; a meeting opens only after **New meeting** or a click on a meeting in the list, and deleting the current meeting returns home.
+voice is the unified speech web page, with three areas in the top bar: **Recording & transcription, Speech synthesis and Voice library** (录音转写 / 语音合成 / 音色库). Recording is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. Realtime conversation is under **⋯ → Realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported. The page opens on a home screen; a meeting opens only after **New meeting** or a click on a meeting in the list, and deleting the current meeting returns home.
 
 | Goal | Entry | Stored content |
 | --- | --- | --- |
@@ -65,13 +65,13 @@ Todo text and its conversation do not overwrite the summary. Copy or download `.
 
 ## Speech synthesis {#studio}
 
-System voices and the cloned-voice option share one text input. Available voices are the configured voices plus the voice-library voices the current synthesis channel can speak (currently the 12 Volcengine voices). The library default (Yunzhou 2.0) is listed first when the channel can use it and is the default when no voice is named. MP3/WAV are supported.
+1. Choose a provider/model in the native **Audio channel** dropdown, then choose one of that channel's voices in **Voice**. Changing the channel updates its voice list and default; generation sends the selected channel/voice pair.
+2. The current Volcengine channel offers 12 voices and defaults to Yunzhou 2.0. The legacy Bailian Token Plan channel can also be selected explicitly when configured. Missing or unintegrated channels remain visible with a reason and generation is disabled; no other channel is silently substituted.
+3. Enter text, choose MP3/WAV, then generate, play or download. Results are temporary rather than generation history.
 
-**Compare voices**: below synthesis, tick up to 6 voices and press **Generate comparison**; the same text is synthesized with each voice in turn and the results play side by side.
+**Compare voices** uses only voices from the current channel. Select up to 6 and press **Generate comparison**; the same text is synthesized in turn, with playback and download side by side. Switching channels clears previous comparison selections and results.
 
-Cloning needs an uploaded or recorded reference and explicit voice consent.
-
-System TTS and voice cloning use different backends. One failing does not establish failure of the other; inspect the displayed configuration and connection state. See [voice cloning](voice-cloning.md).
+**Local voice cloning** remains a separate audio-channel option. Sign in, upload or record a reference, confirm the speaker's permission, and generate from the shared text box. The page shows local-service status and disables generation while offline. This change does not integrate a new cloud-cloning provider. System TTS and local cloning have separate availability checks and never silently fall back to each other. See [voice cloning](voice-cloning.md).
 
 ## Voice library {#voice-library}
 
