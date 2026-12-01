@@ -41,6 +41,7 @@ from chatvoice import __version__
 from chatvoice import todo_markdown
 from chatvoice import text_api, tts_api
 from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
+from chatvoice.model_channels import CAPABILITIES, Channel, HealthBook, order_api_first, provider_from_host
 from chatvoice.volc_plan_asr import PlanError, PlanStream
 from chatvoice.doubao_web_asr import DOUBAO_CHANNEL, DoubaoError, DoubaoStream
 from chatvoice.copilot import context as copilot_context
@@ -128,12 +129,14 @@ VOICECLONE_API_URL = _env_value("CHATVOICE_VOICECLONE_URL", "VOICECLONE_API_URL"
 VOICECLONE_API_TIMEOUT_SECONDS = float(_env_value("CHATVOICE_VOICECLONE_TIMEOUT_SECONDS", default="180"))
 MAX_VOICECLONE_REFERENCE_BYTES = int(_env_value("CHATVOICE_VOICECLONE_MAX_REFERENCE_BYTES", default=str(50 * 1024 * 1024)))
 DEFAULT_ASR_CHANNEL = _env_value("CHATVOICE_ASR_CHANNEL", "DEFAULT_ASR_CHANNEL").strip() or "auto"
+# One record of real call results for every model channel (ASR, TTS, text, realtime, cloning).
+_CHANNEL_HEALTH = HealthBook()
 _ASR_ROUTER = AsrRouter(PlanSettings.from_mapping({
     name: _env_value(name) for name in (
         "CHATVOICE_ASR_PLAN_TRANSPORT", "CHATVOICE_ASR_PLAN_BASE", "CHATVOICE_ASR_PLAN_API_KEY",
         "CHATVOICE_ASR_PLAN_MODEL", "CHATVOICE_ASR_PLAN_RESOURCE_ID", "CHATVOICE_ASR_PLAN_USER_AUDIO_ALLOWED",
     )
-}))
+}), api_server_configured=bool(ASR_API_URL), health=_CHANNEL_HEALTH)
 _ASR_PROBE_LOCK = threading.Lock()
 _ASR_PROBE_LAST: dict[str, float] = {}
 MEETING_NOTES_MODEL = _env_value("CHATVOICE_MEETING_NOTES_MODEL", "CHATVOICE_OPENAI_API_MODEL", default="qwen3.7-plus")
@@ -155,6 +158,9 @@ MAX_ASR_STREAM_CHUNKS_PER_RECEIVE = 2
 MAX_ASR_STREAM_CHUNKS_PER_CONNECTION = 20_000
 SERVICE_STARTED_AT = time.time()
 SERVICE_STARTED_MONOTONIC = time.monotonic()
+REALTIME_CHANNEL_ID = "realtime-token-plan"
+VOICECLONE_CHANNEL_ID = "voice-clone-sidecar"
+_VOICECLONE_LAST_STATUS: dict[str, str] = {}
 ASR_CHANNELS: dict[str, dict[str, Any]] = {
     "auto": {"label": "自动（优先 Agent Plan）", "engine": "router", "status": "ready"},
     PLAN_CHANNEL: {"label": "火山 Agent Plan", "engine": "volcengine-ws", "status": "configured" if _ASR_ROUTER.settings.configured else "needs-config", "api_key_configured": bool(_ASR_ROUTER.settings.key), "user_audio_allowed": _ASR_ROUTER.settings.user_audio_allowed},
@@ -515,6 +521,10 @@ def _record_asr_started(channel: str) -> None:
 
 
 def _record_asr_success(channel: str, elapsed_ms: int, text_chars: int) -> None:
+    if channel == PLAN_CHANNEL:
+        _CHANNEL_HEALTH.record_ok(channel)
+    elif channel in ASR_CHANNELS and channel not in {"auto", "stub-local"}:
+        _ASR_ROUTER.mark_available(channel=channel)
     with _ASR_HEALTH_LOCK:
         _ASR_HEALTH["inflight"] = max(0, int(_ASR_HEALTH.get("inflight") or 0) - 1)
         _ASR_HEALTH["last_success_at"] = _utc_timestamp()
@@ -526,6 +536,9 @@ def _record_asr_success(channel: str, elapsed_ms: int, text_chars: int) -> None:
 
 
 def _record_asr_error(channel: str, exc: Exception) -> None:
+    # Only channel-level failures change a channel's shown health; bad input does not.
+    if channel in ASR_CHANNELS and isinstance(exc, (PlanError, DoubaoError, ApiServerAsrError, FunasrUnavailableError)):
+        _CHANNEL_HEALTH.record_failure(channel, str(getattr(exc, "reason", "") or "error"))
     with _ASR_HEALTH_LOCK:
         _ASR_HEALTH["inflight"] = max(0, int(_ASR_HEALTH.get("inflight") or 0) - 1)
         _ASR_HEALTH["last_error_at"] = _utc_timestamp()
@@ -2351,16 +2364,20 @@ async def tts(req: TTSRequest) -> Response:
     if not text:
         raise HTTPException(status_code=400, detail="text is empty")
     safe_req = TTSRequest(text=text, voice=req.voice, format=req.format)
+    channel_id = _tts_channel_id()
     try:
         result = await asyncio.to_thread(_tts_blocking, safe_req)
     except tts_api.TTSConfigurationError:
         raise HTTPException(status_code=503, detail=tts_api.CONFIG_ERROR) from None
     except tts_api.TTSRequestError:
+        _CHANNEL_HEALTH.record_failure(channel_id, "request")
         raise HTTPException(status_code=502, detail=tts_api.REQUEST_ERROR) from None
     except HTTPException:
         raise
     except Exception as exc:
+        _CHANNEL_HEALTH.record_failure(channel_id, "request")
         raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:600]}) from exc
+    _CHANNEL_HEALTH.record_ok(channel_id)
     media_type = "audio/mpeg" if req.format == "mp3" else "audio/wav"
     suffix = "mp3" if req.format == "mp3" else "wav"
     headers = {
@@ -2438,12 +2455,18 @@ async def voice_clone_status() -> JSONResponse:
     try:
         payload = await asyncio.to_thread(_voiceclone_get_json, "/health")
     except Exception as exc:
+        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "network")
         return JSONResponse(
             {"configured": True, "ok": False, "status": "offline", "error_type": type(exc).__name__, "message": str(exc)[:300]},
             status_code=200,
         )
     payload["configured"] = True
     payload["status"] = "ready" if payload.get("ok") else "degraded"
+    if payload.get("ok"):
+        _CHANNEL_HEALTH.record_ok(VOICECLONE_CHANNEL_ID)
+    else:
+        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "degraded")
+    _VOICECLONE_LAST_STATUS.update({key: payload.get(key) for key in ("engine", "provider", "model_version", "device") if isinstance(payload.get(key), str)})
     return JSONResponse(payload)
 
 
@@ -2490,7 +2513,13 @@ async def voice_clone_get_job(job_id: str, request: Request) -> JSONResponse:
     except HTTPException:
         raise
     except Exception as exc:
+        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "network")
         raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:500]}) from exc
+    job_status = str(payload.get("status") or "").lower() if isinstance(payload, dict) else ""
+    if job_status in {"succeeded", "success", "completed", "done"}:
+        _CHANNEL_HEALTH.record_ok(VOICECLONE_CHANNEL_ID)
+    elif job_status in {"failed", "error"}:
+        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "job")
     return JSONResponse(payload)
 
 
@@ -2658,20 +2687,33 @@ def _meeting_notes_blocking(req: MeetingNotesRequest) -> dict[str, Any]:
 
 @app.post("/api/meeting-notes/polish")
 async def meeting_notes_polish(req: MeetingNotesRequest) -> JSONResponse:
+    channel_id = _text_channel_id("notes")
     try:
         result = await asyncio.to_thread(_meeting_notes_blocking, req)
     except HTTPException:
         raise
     except urllib.error.HTTPError as exc:
+        _CHANNEL_HEALTH.record_failure(channel_id, f"http-{exc.code}")
         detail = exc.read().decode("utf-8", "replace")[:700]
         raise HTTPException(status_code=502, detail={"error_type": "HTTPError", "status": exc.code, "message": detail}) from exc
     except Exception as exc:
+        _CHANNEL_HEALTH.record_failure(channel_id, "request")
         raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:700]}) from exc
+    _CHANNEL_HEALTH.record_ok(channel_id)
     return JSONResponse(result)
 
 
 def _todo_model_call(*, transcript: str, instruction: str) -> dict[str, Any]:
-    return _meeting_notes_blocking(_TodoModelRequest(transcript=transcript, instruction=instruction))
+    channel_id = _text_channel_id("notes")
+    try:
+        result = _meeting_notes_blocking(_TodoModelRequest(transcript=transcript, instruction=instruction))
+    except HTTPException:
+        raise
+    except Exception:
+        _CHANNEL_HEALTH.record_failure(channel_id, "request")
+        raise
+    _CHANNEL_HEALTH.record_ok(channel_id)
+    return result
 
 
 def _todo_result(action, *args) -> JSONResponse:
@@ -2808,11 +2850,14 @@ def _meeting_notes_revision_stream(req: MeetingNotesReviseRequest):
         if not received_content:
             yield _sse_message("error", {"message": "模型没有返回可用的纪要内容"})
             return
+        _CHANNEL_HEALTH.record_ok(_text_channel_id("notes"))
         yield _sse_message("done", {"model": model, "provider": provider})
     except urllib.error.HTTPError as exc:
+        _CHANNEL_HEALTH.record_failure(_text_channel_id("notes"), f"http-{exc.code}")
         detail = exc.read().decode("utf-8", "replace")[:700]
         yield _sse_message("error", {"message": f"上游服务返回 {exc.code}", "detail": detail})
     except Exception as exc:
+        _CHANNEL_HEALTH.record_failure(_text_channel_id("notes"), "request")
         yield _sse_message("error", {"message": str(exc)[:700] or type(exc).__name__})
 
 
@@ -2879,15 +2924,19 @@ async def meeting_title(req: MeetingTitleRequest) -> JSONResponse:
     if not transcript:
         raise HTTPException(status_code=400, detail="transcript is empty")
     safe_req = MeetingTitleRequest(transcript=transcript, model=req.model)
+    channel_id = _text_channel_id("title")
     try:
         result = await asyncio.to_thread(_meeting_title_blocking, safe_req)
     except HTTPException:
         raise
     except urllib.error.HTTPError as exc:
+        _CHANNEL_HEALTH.record_failure(channel_id, f"http-{exc.code}")
         detail = exc.read().decode("utf-8", "replace")[:700]
         raise HTTPException(status_code=502, detail={"error_type": "HTTPError", "status": exc.code, "message": detail}) from exc
     except Exception as exc:
+        _CHANNEL_HEALTH.record_failure(channel_id, "request")
         raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:700]}) from exc
+    _CHANNEL_HEALTH.record_ok(channel_id)
     return JSONResponse(result)
 
 
@@ -3086,8 +3135,10 @@ def _funasr_asr(audio_bytes: bytes, filename: str, channel: str, device: str) ->
         os.environ.setdefault("MODELSCOPE_CACHE", str(cache_root / "modelscope"))
         os.environ.setdefault("HF_HOME", str(cache_root / "huggingface"))
         os.environ.setdefault("TRANSFORMERS_CACHE", str(cache_root / "transformers"))
+        model_loaded = False
         try:
             model, model_lock = _get_cached_funasr_model(model_name, device)
+            model_loaded = True
             with model_lock:
                 result = model.generate(input=str(wav_path), language="zh", use_itn=True)
             raw_text = _extract_funasr_text(result)
@@ -3102,7 +3153,7 @@ def _funasr_asr(audio_bytes: bytes, filename: str, channel: str, device: str) ->
             worker_python = _funasr_worker_python(device)
             worker = Path(os.getenv("CHATVOICE_FUNASR_WORKER", str(PACKAGE_ROOT / "scripts" / "funasr_worker.py"))).expanduser()
             if not ALLOW_FUNASR_SUBPROCESS_WORKER:
-                raise RuntimeError(
+                raise (RuntimeError if model_loaded else FunasrUnavailableError)(
                     f"Persistent FunASR model is not available in the ChatVoice service process for {channel}. "
                     "Install CUDA PyTorch/FunASR into the main service venv or configure CHATVOICE_ASR_CHANNEL=api-server. "
                     "The short-lived subprocess worker is disabled by default because it reloads the GPU model per request/chunk and causes repeated cold starts. "
@@ -3204,7 +3255,15 @@ def _api_server_asr(audio_bytes: bytes, filename: str) -> dict[str, Any]:
             payload = json.loads(response.read(5_000_000).decode("utf-8"))
             status_code = response.status
     except urllib.error.HTTPError as exc:
+        if exc.code in {401, 403}:
+            raise ApiServerAsrError("authentication", f"ASR API server returned HTTP {exc.code}") from None
+        if exc.code == 429:
+            raise ApiServerAsrError("quota", f"ASR API server returned HTTP {exc.code}") from None
+        if exc.code >= 500 or exc.code in {404, 408}:
+            raise ApiServerAsrError("network", f"ASR API server returned HTTP {exc.code}") from None
         raise RuntimeError(f"ASR API server returned HTTP {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+        raise ApiServerAsrError("timeout" if isinstance(exc, TimeoutError) else "network") from None
     raw_text, corrected_text = _extract_api_asr_text(payload)
     meta = {
         "engine": "api",
@@ -3226,6 +3285,20 @@ def _funasr_gpu_asr(audio_bytes: bytes, filename: str) -> dict[str, Any]:
 
 class ASRTemporaryStorageError(RuntimeError):
     """A large-upload temporary copy failed before any provider call."""
+
+
+class ApiServerAsrError(RuntimeError):
+    """The HTTP ASR channel itself failed (network, auth, quota, server error)."""
+
+    def __init__(self, reason: str, message: str | None = None):
+        self.reason = reason
+        super().__init__(message or f"ASR API server unavailable: {reason}")
+
+
+class FunasrUnavailableError(RuntimeError):
+    """The FunASR model could not be loaded on this device (not an input problem)."""
+
+    reason = "unavailable"
 
 
 def _transcribe_large_audio(channel: str, audio_bytes: bytes, filename: str, correct: bool = True,
@@ -3343,6 +3416,22 @@ def _doubao_asr(audio_bytes: bytes, filename: str) -> dict[str, Any]:
         _cleanup_asr_temp_file(source)
 
 
+def _run_asr_channel(actual: str, audio_bytes: bytes, filename: str) -> dict[str, Any]:
+    if actual == PLAN_CHANNEL:
+        return _plan_asr(audio_bytes, filename)
+    if actual == "stub-local":
+        return _stub_asr(audio_bytes, filename)
+    if actual == "api-server":
+        return _api_server_asr(audio_bytes, filename)
+    if actual == DOUBAO_CHANNEL:
+        return _doubao_asr(audio_bytes, filename)
+    if actual == "funasr-gpu":
+        return _funasr_gpu_asr(audio_bytes, filename)
+    if actual == "funasr-cpu":
+        return _funasr_cpu_asr(audio_bytes, filename)
+    raise ValueError("unknown ASR channel")
+
+
 def transcribe_audio_bytes(channel: str, audio_bytes: bytes, filename: str, correct: bool = True) -> dict[str, Any]:
     if not audio_bytes:
         raise ValueError("empty audio upload")
@@ -3355,29 +3444,29 @@ def transcribe_audio_bytes(channel: str, audio_bytes: bytes, filename: str, corr
     route = _ASR_ROUTER.resolve(channel)
     actual = route.actual
     fallback_reason = route.fallback_reason
-    if actual == PLAN_CHANNEL:
+    tried: set[str] = set()
+    while True:
+        tried.add(actual)
         try:
-            result = _plan_asr(audio_bytes, filename)
-        except PlanError as exc:
-            _ASR_ROUTER.mark_failure(exc.reason)
+            result = _run_asr_channel(actual, audio_bytes, filename)
+            break
+        except (PlanError, ApiServerAsrError, FunasrUnavailableError) as exc:
+            # Channel-level failure: back off this channel and, in auto, try the
+            # next one (API first, then local). Bad input is not rerouted.
+            _ASR_ROUTER.mark_failure(exc.reason, channel=actual)
             if route.selected != "auto":
                 raise
-            actual, fallback_reason = "funasr-gpu", exc.reason
-        else:
-            result["meta"].update({"selected_channel": route.selected, "actual_channel": actual, "fallback_reason": None})
-            return result
-    if actual == "stub-local":
-        result = _stub_asr(audio_bytes, filename)
-    elif actual == "api-server":
-        result = _api_server_asr(audio_bytes, filename)
-    elif actual == DOUBAO_CHANNEL:
-        result = _doubao_asr(audio_bytes, filename)
-    elif actual == "funasr-gpu":
-        result = _funasr_gpu_asr(audio_bytes, filename)
-    elif actual == "funasr-cpu":
-        result = _funasr_cpu_asr(audio_bytes, filename)
-    else:
-        raise ValueError("unknown ASR channel")
+            if fallback_reason is None:
+                fallback_reason = exc.reason
+            following = _ASR_ROUTER.resolve("auto").actual
+            if following in tried:
+                raise
+            actual = following
+    if actual == PLAN_CHANNEL:
+        result["meta"].update({"selected_channel": route.selected, "actual_channel": actual, "fallback_reason": None})
+        return result
+    if actual != "stub-local":
+        _ASR_ROUTER.mark_available(channel=actual)
     result.setdefault("meta", {}).update({"selected_channel": route.selected, "actual_channel": actual, "fallback_reason": fallback_reason})
     if not correct:
         result["corrected_text"] = result["raw_text"]
@@ -3813,7 +3902,9 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
             _ASR_ROUTER.mark_failure(reason)
         _record_asr_error(cloud_channel, exc)
         if is_plan and selected == "auto" and not accepted_text:
-            local = AsrStreamSession(channel="funasr-gpu", sample_rate=session.sample_rate,
+            # Next channel in the automatic order (API first, then local).
+            next_channel = _ASR_ROUTER.resolve("auto").actual
+            local = AsrStreamSession(channel=next_channel, sample_rate=session.sample_rate,
                                      chunk_seconds=session.chunk_seconds, max_connection_seconds=session.max_connection_seconds)
             local.total_pcm_bytes = session.total_pcm_bytes + len(queued)
             local.window_index = session.window_index
@@ -3829,7 +3920,7 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
             if recovery:
                 local.window_index += 1
                 await client.send_json({"demo_event": "asr.stream.done", "final": False, "rollover": True, "window_index": local.window_index})
-            await client.send_json({"demo_event": "asr.stream.started", "channel": "funasr-gpu", "selected_channel": "auto", "fallback_reason": reason,
+            await client.send_json({"demo_event": "asr.stream.started", "channel": next_channel, "selected_channel": "auto", "fallback_reason": reason,
                                     "sample_rate": session.sample_rate, "chunk_seconds": session.chunk_seconds,
                                     "max_connection_seconds": session.max_connection_seconds})
             return local
@@ -3983,6 +4074,125 @@ async def asr_stream(client: WebSocket) -> None:
             await client.close()
         except Exception:
             pass
+
+
+_TTS_PROVIDERS = {"volcengine": "火山引擎", "openai": "OpenAI 兼容接口", "qwen": "阿里云百炼"}
+
+
+def _tts_channel_id() -> str:
+    """The TTS channel that /api/tts uses now (independent first, then Token Plan)."""
+    independent = tts_api.tts_status(_tts_values())
+    if independent is not None:
+        return f"tts-{independent.get('provider') or 'api'}"
+    return "tts-token-plan"
+
+
+def _text_channel_id(purpose: str) -> str:
+    if text_api.text_status(_independent_text_values(), purpose) is not None:
+        return f"{purpose}-api"
+    if purpose == "notes":
+        try:
+            provider = _meeting_notes_provider()
+        except HTTPException:
+            return "notes-unsupported"
+        if provider in {"crs-chat-completions", "crs-responses"}:
+            return "notes-crs"
+    return f"{purpose}-token-plan"
+
+
+def _token_plan_ready() -> bool:
+    key = (_read_profile().get("CHATVOICE_OPENAI_API_KEY") or "").strip()
+    return bool(key) and _is_token_plan_key(key)
+
+
+def _asr_model_channels(active_asr: str) -> list[Channel]:
+    plan = _ASR_ROUTER.settings
+    funasr_model = FUNASR_MODEL.rsplit("/", 1)[-1]
+    with _FUNASR_CACHE_LOCK:
+        warm = {device for _, device in _FUNASR_MODELS}
+    api_host = urlparse(ASR_API_URL).hostname if ASR_API_URL else None
+    items = [
+        Channel(PLAN_CHANNEL, "asr", "api", "火山引擎", "Seed ASR 流式", "火山语音识别",
+                configured=plan.configured and plan.user_audio_allowed,
+                note=None if plan.user_audio_allowed or not plan.configured else "未开启用户音频"),
+        Channel("api-server", "asr", "api", provider_from_host(api_host) if api_host else "HTTP 接口", "HTTP ASR", "语音识别 API",
+                configured=_ASR_ROUTER.api_server_configured),
+        Channel("funasr-gpu", "asr", "local", "FunASR", funasr_model, "本地 GPU", configured=True,
+                note="模型已加载" if FUNASR_GPU_DEVICE in warm else None),
+        Channel("funasr-cpu", "asr", "local", "FunASR", funasr_model, "本地 CPU", configured=True,
+                note="模型已加载" if "cpu" in warm else None),
+        Channel(DOUBAO_CHANNEL, "asr", "api", "豆包网页", "豆包识别", "豆包网页", configured=True,
+                auto=False, experimental=True, note="仅手动选择"),
+    ]
+    for item in items:
+        item.health = _ASR_ROUTER.channel_health(item.id)
+        item.active = item.id == active_asr
+    return items
+
+
+def _tts_model_channels() -> list[Channel]:
+    items: list[Channel] = []
+    independent = tts_api.tts_status(_tts_values())
+    if independent is not None:
+        provider = independent.get("provider") or "api"
+        items.append(Channel(f"tts-{provider}", "tts", "api", _TTS_PROVIDERS.get(provider, provider), str(independent.get("model") or "—"),
+                             "语音合成", configured=bool(independent.get("configured"))))
+    items.append(Channel("tts-token-plan", "tts", "api", "阿里云百炼", TTS_MODEL, "系统音色（百炼）", configured=_token_plan_ready()))
+    active = _tts_channel_id()
+    for item in items:
+        item.active = item.id == active
+    return items
+
+
+def _text_model_channel(purpose: str) -> Channel:
+    label = "纪要" if purpose == "notes" else "标题"
+    channel_id = _text_channel_id(purpose)
+    independent = text_api.text_status(_independent_text_values(), purpose)
+    if independent is not None:
+        return Channel(channel_id, purpose, "api", provider_from_host(independent.get("base_host")), str(independent.get("model") or "—"),
+                       f"{label}模型", configured=bool(independent.get("configured")), active=True)
+    if channel_id == "notes-crs":
+        try:
+            settings = _meeting_notes_crs_settings(require_key=False)
+        except HTTPException:
+            return Channel(channel_id, purpose, "api", "CRS", "—", f"{label}模型", configured=False, note="提供方设置无效")
+        return Channel(channel_id, purpose, "api", "CRS", str(settings["model"]), f"{label}模型",
+                       configured=bool(settings["key"] and settings["base"]), active=True)
+    if channel_id == "notes-unsupported":
+        return Channel(channel_id, purpose, "api", "未知", "—", f"{label}模型", configured=False, note="提供方设置无效")
+    model = _meeting_notes_model() if purpose == "notes" else _meeting_title_model()
+    return Channel(channel_id, purpose, "api", "阿里云百炼", model, f"{label}模型", configured=_token_plan_ready(), active=True)
+
+
+def _model_channels() -> dict[str, Any]:
+    active_asr = str(_ASR_ROUTER.status(DEFAULT_ASR_CHANNEL)["actual"])
+    voiceclone_model = _VOICECLONE_LAST_STATUS.get("engine") or "IndexTTS"
+    if _VOICECLONE_LAST_STATUS.get("model_version"):
+        voiceclone_model = f"{voiceclone_model} {_VOICECLONE_LAST_STATUS['model_version']}"
+    channels = _asr_model_channels(active_asr) + _tts_model_channels() + [
+        _text_model_channel("notes"),
+        _text_model_channel("title"),
+        Channel(REALTIME_CHANNEL_ID, "realtime", "api", "阿里云百炼", REALTIME_MODEL, "实时语音", configured=_token_plan_ready(), active=True),
+        Channel(VOICECLONE_CHANNEL_ID, "voice-clone", "local", "自建服务", voiceclone_model, "声音克隆",
+                configured=bool(VOICECLONE_API_URL), active=True),
+    ]
+    for item in channels:
+        if item.capability != "asr":
+            item.health = _CHANNEL_HEALTH.view(item.id)
+    ordered = order_api_first(channels)
+    return {
+        "capabilities": [{"id": key, "label": label} for key, label in CAPABILITIES],
+        "channels": [item.to_dict() for item in ordered],
+        "routing": {"asr": {"default": DEFAULT_ASR_CHANNEL, "order": _ASR_ROUTER.auto_order(), "active": active_asr,
+                            "manual_only": [DOUBAO_CHANNEL]}},
+        "health_ttl_seconds": _CHANNEL_HEALTH.ok_ttl,
+    }
+
+
+@app.get("/api/channels")
+def model_channels() -> JSONResponse:
+    """Every model channel, API before local, with health from real calls only."""
+    return JSONResponse(_model_channels())
 
 
 @app.get("/api/asr/channels")
@@ -4365,7 +4575,11 @@ async def realtime_proxy(client: WebSocket) -> None:
     upstream_url = f"{TOKEN_PLAN_REALTIME_WS}?model={requested_model}"
     upstream = None
     try:
-        upstream = await _connect_upstream(upstream_url, key)
+        try:
+            upstream = await _connect_upstream(upstream_url, key)
+        except Exception:
+            _CHANNEL_HEALTH.record_failure(REALTIME_CHANNEL_ID, "network")
+            raise
         await client.send_json({"demo_event": "proxy.connected", "upstream": "token-plan-api-ws-v1-realtime", "model": requested_model})
 
         async def upstream_to_client() -> None:
@@ -4388,9 +4602,14 @@ async def realtime_proxy(client: WebSocket) -> None:
                     }
                     provider_code = event.get("code")
                     safe_code = provider_code if isinstance(provider_code, str) and provider_code in messages else "UpstreamError"
+                    _CHANNEL_HEALTH.record_failure(REALTIME_CHANNEL_ID, {"AccessDenied.Unpurchased": "entitlement", "InvalidApiKey": "authentication", "QuotaExceeded": "quota"}.get(safe_code, "protocol"))
                     await client.send_json({"demo_event": "proxy.error", "error_type": safe_code,
                                             "message": messages.get(safe_code, "实时服务返回错误，请检查服务端配置和套餐状态。")})
                     return
+                if isinstance(event, dict) and event.get("type") in {"session.created", "session.updated"}:
+                    _CHANNEL_HEALTH.record_ok(REALTIME_CHANNEL_ID)
+                elif isinstance(event, dict) and event.get("type") == "error":
+                    _CHANNEL_HEALTH.record_failure(REALTIME_CHANNEL_ID, "protocol")
                 for transcript_event in extract_realtime_transcript_events(event):
                     await client.send_json(transcript_event)
                 if event.get("type") == "response.audio.delta" and isinstance(event.get("delta"), str):
