@@ -213,6 +213,13 @@
 
     /* Meeting view */
     .recorder-shell { display: flex; flex-direction: column; min-height: 0; }
+    .recorder-channel-panel { flex: none; width: 100%; max-width: 880px; margin: 0 auto; padding: 16px 28px 12px; border-bottom: 1px solid var(--border); }
+    .recorder-channel-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .recorder-channel-row label { flex: none; font-size: 13px; font-weight: 600; }
+    .recorder-channel-row select { flex: 1; width: 100%; max-width: 340px; min-width: 0; min-height: 40px; padding: 8px 30px 8px 10px; font: inherit; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); text-overflow: ellipsis; }
+    .recorder-channel-panel p { margin: 6px 0 0; color: var(--text-3); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    .recorder-channel-panel #asr-route-status { margin: 5px 0 0; padding: 0; border-radius: 0; background: transparent; color: var(--text-2); }
+    @media (max-width: 600px) { .recorder-channel-panel { padding: 12px 16px 10px; } .recorder-channel-row { gap: 10px; } .recorder-channel-row select { max-width: none; } }
     .meeting-header, .content-tabs, .content-scroll > .tab-panel { width: 100%; max-width: 880px; margin-left: auto; margin-right: auto; }
     .meeting-header { padding: 22px 28px 8px; }
     .meeting-title-row { display: flex; align-items: center; gap: 10px; }
@@ -843,7 +850,7 @@
           </button>
           <div class="toolbar-menu" id="settings-menu" role="menu" aria-label="菜单" hidden>
             <div class="toolbar-menu-list">
-              <button class="toolbar-menu-action" id="open-settings" type="button" role="menuitem" data-settings-focus="asr-channel" aria-label="设置"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg></span><b>设置</b></button>
+              <button class="toolbar-menu-action" id="open-settings" type="button" role="menuitem" data-settings-focus="asr-settings-title" aria-label="设置"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg></span><b>设置</b></button>
               <button class="toolbar-menu-action product-tab" id="conversation-product-tab" data-product="conversation" type="button" role="menuitem" aria-selected="false"><span class="menu-icon" aria-hidden="true">话</span><b>实时对话</b></button>
               <a class="toolbar-menu-action" id="open-user-management" href="/user-management/users" role="menuitem" hidden><span class="menu-icon" aria-hidden="true">管</span><b>用户管理</b></a>
               <a class="toolbar-menu-action" href="https://arch.gh.wzhecnu.cn/ChatVoice/" target="_blank" rel="noreferrer" role="menuitem"><span class="menu-icon" aria-hidden="true">文</span><b>文档</b></a>
@@ -855,6 +862,14 @@
     </header>
 
     <section class="recorder-shell product-view home" id="recorder-shell" data-product-view="meeting">
+      <section class="recorder-channel-panel" id="recorder-channel-panel" aria-label="识别渠道">
+        <div class="recorder-channel-row">
+          <label for="asr-channel">识别渠道</label>
+          <select id="asr-channel" aria-describedby="asr-channel-hint asr-route-status"><option value="auto">自动</option></select>
+        </div>
+        <p id="asr-channel-hint">录音和导入都用这里的选择。</p>
+        <p id="asr-route-status" role="status">读取中…</p>
+      </section>
       <section class="meeting-home" id="meeting-home" aria-labelledby="meeting-home-title">
         <div class="meeting-home-inner">
           <h1 id="meeting-home-title">录音转写</h1>
@@ -1284,12 +1299,8 @@
       <div class="settings-body">
         <section class="settings-section" aria-labelledby="asr-settings-title">
           <h3 id="asr-settings-title">语音识别</h3>
-          <div class="settings-field">
-            <label for="asr-channel">识别方式</label>
-            <select id="asr-channel"><option value="auto">自动</option></select>
-          </div>
-          <p class="settings-note" id="asr-channel-hint">录音和导入都用这里的选择。</p>
-          <p id="asr-route-status" role="status">读取中…</p>
+          <p class="settings-note">在录音转写页选择识别渠道。</p>
+          <button class="token-button secondary" id="open-recorder-channel" type="button">选择识别渠道</button>
           <div class="settings-inline">
             <button class="token-button secondary" id="probe-asr-plan" type="button">检测火山识别</button>
           </div>
@@ -1639,7 +1650,7 @@
       if (file.size > 128 * 1024 * 1024) { status.textContent = '音频超过 128 MiB，未建立会议；请先压缩或截取音频。'; return; }
       if (!/\.(wav|mp3|webm|ogg|m4a|mp4|flac)$/i.test(file.name || '') && !/^audio\//.test(file.type || '')) { status.textContent = '请选择支持的音频文件，未建立会议。'; return; }
       const epoch = ++meetingImportEpoch;
-      const context = { epoch, mode: storageMode, csrf: csrfToken, token: createRecordId(), id: createRecordId(), controller: new AbortController(), timeout: null };
+      const context = { epoch, mode: storageMode, csrf: csrfToken, channel: $('asr-channel').value || 'auto', token: createRecordId(), id: createRecordId(), controller: new AbortController(), timeout: null };
       meetingImportContext = context; meetingImportRunning = true;
       status.textContent = '正在上传和识别，完成后保留原始录音并支持回放；可随时取消。';
       updateAudioRetentionUi();
@@ -1649,7 +1660,7 @@
         if (epoch !== meetingImportEpoch) return;
         const form = new FormData();
         form.append('file', file, file.name || 'audio.wav');
-        form.append('channel', $('asr-channel').value || 'auto');
+        form.append('channel', context.channel);
         let record;
         if (context.mode === 'account') {
           form.append('import_token', context.token);
@@ -4915,6 +4926,13 @@
       }
     }
 
+    function openRecorderChannels() {
+      $('settings-dialog').close();
+      if (!switchProductView('meeting')) return;
+      $('asr-channel').scrollIntoView({ block: 'center' });
+      $('asr-channel').focus({ preventScroll: true });
+    }
+
     async function copyTranscriptText() {
       const text = visibleTranscriptSegments().map((segment) => `${segment.time} ${segment.speaker}\n${segment.text}`).join('\n\n').trim();
       if (!text) {
@@ -4937,6 +4955,7 @@
       if (recorderState === 'error' && ((activeMeetingId && retainedCaptureRetryBlockedFor === activeMeetingId) || (audioRetentionMode === 'retain' && meetingAudioAssets.length))) {
         showToast('本会议录音已开始或保存异常，请核对后新建会议继续'); return;
       }
+      const requestedAsrChannel = $('asr-channel').value || 'auto';
       const retryCapture = recorderState === 'error' && meetingCaptureState !== 'finished' && Boolean(meetingCaptureToken && activeMeetingId);
       if (meetingCaptureState !== 'blank' && !retryCapture) { showToast('此会议已经开始或结束，请新建会议后再录音'); return; }
       if (audioRetentionMode === 'retain') {
@@ -4999,7 +5018,7 @@
       asrStreamWs.onopen = async () => {
         if (streamToken !== activeAsrSessionToken) return;
         try {
-          asrStreamWs.send(JSON.stringify({ type: 'asr.stream.start', channel: $('asr-channel').value || 'auto', sample_rate: 16000, chunk_seconds: 3 }));
+          asrStreamWs.send(JSON.stringify({ type: 'asr.stream.start', channel: requestedAsrChannel, sample_rate: 16000, chunk_seconds: 3 }));
           if (!await startMicrophoneCapture(streamToken)) return;
           sendingAudio = true;
           startRetainedAudioCapture(microphoneStream);
@@ -5331,7 +5350,9 @@
         return;
       }
       const reason = route.fallback_reason;
-      const because = reason ? `（火山识别${ASR_FALLBACK_REASONS[reason] || '不可用'}，已改用后备）` : '';
+      const because = !reason ? '' : selected === 'auto'
+        ? `（首选渠道${ASR_FALLBACK_REASONS[reason] || '不可用'}，已改用后备）`
+        : `（该渠道${ASR_FALLBACK_REASONS[reason] || '不可用'}，不会自动切换）`;
       const states = { healthy: '最近验证可用', unavailable: '暂不可用', stale: '未验证', unknown: '未验证' };
       const plan = actual === 'volcengine-plan' && route.plan ? `，${states[route.plan.state] || '未验证'}` : '';
       $('asr-route-status').textContent = `当前：${asrChannelName(actual)}${plan}${because}`;
@@ -5816,6 +5837,7 @@
       $('channel-label').textContent = option ? option.textContent.replace(/（.*?）/g, '').trim() : '自动识别';
       refreshAsrRouteStatus();
     });
+    $('open-recorder-channel').addEventListener('click', openRecorderChannels);
     $('probe-asr-plan').addEventListener('click', probeAsrPlan);
     $('library-filters').addEventListener('click', (event) => {
       const text = event.target.closest('[data-library-text]');
