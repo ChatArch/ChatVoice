@@ -78,72 +78,40 @@ def test_profile_whitespace_cannot_silently_enable_legacy(app_module, monkeypatc
         ChatVoiceConfig.load_from_sources(override_values={name: '' for name in values()})
 
 
-def test_ui_safe_dynamic_cards_and_clone_selection():
+def test_ui_safe_native_channel_and_voice_selection():
     source = (Path(__file__).resolve().parents[1] / 'src/chatvoice/web/static/index.html').read_text()
     from test_web_static_contract import _function_body
-    body = _function_body(source, 'renderTtsVoices')
-    assert 'createElement' in body and 'textContent' in body
-    assert 'innerHTML' not in body
-    assert "voiceSource === 'clone'" in body
-    assert "card.id !== 'clone-voice-card'" in body
-    assert 'status?.tts?.configured' in source
+    body = _function_body(source, 'renderAudioChannels')
+    assert "createElement('option')" in body and 'textContent' in body
+    assert '<label for="audio-channel">' in source
+    assert '<label for="tts-voice-select">' in source
+    assert "$('audio-channel').addEventListener('change'" in source
+    assert "$('tts-voice-select').addEventListener('change'" in source
     assert "response.headers.get('X-TTS-Voice')" in source
-    assert "$('voice-options').addEventListener('click'" in source
+    assert 'id="voice-options"' not in source
 
 
-def test_dynamic_cards_execute_with_clone_preserved():
+def test_catalog_refresh_preserves_channel_and_replaces_removed_voice():
     node = shutil.which('node')
-    if not node:
-        pytest.skip('Node.js unavailable for DOM contract execution')
-    from test_web_static_contract import _function_body
-    source = (Path(__file__).resolve().parents[1] / 'src/chatvoice/web/static/index.html').read_text()
-    script = r'''
-const assert = require('node:assert/strict');
-let cards = [];
-class Element {
-  constructor() { this.dataset = {}; this.children = []; this.active = false;
-    this.classList = {toggle: (name, active) => { this.active = active; }}; }
-  append(...children) { this.children.push(...children); }
-  remove() { cards = cards.filter(card => card !== this); }
-}
-const clone = new Element();
-clone.id = 'clone-voice-card'; clone.dataset.voice = 'clone'; cards.push(clone);
-const elements = {'clone-voice-card': clone};
-const container = new Element();
-container.querySelectorAll = () => [...cards];
-container.insertBefore = (card, anchor) => cards.splice(cards.indexOf(anchor), 0, card);
-elements['voice-options'] = container;
-const $ = id => elements[id] || (elements[id] = new Element());
-const document = {createElement: () => new Element(), querySelectorAll: () => [...cards]};
-let selectedTtsVoice = 'speaker-two', voiceSource = 'clone', systemTtsKeyConfigured = true;
-function updateVoiceSubmitState() {}
-function renderCompareVoices() {}
-'''
-    for name in ('selectTtsVoice', 'renderTtsVoices'):
-        argument = 'voice' if name == 'selectTtsVoice' else 'status'
-        script += f'function {name}({argument}) {{' + _function_body(source, name) + '}\n'
-    script += r'''
-const status = {tts: {voices: [{id:'speaker-one',label:'<img onerror=bad>'},
-  {id:'speaker-two',label:'Second'}], default_voice:'speaker-one', model:'custom'}};
-renderTtsVoices(status);
-assert.equal(cards.length, 3);
-assert.equal(cards[2], clone);
-assert.equal(clone.active, true);
-assert.equal(voiceSource, 'clone');
-assert.equal(selectedTtsVoice, 'speaker-two');
-assert.equal(cards[0].children[1].textContent, '<img onerror=bad>');
-assert.equal($('clone-panel').hidden, false);
-renderTtsVoices(status);
-assert.equal(cards.length, 3);
-assert.equal(cards[2], clone);
-assert.equal(clone.active, true);
-selectTtsVoice('speaker-two');
-renderTtsVoices({tts:{voices:[{id:'new',label:'New'}],default_voice:'new'}});
-assert.equal(selectedTtsVoice, 'new');
-assert.equal(voiceSource, 'system');
-assert.equal(cards[0].active, true);
-assert.equal(cards[1], clone);
-assert.equal($('clone-panel').hidden, true);
-'''
-    result = subprocess.run([node, '-e', script], text=True, capture_output=True, timeout=10)
+    assert node, 'Node.js 22+ required for DOM contract execution'
+    script = r"""
+const {harness,assert}=require('./tests/nonbrowser_harness.cjs');
+const app=harness();
+const a={id:'tts-a',capability:'tts',kind:'api',selectable:true,provider:'A',voices:[{id:'a',label:'A'}],default_voice:'a'};
+const b={id:'tts-b',capability:'tts',kind:'api',selectable:true,provider:'B',voices:[{id:'b',label:'B'}],default_voice:'b'};
+const c={id:'voice-clone-sidecar',capability:'voiceclone',kind:'local',selectable:true,provider:'Local',voices:[{id:'clone',label:'克隆声音'}],default_voice:'clone'};
+function refresh(){app.run('renderTtsVoices('+JSON.stringify({audio_channels:{default_channel:'tts-a',channels:[a,b,c]}})+')');}
+refresh();app.run("selectAudioChannel('tts-b')");refresh();
+assert.equal(app.element('audio-channel').value,'tts-b');
+assert.equal(app.run('selectedVoiceId()'),'b');
+b.voices=[{id:'new',label:'New'}];b.default_voice='new';refresh();
+assert.equal(app.run('selectedVoiceId()'),'new');
+assert.deepEqual(app.element('tts-voice-select').options.map(x=>x.value),['new']);
+app.run("selectTtsVoice('clone')");refresh();
+assert.equal(app.element('audio-channel').value,'voice-clone-sidecar');
+assert.equal(app.element('clone-panel').hidden,false);
+console.log('CATALOG_REFRESH_COMPLETE');
+"""
+    result = subprocess.run([node, '-e', script], cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=10)
     assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines().count('CATALOG_REFRESH_COMPLETE') == 1

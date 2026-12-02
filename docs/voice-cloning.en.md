@@ -12,13 +12,15 @@ Cloning is a one-shot workflow: generate new speech from target text using an au
 
 ## Generate in voice studio
 
-1. Open voice studio and select the cloned-voice card in the shared voice picker.
+1. Open Speech synthesis and choose Local voice cloning in the Audio channel dropdown.
 2. Upload a reference or use the reference-recording control.
 3. Confirm permission and enter target text in the shared composer.
 4. Adjust language/speed if needed and generate.
 5. Wait for model loading and synthesis, preview the result, then download.
 
 The reference is reusable within the current session. Cold starts take longer; do not submit duplicate jobs. Read the visible explanation when account, reference, permission, text or backend readiness is missing.
+
+Direct `POST /api/voice-clone/jobs` callers must also send the form field `consent=true`. Missing or refused consent returns 400 without forwarding the reference to the synthesis backend.
 
 ## Connect the sidecar
 

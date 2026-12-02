@@ -153,7 +153,7 @@ def test_clone_routes_lifecycle(flows_app, monkeypatch, mode):
             assert (await client.post("/api/voice-clone/jobs", data={"text": "synthetic"}, files=files)).status_code == 401
             csrf = await login(client, flows_app, "clone@example.test")
             assert (await client.post("/api/voice-clone/jobs", data={"text": "synthetic"}, files=files)).status_code == 403
-            result = await client.post("/api/voice-clone/jobs", data={"text": "synthetic"}, files=files, headers=csrf)
+            result = await client.post("/api/voice-clone/jobs", data={"text": "synthetic", "consent": "true"}, files=files, headers=csrf)
             expected = {"empty": 400, "too_large": 413, "upstream_invalid": 422}.get(mode, 202)
             assert result.status_code == expected, result.text
             if expected != 202:

@@ -138,17 +138,20 @@ The response contains complete `content`, short `reply`, and `model`. Summary/cu
 
 | Method and path | Purpose |
 | --- | --- |
+| `GET /api/audio/channels` | Synthesis-page catalog: `default_channel` and `channels`; each entry includes `id`, capability, API/local kind, provider/model, `voices`, `default_voice`, `selectable`, unavailable `reason` and health; does not probe upstream synthesis |
 | `GET /api/channels` | Every model channel: capability, kind (`api`/`local`), provider, model, health (`available`/`failed`/`unverified`/`unconfigured`, from real calls only), automatic routing order and whether it is active; no secrets |
 | `GET /api/voice-library` | Voice library: engines, voices, play/download URLs for each voice's 3 clips, original files, duration and sample rate, which voices can be synthesized, default voice, whole-release zip (`bundle_url`); `available: false` before import |
 | `GET /api/voice-library/audio/{path}` | Read-only listening clips (only files listed in the manifest), Range supported; `?download=1` downloads as an attachment |
 | `GET /api/asr/channels` | Available recognition channels |
 | `POST /api/asr` | Multipart `file`, optional `channel`/`correct`; returns `raw_text`, `corrected_text`, `channel`, `meta` |
 | `WS /ws/asr/stream` | Bounded PCM16 protocol used by the browser, not a generic cloud-ASR protocol |
-| `POST /api/tts` | JSON `text`, optional `voice`, `format` (`mp3` / `wav`); returns audio |
+| `POST /api/tts` | JSON `text`, optional `channel`, `voice`, `format` (`mp3` / `wav`); returns the selected channel's audio |
 | `GET /api/realtime/models` | Model selection list, not entitlement proof |
 | `WS /ws/realtime?model={id}` | Current Qwen realtime proxy |
 
-Independent TTS returns metadata including `X-TTS-Provider`, `X-TTS-Model` and `X-TTS-Voice`. Validate the actual audio, not HTTP 200 alone.
+Read channel IDs and their voices from `GET /api/audio/channels`. With an explicit `channel`, an unknown channel, a non-TTS channel or a `voice` outside that channel returns 400. An unconfigured or unintegrated channel returns 503; there is no silent fallback. Omitting `channel` retains the existing active server TTS configuration and default-voice behavior.
+
+TTS responses include `X-TTS-Channel`, `X-TTS-Provider`, `X-TTS-Model` and `X-TTS-Voice`. Check the channel/voice identity and actual audio, not HTTP 200 alone.
 
 VoiceClone uses `GET /api/voice-clone/status`, `POST /api/voice-clone/jobs`, `GET/DELETE /api/voice-clone/jobs/{id}` and `GET /api/voice-clone/jobs/{id}/audio`. See [voice cloning](voice-cloning.md) for consent and temporary-job boundaries.
 

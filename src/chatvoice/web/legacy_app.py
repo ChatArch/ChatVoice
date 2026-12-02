@@ -161,6 +161,7 @@ SERVICE_STARTED_AT = time.time()
 SERVICE_STARTED_MONOTONIC = time.monotonic()
 REALTIME_CHANNEL_ID = "realtime-token-plan"
 VOICECLONE_CHANNEL_ID = "voice-clone-sidecar"
+_VOICECLONE_LOCAL_STATUS: dict[str, Any] = {}
 _VOICECLONE_LAST_STATUS: dict[str, str] = {}
 ASR_CHANNELS: dict[str, dict[str, Any]] = {
     "auto": {"label": "自动（优先 Agent Plan）", "engine": "router", "status": "ready"},
@@ -285,6 +286,7 @@ class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=800)
     voice: str | None = Field(None, min_length=1, max_length=80, pattern=r'^[\x20-\x7e]+$')
     format: str = Field("mp3", pattern="^(mp3|wav)$")
+    channel: str | None = Field(None, min_length=1, max_length=80, pattern=r"^[a-z0-9-]+$")
 
 
 class VoiceCloneRequest(BaseModel):
@@ -705,6 +707,7 @@ def _safe_profile_summary() -> dict[str, Any]:
         },
         "tts_model": _tts_status()['model'],
         "tts": _tts_status(),
+        "audio_channels": _audio_channels(),
         "meeting_notes": _meeting_notes_status(),
         "meeting_title": _meeting_title_status(),
         "meeting_title_model": _meeting_title_model(),
@@ -770,6 +773,8 @@ def _available_realtime_models() -> list[dict[str, str]]:
 
 
 def _tts_blocking(req: TTSRequest) -> dict[str, Any]:
+    if req.channel == "tts-token-plan":
+        return _legacy_tts_blocking(req)
     settings = _tts_settings()
     if settings is not None:
         return tts_api.synthesize(settings, req.text, voice=req.voice, format=req.format)
@@ -2424,8 +2429,17 @@ async def tts(req: TTSRequest) -> Response:
     text = " ".join(req.text.split())
     if not text:
         raise HTTPException(status_code=400, detail="text is empty")
-    safe_req = TTSRequest(text=text, voice=req.voice, format=req.format)
-    channel_id = _tts_channel_id()
+    channel_id = req.channel or _tts_channel_id()
+    if req.channel is not None:
+        selected = next((item for item in _audio_channels()["channels"] if item["id"] == req.channel), None)
+        if selected is None or selected["capability"] != "tts":
+            raise HTTPException(status_code=400, detail="未知的语音合成渠道")
+        if not selected["selectable"]:
+            raise HTTPException(status_code=503, detail=selected["reason"] or "语音合成渠道不可用")
+        allowed = {voice["id"] for voice in selected["voices"]}
+        if req.voice is not None and req.voice not in allowed:
+            raise HTTPException(status_code=400, detail="音色不属于所选渠道")
+    safe_req = TTSRequest(text=text, voice=req.voice, format=req.format, channel=req.channel)
     try:
         result = await asyncio.to_thread(_tts_blocking, safe_req)
     except tts_api.TTSConfigurationError:
@@ -2437,11 +2451,12 @@ async def tts(req: TTSRequest) -> Response:
         raise
     except Exception as exc:
         _CHANNEL_HEALTH.record_failure(channel_id, "request")
-        raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:600]}) from exc
+        raise HTTPException(status_code=502, detail="语音合成服务请求失败") from None
     _CHANNEL_HEALTH.record_ok(channel_id)
     media_type = "audio/mpeg" if req.format == "mp3" else "audio/wav"
     suffix = "mp3" if req.format == "mp3" else "wav"
     headers = {
+        "X-TTS-Channel": channel_id,
         "X-TTS-Provider": result.get('provider', 'qwen'),
         "X-TTS-Model": result.get('model', TTS_MODEL),
         "X-TTS-Voice": result.get('voice', req.voice or DEFAULT_VOICE),
@@ -2509,24 +2524,37 @@ def _voiceclone_get_audio(path: str) -> tuple[bytes, str]:
         return response.read(), media_type
 
 
+def _clone_channels() -> list[dict[str, Any]]:
+    configured = bool(VOICECLONE_API_URL)
+    selectable = configured and _VOICECLONE_LOCAL_STATUS.get("ok") is not False
+    health = _CHANNEL_HEALTH.view(VOICECLONE_CHANNEL_ID)
+    if not configured:
+        health = {**health, "state": "unconfigured", "reason": None}
+    return [{"id": VOICECLONE_CHANNEL_ID, "capability": "voiceclone", "label": "本地声音克隆", "provider": "自建服务",
+             "model": _VOICECLONE_LAST_STATUS.get("engine") or "IndexTTS", "kind": "local", "configured": configured,
+             "selectable": selectable, "reason": "" if selectable else ("本地克隆服务离线" if configured else "本地克隆服务未配置"),
+             "voices": [{"id": "clone", "label": "参考音克隆"}], "default_voice": "clone", "requires_reference_text": False,
+             "health": health}]
+
+
 @app.get("/api/voice-clone/status")
 async def voice_clone_status() -> JSONResponse:
     if not VOICECLONE_API_URL:
-        return JSONResponse({"configured": False, "ok": False, "status": "not-configured", "mode": "local-one-shot-sidecar"})
-    try:
-        payload = await asyncio.to_thread(_voiceclone_get_json, "/health")
-    except Exception as exc:
-        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "network")
-        return JSONResponse(
-            {"configured": True, "ok": False, "status": "offline", "error_type": type(exc).__name__, "message": str(exc)[:300]},
-            status_code=200,
-        )
-    payload["configured"] = True
-    payload["status"] = "ready" if payload.get("ok") else "degraded"
-    # Reachability is not successful synthesis; completed jobs own positive health.
-    if not payload.get("ok"):
-        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "degraded")
-    _VOICECLONE_LAST_STATUS.update({key: payload.get(key) for key in ("engine", "provider", "model_version", "device") if isinstance(payload.get(key), str)})
+        payload = {"configured": False, "ok": False, "status": "not-configured", "mode": "local-one-shot-sidecar"}
+    else:
+        try:
+            payload = await asyncio.to_thread(_voiceclone_get_json, "/health")
+            payload["configured"] = True
+            payload["status"] = "ready" if payload.get("ok") else "degraded"
+            if not payload.get("ok"):
+                _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "degraded")
+            _VOICECLONE_LAST_STATUS.update({key: payload.get(key) for key in ("engine", "provider", "model_version", "device") if isinstance(payload.get(key), str)})
+        except Exception:
+            _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "network")
+            payload = {"configured": True, "ok": False, "status": "offline", "message": "连不上本地克隆服务"}
+    _VOICECLONE_LOCAL_STATUS.update(ok=bool(payload.get("ok")))
+    payload["channels"] = _clone_channels()
+    payload["default_channel"] = VOICECLONE_CHANNEL_ID
     return JSONResponse(payload)
 
 
@@ -2537,9 +2565,15 @@ async def voice_clone_create_job(
     lang: str = Form("zh"),
     duration_factor: float = Form(1.0),
     reference_audio: UploadFile = File(...),
+    channel: str | None = Form(None),
+    consent: bool = Form(False),
 ) -> JSONResponse:
     auth = _auth_row(request)
     _require_csrf(request, auth)
+    if channel not in {None, "", VOICECLONE_CHANNEL_ID}:
+        raise HTTPException(status_code=400, detail="未知的声音克隆渠道")
+    if not consent:
+        raise HTTPException(status_code=400, detail="请先确认已获得声音本人授权")
     normalized_text = " ".join(text.split())
     if not normalized_text:
         raise HTTPException(status_code=400, detail="text is empty")
@@ -2576,7 +2610,7 @@ async def voice_clone_get_job(job_id: str, request: Request) -> JSONResponse:
         _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "network")
         raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:500]}) from exc
     job_status = str(payload.get("status") or "").lower() if isinstance(payload, dict) else ""
-    if job_status in {"succeeded", "success", "completed", "done"}:
+    if job_status in {"ready", "succeeded", "success", "completed", "done"}:
         _CHANNEL_HEALTH.record_ok(VOICECLONE_CHANNEL_ID)
     elif job_status in {"failed", "error"}:
         _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "job")
@@ -4238,6 +4272,40 @@ def _tts_model_channels() -> list[Channel]:
     return items
 
 
+def _audio_channels() -> dict[str, Any]:
+    """Public synthesis/clone catalog; listing configuration never probes a provider."""
+    independent = tts_api.tts_status(_tts_values())
+    current = _tts_status()
+    entries: list[dict[str, Any]] = []
+    for channel in _tts_model_channels():
+        channel.health = _CHANNEL_HEALTH.view(channel.id)
+        item = channel.to_dict()
+        if channel.id == "tts-token-plan":
+            voices = [{"id": DEFAULT_VOICE, "label": "龙安灵心"}, {"id": "longanlufeng", "label": "龙安鲁风"}]
+            default_voice = DEFAULT_VOICE
+        elif independent is not None and channel.id == f"tts-{independent.get('provider') or 'api'}":
+            voices = current.get("voices") or []
+            default_voice = current.get("default_voice")
+        else:
+            voices, default_voice = [], None
+        selectable = bool(item["configured"] and voices)
+        reason = "" if selectable else "渠道尚未接入" if not channel.integrated else "语音合成渠道未配置或配置不完整"
+        entries.append({**item, "selectable": selectable, "reason": reason, "voices": voices, "default_voice": default_voice,
+                        "provider_id": "qwen" if channel.id == "tts-token-plan" else channel.id.removeprefix("tts-"),
+                        "requires_reference_text": False})
+    entries.extend(_clone_channels())
+    active = _tts_channel_id()
+    # A partial explicit configuration fails closed. Keep its channel selected
+    # so the user sees the problem instead of silently switching credentials.
+    default = active if any(item["id"] == active for item in entries) else next((item["id"] for item in entries if item["selectable"]), active)
+    return {"default_channel": default, "channels": entries}
+
+
+@app.get("/api/audio/channels")
+def audio_channels() -> JSONResponse:
+    return JSONResponse(_audio_channels())
+
+
 def _text_model_channel(purpose: str) -> Channel:
     label = "纪要" if purpose == "notes" else "标题"
     channel_id = _text_channel_id(purpose)
@@ -4295,13 +4363,18 @@ def voice_library_index() -> JSONResponse:
     library = _voice_library()
     if library is None:
         return JSONResponse({"available": False})
-    try:
-        settings = _tts_settings()
-    except tts_api.TTSConfigurationError:
-        settings = None
-    synth = [voice_id for voice_id, _ in settings.voices] if settings is not None else []
+    synth_channels = {}
+    synth = []
+    for channel in _audio_channels()["channels"]:
+        if channel["capability"] != "tts" or not channel["selectable"]:
+            continue
+        allowed = {voice["id"] for voice in channel["voices"]}
+        for voice_id, _, variant_id in library.synth_voices(provider=channel["provider_id"], model=channel["model"]):
+            if voice_id in allowed:
+                synth_channels[variant_id] = channel["id"]
+                synth.append(voice_id)
     return JSONResponse(library.payload(synth_voice_ids=synth, default_voice_id=library.default_voice(synth),
-                                        audio_base="/api/voice-library/audio"))
+                                        audio_base="/api/voice-library/audio", synth_channels=synth_channels))
 
 
 @app.get("/api/voice-library/audio/{name:path}")

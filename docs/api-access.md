@@ -138,17 +138,20 @@ Content-Type: application/json
 
 | 方法与路径 | 说明 |
 | --- | --- |
+| `GET /api/audio/channels` | 语音合成页渠道目录：`default_channel` 与 `channels`；每项包含 `id`、能力、API/本地类型、提供方/模型、`voices`、`default_voice`、`selectable`、不可用 `reason` 和健康状态；不执行上游合成探测 |
 | `GET /api/channels` | 全部模型渠道：能力、类型（`api`/`local`）、提供方、模型、健康（`available`/`failed`/`unverified`/`unconfigured`，只认真实调用）、自动路由顺序与是否生效；不含密钥 |
 | `GET /api/voice-library` | 音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、原始文件、时长和采样率、哪些音色能直接合成、默认音色、整包 zip 地址（`bundle_url`）；未导入时 `available: false` |
 | `GET /api/voice-library/audio/{path}` | 只读试听音频（仅清单里列出的文件），支持 Range；`?download=1` 以附件下载 |
 | `GET /api/asr/channels` | 当前可选识别通道 |
 | `POST /api/asr` | multipart：`file`、可选 `channel`/`correct`；返回 `raw_text`、`corrected_text`、`channel`、`meta` |
 | `WS /ws/asr/stream` | 网页使用的有界 PCM16 流；不是通用云 ASR 协议 |
-| `POST /api/tts` | JSON：`text`、可选 `voice`、`format`（`mp3` / `wav`）；返回音频 |
+| `POST /api/tts` | JSON：`text`、可选 `channel`、`voice`、`format`（`mp3` / `wav`）；返回所选渠道的音频 |
 | `GET /api/realtime/models` | 实时模型选择列表，不代表生成权限 |
 | `WS /ws/realtime?model={id}` | 当前 Qwen 实时语音代理 |
 
-独立 TTS 响应提供 `X-TTS-Provider`、`X-TTS-Model`、`X-TTS-Voice` 等元数据。必须核对实际音频内容，而不仅是 HTTP 200。
+从 `GET /api/audio/channels` 取得渠道 ID 与所属音色。显式提供 `channel` 时，未知渠道、非 TTS 渠道或不属于该渠道的 `voice` 返回 400；渠道未配置或未接入返回 503，不静默回退。省略 `channel` 保留原有服务端活动 TTS 配置和默认音色行为。
+
+TTS 响应提供 `X-TTS-Channel`、`X-TTS-Provider`、`X-TTS-Model`、`X-TTS-Voice` 等元数据；调用方应核对渠道/音色与实际音频内容，而不仅是 HTTP 200。
 
 VoiceClone 使用 `GET /api/voice-clone/status`、`POST /api/voice-clone/jobs`、`GET/DELETE /api/voice-clone/jobs/{id}` 和 `GET /api/voice-clone/jobs/{id}/audio`。[声音复刻指南](voice-cloning.md)说明授权和临时任务边界。
 

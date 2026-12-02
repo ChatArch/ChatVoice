@@ -378,14 +378,13 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     source = _script_source()
     studio_markup = source[source.index('<section class="voice-studio product-view"'):source.index('<section class="realtime-chat product-view"')]
 
-    # Unified single composer: cloned voice and system voices are selectable in one list.
+    # One composer uses channels and dependent voices, including local cloning.
     assert ">音色<" in studio_markup
-    assert "voice-options" in studio_markup
-    assert "clone-voice-card" in studio_markup
+    assert 'id="audio-channel"' in studio_markup
+    assert 'id="tts-voice-select"' in studio_markup
     assert "renderTtsVoices" in source
     assert "status?.tts?.voices" in source
-    assert "克隆声音" in studio_markup
-    assert "clone-source-status" in studio_markup
+    assert "clone-panel" in studio_markup
     assert "clone-reference-file" in studio_markup
     assert "record-clone-reference" in studio_markup
     assert "clone-consent" in studio_markup
@@ -409,7 +408,7 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     assert "voiceclone_api" in configure_body
     assert "refreshVoiceCloneStatus" in configure_body
     assert "status?.tts?.configured" in configure_body
-    assert "system-key-status" in configure_body
+    assert "renderTtsVoices" in configure_body
 
     assert source.count("async function createClonedVoice") == 1
     assert "voice-cloning/create" not in source
@@ -432,21 +431,21 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     synth_body = _function_body(source, "synthesizeVoice")
     assert "voiceSource === 'clone'" in synth_body
     assert "createClonedVoice" in synth_body
-    assert "系统音色未配置" in synth_body
+    assert "当前渠道暂不可用" in synth_body
 
     select_body = _function_body(source, "selectTtsVoice")
     assert "voice === 'clone'" in select_body
     assert "system-format-row" in select_body
     assert "clone-panel" in select_body
-    assert "system-key-status" in select_body
+    assert "system-key-status" in _function_body(source, "selectAudioChannel")
     assert "updateVoiceSubmitState" in select_body
 
     record_body = _function_body(source, "toggleCloneRecording")
     assert "MediaRecorder" in record_body
     assert "recorded-reference.webm" in record_body
 
-    assert "$('voice-options').addEventListener('click'" in source
-    assert "event.target.closest('.voice-card')" in source
+    assert "$('audio-channel').addEventListener('change'" in source
+    assert "$('tts-voice-select').addEventListener('change'" in source
     assert "clone-reference-file').addEventListener('change'" in source
     assert "clone-consent').addEventListener('change', updateVoiceSubmitState" in source
     assert "record-clone-reference').addEventListener('click', toggleCloneRecording" in source
