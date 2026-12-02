@@ -1453,13 +1453,14 @@
 </table>
 <h2 id="generate-in-voice-studio">Generate in voice studio<a class="headerlink" href="#generate-in-voice-studio" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Open voice studio and select the cloned-voice card in the shared voice picker.</li>
+<li>Open Speech synthesis and choose Local voice cloning in the Audio channel dropdown.</li>
 <li>Upload a reference or use the reference-recording control.</li>
 <li>Confirm permission and enter target text in the shared composer.</li>
 <li>Adjust language/speed if needed and generate.</li>
 <li>Wait for model loading and synthesis, preview the result, then download.</li>
 </ol>
 <p>The reference is reusable within the current session. Cold starts take longer; do not submit duplicate jobs. Read the visible explanation when account, reference, permission, text or backend readiness is missing.</p>
+<p>Direct <code>POST /api/voice-clone/jobs</code> callers must also send the form field <code>consent=true</code>. Missing or refused consent returns 400 without forwarding the reference to the synthesis backend.</p>
 <h2 id="connect-the-sidecar">Connect the sidecar<a class="headerlink" href="#connect-the-sidecar" title="Permanent link">&para;</a></h2>
 <p>ChatVoice does not install the model or GPU runtime. Prepare a verified independent sidecar first:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>CHATVOICE_VOICECLONE_URL=http://127.0.0.1:18187
