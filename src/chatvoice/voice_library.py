@@ -227,7 +227,7 @@ class Library:
                                  and (synth_channels is None or variant_id in synth_channels)) else None
             voices.append({
                 "id": variant_id, "engine": str(variant.get("engine")), "label": str(variant.get("label") or variant_id),
-                "synth_voice": synth, "default": bool(synth and synth == default_voice_id),
+                "synth_voice": synth, "default": bool(synth and variant_id == self.default_variant and synth == default_voice_id),
                 "synth_channel": synth_channels.get(variant_id) if synth and synth_channels is not None else None,
                 "clips": [{
                     "text_id": str(clip.get("text_id")),
@@ -243,7 +243,7 @@ class Library:
             })
         return {"available": True, "release": self.release, "engines": engines, "texts": texts, "voices": voices,
                 "counts": {"engines": len(engines), "voices": len(voices), "clips": sum(len(v["clips"]) for v in voices)},
-                "default_voice": default_voice_id,
+                "default_voice": default_voice_id if synth_channels is None or self.default_variant in synth_channels else None,
                 "bundle_url": f"{audio_base}/{self.bundle}?download=1" if self.bundle else None,
                 "bundle_bytes": self.bundle_bytes if self.bundle else None}
 

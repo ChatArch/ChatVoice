@@ -24,10 +24,11 @@ def test_clone_creation_requires_server_side_consent(flows_app, monkeypatch, con
     run_flow(scenario())
 
 
-def test_library_handoff_binds_variant_provider_and_model(app_module, monkeypatch, tmp_path):
+@pytest.mark.parametrize('allow_default', [True, False])
+def test_library_handoff_binds_variant_provider_and_model(app_module, monkeypatch, tmp_path, allow_default):
     from chatvoice.voice_library import import_release, load_library
     root = tmp_path / 'library'
-    import_release(make_release(tmp_path / 'source'), root)
+    import_release(make_release(tmp_path / 'source'), root, default_variant='volc-05')
     library = load_library(root)
     assert library is not None
     for variant in library.manifest['variants']:
@@ -41,9 +42,12 @@ def test_library_handoff_binds_variant_provider_and_model(app_module, monkeypatc
     monkeypatch.setattr(app_module, '_voice_library', lambda: library)
     monkeypatch.setattr(app_module, '_audio_channels', lambda: {'channels': [
         {'id': 'tts-a', 'capability': 'tts', 'selectable': True, 'provider_id': 'volcengine', 'provider': '火山引擎', 'model': 'model-a', 'voices': [{'id': 'shared-id'}]},
-        {'id': 'tts-b', 'capability': 'tts', 'selectable': True, 'provider_id': 'volcengine', 'provider': '火山引擎', 'model': 'model-b', 'voices': [{'id': 'shared-id'}]},
+        {'id': 'tts-b', 'capability': 'tts', 'selectable': allow_default, 'provider_id': 'volcengine', 'provider': '火山引擎', 'model': 'model-b', 'voices': [{'id': 'shared-id'}]},
     ]})
-    voices = {v['id']: v for v in TestClient(app_module.app).get('/api/voice-library').json()['voices']}
+    payload = TestClient(app_module.app).get('/api/voice-library').json()
+    voices = {v['id']: v for v in payload['voices']}
     assert voices['volc-01'].get('synth_channel') == 'tts-a'
-    assert voices['volc-05'].get('synth_channel') == 'tts-b'
+    assert voices['volc-05'].get('synth_channel') == ('tts-b' if allow_default else None)
     assert voices['kokoro-zf']['synth_voice'] is None
+    assert [v['id'] for v in voices.values() if v['default']] == (['volc-05'] if allow_default else [])
+    assert payload['default_voice'] == ('shared-id' if allow_default else None)
