@@ -205,7 +205,8 @@ class Library:
         voice = str(variant.get("voice")) if variant else None
         return voice if voice in allowed else None
 
-    def payload(self, *, synth_voice_ids: Iterable[str], default_voice_id: str | None, audio_base: str) -> dict[str, Any]:
+    def payload(self, *, synth_voice_ids: Iterable[str], default_voice_id: str | None, audio_base: str,
+                synth_channels: dict[str, str] | None = None) -> dict[str, Any]:
         allowed = set(synth_voice_ids)
         texts = [{"id": str(item.get("id")), "title": str(item.get("title") or item.get("id")), "text": str(item.get("text") or ""),
                   "source": str(item.get("source") or ""), "focus": str(item.get("focus") or "")}
@@ -222,10 +223,12 @@ class Library:
             clips = sorted((clip for clip in self.manifest["clips"] if clip.get("variant") == variant_id),
                            key=lambda clip: order.get(clip.get("text_id"), 99))
             voice_id = str(variant.get("voice") or "")
-            synth = voice_id if voice_id in allowed and ENGINE_PROVIDERS.get(str(variant.get("engine"))) else None
+            synth = voice_id if (voice_id in allowed and ENGINE_PROVIDERS.get(str(variant.get("engine")))
+                                 and (synth_channels is None or variant_id in synth_channels)) else None
             voices.append({
                 "id": variant_id, "engine": str(variant.get("engine")), "label": str(variant.get("label") or variant_id),
                 "synth_voice": synth, "default": bool(synth and synth == default_voice_id),
+                "synth_channel": synth_channels.get(variant_id) if synth and synth_channels is not None else None,
                 "clips": [{
                     "text_id": str(clip.get("text_id")),
                     "url": f"{audio_base}/{clip['src']}",

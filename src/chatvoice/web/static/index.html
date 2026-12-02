@@ -2087,6 +2087,8 @@
       ttsRequestController = null;
       ttsGenerating = false;
       compareEpoch += 1;
+      compareRequestController?.abort();
+      compareRequestController = null;
       $('compare-generate').disabled = false;
     }
 
@@ -5428,7 +5430,7 @@
 
     function libraryUseMarkup(voice) {
       return voice.synth_voice
-        ? `<button class="library-use" type="button" data-use-voice="${escapeHtml(voice.synth_voice)}" data-voice-label="${escapeHtml(voice.label)}">用这个音色合成</button>`
+        ? `<button class="library-use" type="button" data-use-voice="${escapeHtml(voice.synth_voice)}" data-use-channel="${escapeHtml(voice.synth_channel || '')}" data-voice-label="${escapeHtml(voice.label)}">用这个音色合成</button>`
         : '<span class="library-listen-only">仅试听</span>';
     }
 
@@ -5540,8 +5542,9 @@
       $('library-grid').querySelectorAll('audio').forEach((item) => { try { item.pause(); } catch (_) {} });
     }
 
-    function useLibraryVoice(voiceId, label) {
-      const channel = audioChannels.find((item) => item.capability === 'tts' && item.selectable && item.voices.some((voice) => voice.id === voiceId));
+    function useLibraryVoice(voiceId, label, channelId = '') {
+      const matches = audioChannels.filter((item) => item.capability === 'tts' && item.selectable && item.voices.some((voice) => voice.id === voiceId));
+      const channel = channelId ? matches.find((item) => item.id === channelId) : matches.length === 1 ? matches[0] : null;
       if (!channel) { showToast('这个音色暂时不能合成'); return; }
       if (!switchProductView('studio')) return;
       selectAudioChannel(channel.id);
@@ -5555,6 +5558,7 @@
     let compareSelection = new Set();
     let compareEpoch = 0;
     let compareUrls = [];
+    let compareRequestController = null;
 
     function renderCompareVoices(voices) {
       compareVoices = Array.isArray(voices) ? voices : [];
@@ -5582,6 +5586,9 @@
       if (!systemTtsKeyConfigured) { showToast('系统音色未配置'); return; }
       const channelId = selectedAudioChannel;
       const epoch = ++compareEpoch;
+      compareRequestController?.abort();
+      const controller = new AbortController();
+      compareRequestController = controller;
       compareUrls.forEach((url) => URL.revokeObjectURL(url));
       compareUrls = [];
       const results = voices.map((voice) => ({ voice, state: 'waiting' }));
@@ -5600,7 +5607,7 @@
           item.state = 'running';
           render();
           try {
-            const response = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: item.voice.id, format: 'mp3', ...(channelId ? { channel: channelId } : {}) }) });
+            const response = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal, body: JSON.stringify({ text, voice: item.voice.id, format: 'mp3', ...(channelId ? { channel: channelId } : {}) }) });
             if (!response.ok) throw new Error('tts failed');
             const blob = await response.blob();
             if (epoch !== compareEpoch) return;
@@ -5619,6 +5626,7 @@
           if (epoch === compareEpoch) render();
         }
       } finally {
+        if (compareRequestController === controller) compareRequestController = null;
         if (epoch === compareEpoch) $('compare-generate').disabled = false;
       }
     }
@@ -5856,7 +5864,7 @@
       const favorite = event.target.closest('[data-library-favorite]');
       if (favorite) { toggleLibraryFavorite(favorite.dataset.libraryFavorite); return; }
       const use = event.target.closest('[data-use-voice]');
-      if (use) useLibraryVoice(use.dataset.useVoice, use.dataset.voiceLabel);
+      if (use) useLibraryVoice(use.dataset.useVoice, use.dataset.voiceLabel, use.dataset.useChannel);
     });
     // Only one clip plays at a time (as in the Lab).
     $('library-grid').addEventListener('play', (event) => {

@@ -2566,11 +2566,14 @@ async def voice_clone_create_job(
     duration_factor: float = Form(1.0),
     reference_audio: UploadFile = File(...),
     channel: str | None = Form(None),
+    consent: bool = Form(False),
 ) -> JSONResponse:
     auth = _auth_row(request)
     _require_csrf(request, auth)
     if channel not in {None, "", VOICECLONE_CHANNEL_ID}:
         raise HTTPException(status_code=400, detail="未知的声音克隆渠道")
+    if not consent:
+        raise HTTPException(status_code=400, detail="请先确认已获得声音本人授权")
     normalized_text = " ".join(text.split())
     if not normalized_text:
         raise HTTPException(status_code=400, detail="text is empty")
@@ -4288,6 +4291,7 @@ def _audio_channels() -> dict[str, Any]:
         selectable = bool(item["configured"] and voices)
         reason = "" if selectable else "渠道尚未接入" if not channel.integrated else "语音合成渠道未配置或配置不完整"
         entries.append({**item, "selectable": selectable, "reason": reason, "voices": voices, "default_voice": default_voice,
+                        "provider_id": "qwen" if channel.id == "tts-token-plan" else channel.id.removeprefix("tts-"),
                         "requires_reference_text": False})
     entries.extend(_clone_channels())
     active = _tts_channel_id()
@@ -4359,13 +4363,18 @@ def voice_library_index() -> JSONResponse:
     library = _voice_library()
     if library is None:
         return JSONResponse({"available": False})
-    try:
-        settings = _tts_settings()
-    except tts_api.TTSConfigurationError:
-        settings = None
-    synth = [voice_id for voice_id, _ in settings.voices] if settings is not None else []
+    synth_channels = {}
+    synth = []
+    for channel in _audio_channels()["channels"]:
+        if channel["capability"] != "tts" or not channel["selectable"]:
+            continue
+        allowed = {voice["id"] for voice in channel["voices"]}
+        for voice_id, _, variant_id in library.synth_voices(provider=channel["provider_id"], model=channel["model"]):
+            if voice_id in allowed:
+                synth_channels[variant_id] = channel["id"]
+                synth.append(voice_id)
     return JSONResponse(library.payload(synth_voice_ids=synth, default_voice_id=library.default_voice(synth),
-                                        audio_base="/api/voice-library/audio"))
+                                        audio_base="/api/voice-library/audio", synth_channels=synth_channels))
 
 
 @app.get("/api/voice-library/audio/{name:path}")

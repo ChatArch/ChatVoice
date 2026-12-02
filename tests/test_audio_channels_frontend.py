@@ -11,5 +11,5 @@ def test_audio_channel_controller_completes():
     result = subprocess.run([node, '--test-reporter=tap', str(Path(__file__).with_name('nonbrowser_audio_channels.cjs'))],
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stdout + result.stderr
-    for marker in ('# tests 17', '# pass 17', '# fail 0', '# cancelled 0'):
+    for marker in ('# tests 19', '# pass 19', '# fail 0', '# cancelled 0'):
         assert result.stdout.splitlines().count(marker) == 1, result.stdout + result.stderr

@@ -125,6 +125,26 @@ test('comparison requests only voices belonging to its captured channel',async()
   assert.match(app.element('compare-status').textContent,/2 \/ 2/);
 });
 
+test('comparison request is aborted when its audio channel changes',async()=>{
+  const app=studio(),pending=deferred();app.respond=async()=>pending.promise;
+  const task=app.run('generateComparison()');await app.settle(()=>app.requests.length===1);
+  const signal=app.requests[0].signal;
+  app.run("selectAudioChannel('tts-b')");
+  pending.resolve(audio());await task;
+  assert.ok(signal && signal.aborted,'channel invalidation must abort the owned comparison request');
+  assert.equal(app.element('compare-results').innerHTML,'');
+  assert.equal(app.requests.length,1,'do not submit later voices from the cancelled comparison');
+});
+
+test('library handoff carries the exact channel for shared voice IDs',()=>{
+  const app=studio();
+  const markup=app.run("libraryUseMarkup({synth_voice:'same',synth_channel:'tts-b',label:'B同名'})");
+  assert.match(markup,/data-use-channel="tts-b"/);
+  app.run("useLibraryVoice('same','B同名','tts-b')");
+  assert.equal(app.element('audio-channel').value,'tts-b');
+  assert.equal(app.element('tts-voice-select').value,'same');
+});
+
 test('untrusted channel and voice labels use textContent rather than HTML',()=>{
   const app=harness(); const attack='<img src=x onerror=alert(1)>';
   app.run(`renderAudioChannels(${JSON.stringify({default_channel:'x',channels:[{...channels[0],id:'x',label:attack,provider:attack,voices:[{id:'x',label:attack}],default_voice:'x'}]})})`);
