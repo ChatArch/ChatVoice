@@ -109,6 +109,8 @@ Any nonempty independent field enables completeness checks. The resource ID is n
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `CHATVOICE_VOICECLONE_URL` | Empty | VoiceClone service base |
+| `CHATVOICE_CLONE_LAB_URL` | Empty | Clone lab service behind the Voice cloning area; loopback http only (e.g. `http://127.0.0.1:18189`); empty shows the area as not connected |
+| `CHATVOICE_CLONE_LAB_ORIGIN` | Same as `CHATVOICE_PUBLIC_ORIGIN` | The site origin registered in the lab (it accepts exact https origins only) |
 | `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | Request timeout in seconds |
 | `CHATVOICE_HOME` | `$CHATARCH_HOME/chatvoice` or `~/.chatarch/chatvoice` | Runtime root; provide a process override consistently for CLI and service launcher |
 | `CHATVOICE_SQLITE_PATH` | `data/meetings.sqlite3` under runtime root | Explicit database path supplied through the process environment |

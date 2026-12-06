@@ -141,6 +141,8 @@ Content-Type: application/json
 | `GET /api/audio/channels` | 语音合成页渠道目录：`default_channel` 与 `channels`；每项包含 `id`、能力、API/本地类型、提供方/模型、`voices`、`default_voice`、`selectable`、不可用 `reason` 和健康状态；不执行上游合成探测 |
 | `GET /api/channels` | 全部模型渠道：能力、类型（`api`/`local`）、提供方、模型、健康（`available`/`failed`/`unverified`/`unconfigured`，只认真实调用）、自动路由顺序与是否生效；不含密钥 |
 | `GET /api/voice-library` | 音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、原始文件、时长和采样率、哪些音色能直接合成、默认音色、整包 zip 地址（`bundle_url`）；未导入时 `available: false` |
+| `GET /api/clone-lab/status` | 声音克隆区对当前访问者是否可用：`configured`、`allowed`、`reason`（`login` / `role` / 空） |
+| `GET/HEAD/POST /clone/{path}` | 声音克隆区（转发到回环上的克隆实验室）；仅管理员，写操作需 `X-CSRF-Token`；会话 Cookie 不转发 |
 | `GET /api/voice-library/audio/{path}` | 只读试听音频（仅清单里列出的文件），支持 Range；`?download=1` 以附件下载 |
 | `GET /api/asr/channels` | 当前可选识别通道 |
 | `POST /api/asr` | multipart：`file`、可选 `channel`/`correct`；返回 `raw_text`、`corrected_text`、`channel`、`meta` |

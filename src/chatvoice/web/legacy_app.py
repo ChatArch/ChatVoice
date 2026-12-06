@@ -39,7 +39,7 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from chatvoice import __version__
 from chatvoice import todo_markdown
-from chatvoice import text_api, tts_api, voice_library
+from chatvoice import clone_lab, text_api, tts_api, voice_library
 import dataclasses
 from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
 from chatvoice.model_channels import CAPABILITIES, Channel, HealthBook, order_api_first, provider_from_host
@@ -128,6 +128,11 @@ ASR_API_KEY = _env_value("CHATVOICE_ASR_API_KEY", "ASR_API_KEY").strip()
 ASR_API_TIMEOUT_SECONDS = float(_env_value("CHATVOICE_ASR_API_TIMEOUT_SECONDS", default="120"))
 VOICECLONE_API_URL = _env_value("CHATVOICE_VOICECLONE_URL", "VOICECLONE_API_URL").strip().rstrip("/")
 VOICECLONE_API_TIMEOUT_SECONDS = float(_env_value("CHATVOICE_VOICECLONE_TIMEOUT_SECONDS", default="180"))
+# The clone lab (platforms, workbench, personal samples) runs beside voice on loopback; voice fronts it at /clone.
+CLONE_LAB_URL = clone_lab.parse_upstream(_env_value("CHATVOICE_CLONE_LAB_URL"))
+PUBLIC_ORIGIN = _env_value("CHATVOICE_PUBLIC_ORIGIN", default="http://127.0.0.1:18087").rstrip("/")
+# The origin the lab is configured to answer for (it accepts exact https origins only); normally voice's own.
+CLONE_LAB_ORIGIN = _env_value("CHATVOICE_CLONE_LAB_ORIGIN", default=PUBLIC_ORIGIN).rstrip("/")
 MAX_VOICECLONE_REFERENCE_BYTES = int(_env_value("CHATVOICE_VOICECLONE_MAX_REFERENCE_BYTES", default=str(50 * 1024 * 1024)))
 DEFAULT_ASR_CHANNEL = _env_value("CHATVOICE_ASR_CHANNEL", "DEFAULT_ASR_CHANNEL").strip() or "auto"
 # One record of real call results for every model channel (ASR, TTS, text, realtime, cloning).
@@ -161,6 +166,7 @@ SERVICE_STARTED_AT = time.time()
 SERVICE_STARTED_MONOTONIC = time.monotonic()
 REALTIME_CHANNEL_ID = "realtime-token-plan"
 VOICECLONE_CHANNEL_ID = "voice-clone-sidecar"
+CLONE_LAB_CHANNEL_ID = "clone-lab"
 _VOICECLONE_LOCAL_STATUS: dict[str, Any] = {}
 _VOICECLONE_LAST_STATUS: dict[str, str] = {}
 ASR_CHANNELS: dict[str, dict[str, Any]] = {
@@ -4337,6 +4343,8 @@ def _model_channels() -> dict[str, Any]:
         Channel(REALTIME_CHANNEL_ID, "realtime", "api", "阿里云百炼", REALTIME_MODEL, "实时语音", configured=_token_plan_ready(), active=True),
         Channel(VOICECLONE_CHANNEL_ID, "voice-clone", "local", "自建服务", voiceclone_model, "声音克隆",
                 configured=bool(VOICECLONE_API_URL), active=True),
+        Channel(CLONE_LAB_CHANNEL_ID, "voice-clone", "local", "声音克隆区", "云平台与自建模型", "克隆工作台",
+                configured=bool(CLONE_LAB_URL), auto=False, note="在“声音克隆”里选择平台"),
     ]
     for item in channels:
         if item.capability != "asr":
@@ -4388,6 +4396,71 @@ def voice_library_audio(name: str, download: bool = False) -> FileResponse:
     if download:
         return FileResponse(path, media_type=voice_library.media_type(path), filename=f"voice-{path.name}", headers=headers)
     return FileResponse(path, media_type=voice_library.media_type(path), headers=headers)
+
+
+def _clone_lab_access(request: Request) -> tuple[Mapping[str, Any] | None, bool, str]:
+    from chatlogin.identity import Role
+
+    row = _auth_row(request, required=False)
+    allowed, reason = clone_lab.access(row, frozenset({Role.ADMIN.value, Role.OWNER.value}))
+    return row, allowed, reason
+
+
+@app.get("/api/clone-lab/status")
+def clone_lab_status(request: Request) -> JSONResponse:
+    """Whether the voice cloning area can be opened by this visitor. reason: login | role | ''."""
+    _, allowed, reason = _clone_lab_access(request)
+    return JSONResponse({"configured": bool(CLONE_LAB_URL), "allowed": allowed, "reason": reason}, headers={"Cache-Control": "no-store"})
+
+
+@app.api_route(clone_lab.PREFIX, methods=list(clone_lab.METHODS))
+@app.api_route(clone_lab.PREFIX + "/{path:path}", methods=list(clone_lab.METHODS))
+async def clone_lab_proxy(request: Request, path: str = "") -> Response:
+    """Voice cloning area. Signed-in administrators only; writes need the session's CSRF token."""
+    no_store = {"Cache-Control": "no-store"}
+    if not CLONE_LAB_URL:
+        raise HTTPException(status_code=404, detail="not found")
+    row, allowed, reason = _clone_lab_access(request)
+    if not allowed:
+        message = "请先登录" if reason == "login" else "声音克隆仅管理员可用"
+        return JSONResponse({"ok": False, "error": message, "reason": reason}, status_code=401 if reason == "login" else 403, headers=no_store)
+    assert row is not None
+    if path == "auth/session" and request.method == "GET":
+        return JSONResponse({"authenticated": True, "csrf_token": row["csrf_token"]}, headers=no_store)
+    if request.method not in clone_lab.SAFE_METHODS:
+        _require_csrf(request, row)
+    try:
+        target = clone_lab.lab_path(path)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="invalid path") from None
+    body = b""
+    if request.method not in clone_lab.SAFE_METHODS:
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > clone_lab.MAX_BODY_BYTES:
+            raise HTTPException(status_code=413, detail="request too large")
+        chunks: list[bytes] = []
+        size = 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > clone_lab.MAX_BODY_BYTES:
+                raise HTTPException(status_code=413, detail="request too large")
+            chunks.append(chunk)
+        body = b"".join(chunks)
+    headers = clone_lab.forward_headers(dict(request.headers), CLONE_LAB_ORIGIN)
+    is_action = request.method == "POST" and target == "/api/action"
+    try:
+        result = await asyncio.to_thread(clone_lab.forward, CLONE_LAB_URL, request.method, target, request.url.query, headers, body)
+    except clone_lab.LabUnavailable:
+        if is_action:
+            _CHANNEL_HEALTH.record_failure(CLONE_LAB_CHANNEL_ID, "network")
+        return JSONResponse({"ok": False, "error": "声音克隆服务暂时不可用，请稍后重试"}, status_code=503, headers=no_store)
+    if is_action:
+        # Health only from real platform calls made in the workbench, never from page loads.
+        if result.status == 200 and result.body[:64].lstrip().startswith(b'{"ok":true'):
+            _CHANNEL_HEALTH.record_ok(CLONE_LAB_CHANNEL_ID)
+        else:
+            _CHANNEL_HEALTH.record_failure(CLONE_LAB_CHANNEL_ID, "job")
+    return Response(result.body, status_code=result.status, headers=result.headers)
 
 
 @app.get("/api/asr/channels")
