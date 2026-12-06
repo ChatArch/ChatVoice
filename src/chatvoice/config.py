@@ -99,6 +99,14 @@ class ChatVoiceConfig(BaseEnvConfig):
         default="http://127.0.0.1:18087",
         desc="Trusted browser origin for account-management CSRF/Host checks, for example https://speakr.example.com.",
     )
+    CHATVOICE_CLONE_LAB_URL = EnvField(
+        "CHATVOICE_CLONE_LAB_URL",
+        desc="Loopback http origin of the clone lab service behind the voice cloning area, for example http://127.0.0.1:18189. Empty disables the area.",
+    )
+    CHATVOICE_CLONE_LAB_ORIGIN = EnvField(
+        "CHATVOICE_CLONE_LAB_ORIGIN",
+        desc="Site origin registered in the clone lab's own configuration. Defaults to CHATVOICE_PUBLIC_ORIGIN.",
+    )
     CHATVOICE_VOICECLONE_URL = EnvField(
         "CHATVOICE_VOICECLONE_URL",
         desc="Local VoiceClone sidecar base URL for one-shot voice cloning.",

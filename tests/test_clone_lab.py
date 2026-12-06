@@ -153,3 +153,11 @@ def test_page_has_the_fourth_area_and_frames_the_lab():
     assert "['meeting', 'studio', 'clone', 'library', 'conversation'].includes(view)" in html
     assert "fetch('/api/clone-lab/status'" in html and "frame.src = '/clone' + (clonePendingPath || '/')" in html
     assert "event.origin !== location.origin || event.source !== $('clone-frame').contentWindow" in html
+
+
+def test_clone_lab_settings_are_profile_fields():
+    """The service reads its profile through the typed config; an undeclared key would be ignored."""
+    from chatvoice.config import ChatVoiceConfig
+
+    fields = ChatVoiceConfig.get_fields()
+    assert {"CHATVOICE_CLONE_LAB_URL", "CHATVOICE_CLONE_LAB_ORIGIN"} <= set(fields)
