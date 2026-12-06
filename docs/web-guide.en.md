@@ -1,6 +1,6 @@
 # Web Guide
 
-voice is the unified speech web page, with three areas in the top bar: **Recording & transcription, Speech synthesis and Voice library** (录音转写 / 语音合成 / 音色库). Recording is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. Realtime conversation is under **⋯ → Realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported. The page opens on a home screen; a meeting opens only after **New meeting** or a click on a meeting in the list, and deleting the current meeting returns home.
+voice is the unified speech web page, with four areas in the top bar: **Recording & transcription, Speech synthesis, Voice cloning and Voice library** (录音转写 / 语音合成 / 声音克隆 / 音色库). Recording is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. Realtime conversation is under **⋯ → Realtime conversation**. Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via **⋯ → Settings**; light, dark or system appearance is supported. The page opens on a home screen; a meeting opens only after **New meeting** or a click on a meeting in the list, and deleting the current meeting returns home.
 
 | Goal | Entry | Stored content |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ voice is the unified speech web page, with three areas in the top bar: **Recordi
 | Summarize and refine wording | Summary / note refinement | Summary and refinement conversation |
 | Build an action plan | Convert to Todo below the summary | Markdown Todo and its conversation |
 | Synthesize speech | Speech synthesis | Temporary preview/download, not generation history |
+| Clone a voice, compare platforms | Voice cloning | Administrators only; platform credentials stay in page memory |
 | Choose a voice | Voice library | Read-only listening samples, no user data |
 | Talk to an audio model | ⋯ → Realtime conversation | Conversation text |
 | Internal Copilot beta | No web entry | Code and materials retained for possible later development |
@@ -72,6 +73,17 @@ Todo text and its conversation do not overwrite the summary. Copy or download `.
 **Compare voices** uses only voices from the current channel. Select up to 6 and press **Generate comparison**; the same text is synthesized in turn, with playback and download side by side. Switching channels clears previous comparison selections and results.
 
 **Local voice cloning** remains a separate audio-channel option. Sign in, upload or record a reference, confirm the speaker's permission, and generate from the shared text box. The page shows local-service status and disables generation while offline. This change does not integrate a new cloud-cloning provider. System TTS and local cloning have separate availability checks and never silently fall back to each other. See [voice cloning](voice-cloning.md).
+
+## Voice cloning {#voice-clone}
+
+The voice cloning area is the former clone lab, now one area of voice with the same login and look. It is open to administrator accounts only (it holds the owner's own voice samples): guests see a sign-in prompt and ordinary accounts see an "administrators only" note. Its second-level navigation:
+
+- **Overview**, **Platforms and models**: 22 domestic cloud, international cloud and self-hosted options, each with overview, pricing, setup guide and integration pages.
+- **Workbench**: choose a platform, enter credentials, upload a reference, create a cloned voice, synthesize, rate, export records, compare in batch. Credentials stay in page memory, are cleared on reload and are never stored or logged. Every click really calls the chosen platform and may be billed.
+- **My voice samples**: the owner's original-voice candidates with playback, keep/undecided/exclude, rating and notes (saved on the server), and "use as reference" into the workbench.
+- **Comparison**, **Principles and guides**, **Connections and settings**.
+
+The address bar remembers the current page (`/?area=clone&path=/samples`); opening `/clone/...` directly lands inside the voice page. Without `CHATVOICE_CLONE_LAB_URL` the area says it is not connected.
 
 ## Voice library {#voice-library}
 

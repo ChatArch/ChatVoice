@@ -109,6 +109,8 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | 字段 | 默认值 | 用途 |
 | --- | --- | --- |
 | `CHATVOICE_VOICECLONE_URL` | 空 | 独立 VoiceClone 服务根地址 |
+| `CHATVOICE_CLONE_LAB_URL` | 空 | “声音克隆”区背后的克隆实验室服务，只能是回环 http 地址（如 `http://127.0.0.1:18189`）；留空则该区显示未接入 |
+| `CHATVOICE_CLONE_LAB_ORIGIN` | 同 `CHATVOICE_PUBLIC_ORIGIN` | 实验室配置里登记的站点 origin（它只接受精确的 https origin） |
 | `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | 请求超时秒数，可按模型启动耗时调整 |
 | `CHATVOICE_HOME` | `$CHATARCH_HOME/chatvoice` 或 `~/.chatarch/chatvoice` | 运行根目录；为 CLI 和服务启动器设置进程环境覆盖 |
 | `CHATVOICE_SQLITE_PATH` | 运行根目录下 `data/meetings.sqlite3` | 显式 SQLite 路径；用进程环境统一账号命令与 Web 服务 |

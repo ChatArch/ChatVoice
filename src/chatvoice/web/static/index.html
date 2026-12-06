@@ -467,6 +467,13 @@
     .link-button { margin-left: auto; padding: 0; border: 0; background: none; color: var(--accent-text); font-size: 12.5px; }
     .link-button:hover { text-decoration: underline; }
 
+    /* Voice cloning (the former clone lab, framed from /clone; voice owns login) */
+    .voice-clone { display: grid; overflow: hidden; }
+    .clone-frame { width: 100%; height: 100%; border: 0; background: var(--bg); }
+    .clone-gate { align-self: center; justify-self: center; max-width: 420px; padding: 24px; text-align: center; }
+    .clone-gate h1 { margin: 0 0 8px; font-size: 22px; }
+    .clone-gate p { margin: 0 0 16px; color: var(--text-2); font-size: 14px; }
+
     /* Voice library (the former TTS Lab: same words, different voices) */
     .voice-library { overflow-y: auto; padding: 24px 28px 40px; }
     .library-head, .library-stats, .library-toolbar, .library-grid, .library-texts { max-width: 1080px; margin-left: auto; margin-right: auto; }
@@ -839,6 +846,7 @@
       <nav class="product-tabs" aria-label="功能" role="tablist">
         <button class="product-tab active" id="meeting-product-tab" data-product="meeting" type="button" role="tab" aria-selected="true">录音转写</button>
         <button class="product-tab" id="studio-product-tab" data-product="studio" type="button" role="tab" aria-selected="false">语音合成</button>
+        <button class="product-tab" id="clone-product-tab" data-product="clone" type="button" role="tab" aria-selected="false">声音克隆</button>
         <button class="product-tab" id="library-product-tab" data-product="library" type="button" role="tab" aria-selected="false">音色库</button>
       </nav>
 
@@ -1197,6 +1205,15 @@
       </div>
     </section>
 
+    <section class="voice-clone product-view" id="voice-clone" data-product-view="clone" hidden>
+      <div class="clone-gate" id="clone-gate">
+        <h1>声音克隆</h1>
+        <p id="clone-gate-text">读取中…</p>
+        <button class="btn primary" id="clone-gate-login" type="button" hidden>登录</button>
+      </div>
+      <iframe class="clone-frame" id="clone-frame" title="声音克隆" hidden></iframe>
+    </section>
+
     <section class="voice-library product-view" id="voice-library" data-product-view="library" hidden>
       <header class="library-head">
         <div>
@@ -1505,6 +1522,9 @@
     let csrfToken = '';
     let guestDbPromise = null;
     let activeProductView = 'meeting';
+    let cloneAreaAccess = '';
+    let cloneAreaIdentity = null;
+    let clonePendingPath = '';
     let copilotEnabled = false;
     let copilotAutoPrepare = false;
     let copilotMaterialRevision = 0;
@@ -1912,7 +1932,7 @@
 
     function switchProductView(view) {
       // Copilot is parked as an internal beta, not a public product view.
-      if (!['meeting', 'studio', 'library', 'conversation'].includes(view)) return false;
+      if (!['meeting', 'studio', 'clone', 'library', 'conversation'].includes(view)) return false;
       if (view === activeProductView) return true;
       if (meetingImportRunning && view !== 'meeting') { showToast('请先完成或取消音频导入'); return false; }
       if (view !== 'meeting' && ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) {
@@ -1927,13 +1947,15 @@
       if (activeProductView === 'library' && view !== 'library') stopLibraryPlayback();
       activeProductView = view;
       if (view === 'library') loadVoiceLibrary();
+      if (view === 'clone') void loadCloneArea();
+      else clearCloneLocation();
       document.querySelectorAll('[data-product-view]').forEach((panel) => { panel.hidden = panel.dataset.productView !== view; });
       document.querySelectorAll('.product-tab').forEach((button) => {
         const active = button.dataset.product === view;
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', active ? 'true' : 'false');
       });
-      document.title = { meeting: 'voice · 录音转写', studio: 'voice · 语音合成', library: 'voice · 音色库', conversation: 'voice · 实时对话' }[view] || 'voice';
+      document.title = { meeting: 'voice · 录音转写', studio: 'voice · 语音合成', clone: 'voice · 声音克隆', library: 'voice · 音色库', conversation: 'voice · 实时对话' }[view] || 'voice';
       $('meeting-search').value = '';
       closeTagPicker();
       updateSidebarContext();
@@ -4286,6 +4308,8 @@
 
     function updateAccountUi() {
       const loggedIn = storageMode === 'account' && authUser;
+      const cloneIdentity = loggedIn ? String(authUser.id) : storageMode;
+      if (cloneIdentity !== cloneAreaIdentity) { cloneAreaIdentity = cloneIdentity; resetCloneArea(); }
       $('account-avatar').textContent = loggedIn ? String(authUser.display_name || authUser.account || '账').slice(0, 1).toUpperCase() : '访';
       $('account-name').textContent = loggedIn ? (authUser.display_name || authUser.account) : storageMode === 'guest' ? '访客' : '未进入';
       $('account-storage').textContent = loggedIn ? '已同步' : storageMode === 'guest' ? '仅此浏览器' : '选择使用方式';
@@ -4373,6 +4397,7 @@
         const payload = await response.json();
         if (payload.authenticated) {
           await activateStorageMode('account', payload.user, payload.csrf_token || '');
+          openRequestedArea();
           return;
         }
       } catch (_) {}
@@ -5520,6 +5545,66 @@
       renderVoiceLibrary();
     }
 
+    // Voice cloning area: the clone lab is framed from /clone once this visitor may open it.
+    function cloneLabPath(value) {
+      const path = String(value || '');
+      return path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') ? path : '/';
+    }
+    function clearCloneLocation() {
+      if (new URLSearchParams(location.search).get('area') === 'clone') history.replaceState(null, '', location.pathname);
+    }
+    function resetCloneArea() {
+      cloneAreaAccess = '';
+      const frame = $('clone-frame');
+      frame.hidden = true;
+      frame.removeAttribute('src');
+      $('clone-gate').hidden = false;
+      $('clone-gate-text').textContent = '读取中…';
+      $('clone-gate-login').hidden = true;
+      if (activeProductView === 'clone') void loadCloneArea();
+    }
+    async function loadCloneArea() {
+      const frame = $('clone-frame');
+      const gate = $('clone-gate');
+      if (cloneAreaAccess === 'open') {
+        if (clonePendingPath) { frame.src = '/clone' + clonePendingPath; clonePendingPath = ''; }
+        return;
+      }
+      let text = '暂时读不到状态，请稍后再试。';
+      let needLogin = false;
+      try {
+        const response = await fetch('/api/clone-lab/status', { cache: 'no-store' });
+        const status = await response.json();
+        if (status.configured && status.allowed) {
+          cloneAreaAccess = 'open';
+          frame.src = '/clone' + (clonePendingPath || '/');
+          clonePendingPath = '';
+          frame.hidden = false;
+          gate.hidden = true;
+          return;
+        }
+        needLogin = status.configured && status.reason === 'login';
+        text = !status.configured ? '声音克隆还没有接入这台服务。' : needLogin ? '登录后可以使用声音克隆。' : '声音克隆目前只对管理员开放。';
+      } catch (_) {}
+      cloneAreaAccess = 'blocked';
+      frame.hidden = true;
+      gate.hidden = false;
+      $('clone-gate-text').textContent = text;
+      $('clone-gate-login').hidden = !needLogin;
+    }
+    function openRequestedArea() {
+      const params = new URLSearchParams(location.search);
+      const area = params.get('area');
+      if (!['studio', 'clone', 'library'].includes(area)) return;
+      if (area === 'clone') clonePendingPath = cloneLabPath(params.get('path'));
+      switchProductView(area);
+    }
+    window.addEventListener('message', (event) => {
+      if (event.origin !== location.origin || event.source !== $('clone-frame').contentWindow) return;
+      if (event.data?.type !== 'voice-clone-route' || activeProductView !== 'clone') return;
+      history.replaceState(null, '', '/?area=clone&path=' + encodeURIComponent(cloneLabPath(event.data.path)));
+    });
+
     async function loadVoiceLibrary(force = false) {
       if (voiceLibrary && !force) { renderVoiceLibrary(); return voiceLibrary; }
       if (voiceLibraryLoading) return voiceLibraryLoading;
@@ -5698,6 +5783,7 @@
       }
       switchProductView(button.dataset.product);
     }));
+    $('clone-gate-login').addEventListener('click', () => location.assign('/login?next=' + encodeURIComponent('/?area=clone')));
     $('audio-channel').addEventListener('change', () => selectAudioChannel($('audio-channel').value));
     $('tts-voice-select').addEventListener('change', () => selectTtsVoice($('tts-voice-select').value));
     document.querySelectorAll('.format-button').forEach((button) => button.addEventListener('click', () => {
