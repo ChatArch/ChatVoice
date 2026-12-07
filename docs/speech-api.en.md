@@ -125,6 +125,8 @@ A timeout may not cancel GPU inference already in progress. Do not automatically
 
 ## Deployment
 
+The new speech API documented here currently requires a build from [source containing the feature](https://github.com/ChatArch/ChatVoice/tree/1a6a729234e614bfe032a6baa06e9061afc3f92f). The published `ChatVoice 0.5.3` package on PyPI does not include these endpoints; installing that release alone does not provide `/v1/voices` or `/v1/audio/speech`. Check the repository for source-branch and subsequent release availability.
+
 The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by `CHATVOICE_CLONE_LAB_URL`, using `CHATVOICE_CLONE_LAB_ORIGIN` and its managed models. Do not expose model ports or their internal credentials publicly.
 
 System voices reuse the independent TTS configuration and run only when selected explicitly. Configured capabilities in the catalog are not proof of a recent successful synthesis. Verify a real generation, returned voice/model metadata and complete audio decoding before declaring a backend ready.
