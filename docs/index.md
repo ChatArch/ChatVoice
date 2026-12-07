@@ -37,7 +37,7 @@
     ---
     查看真实命令拓扑、HTTP 协议与可导入的 Python 接口。
 
-    [CLI 树](cli-tree.md) · [HTTP 接口](api-access.md) · [Python 接口树](interface-tree.md)
+    [语音 API 与自有音色](speech-api.md) · [CLI 树](cli-tree.md) · [HTTP 接口](api-access.md)
 
 - :material-shield-check: **理解边界与验证**
 

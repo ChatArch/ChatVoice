@@ -40,6 +40,8 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from chatvoice import __version__
 from chatvoice import todo_markdown
 from chatvoice import clone_lab, text_api, tts_api, voice_library
+from chatvoice.speech_service import SpeechAudio, SpeechError, SpeechService
+from chatvoice.web.speech_routes import install_speech_routes
 import dataclasses
 from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
 from chatvoice.model_channels import CAPABILITIES, Channel, HealthBook, order_api_first, provider_from_host
@@ -1546,7 +1548,7 @@ def logout(request: Request) -> JSONResponse:
     return response
 
 
-API_TOKEN_SCOPES = {"read:meetings", "read:conversations"}
+API_TOKEN_SCOPES = {"read:meetings", "read:conversations", "speech:generate", "voices:read", "voices:write"}
 API_TOKEN_PREFIX = "cv_"
 
 
@@ -1623,6 +1625,7 @@ def _api_token_auth_row(request: Request, *, scope: str) -> sqlite3.Row:
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
         account_columns = {column[1] for column in connection.execute("PRAGMA table_info(accounts)").fetchall()}
         account_select = "a.account, a.display_name"
+        account_select += ", a.role AS account_role" if "role" in account_columns else ", 'user' AS account_role"
         if {"enabled", "deleted"}.issubset(account_columns):
             account_select += ", a.enabled AS account_enabled, a.deleted AS account_deleted"
         row = connection.execute(
@@ -1667,7 +1670,7 @@ def list_api_tokens(request: Request) -> JSONResponse:
             "SELECT * FROM api_tokens WHERE owner_id = ? ORDER BY created_at DESC LIMIT 100",
             (owner_id,),
         ).fetchall()
-    return JSONResponse({"tokens": [_api_token_payload(row) for row in rows]})
+    return JSONResponse({"tokens": [_api_token_payload(row) for row in rows]}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/tokens")
@@ -1677,7 +1680,7 @@ def create_api_token(token_request: ApiTokenCreateRequest, request: Request) -> 
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
         payload = _create_api_token(connection, auth["user_id"], token_request)
         connection.commit()
-    return JSONResponse(payload)
+    return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
 
 @app.delete("/api/tokens/{token_id}")
@@ -1692,7 +1695,42 @@ def revoke_api_token(token_id: str, request: Request) -> JSONResponse:
             (now, auth["user_id"], record_id),
         )
         connection.commit()
-    return JSONResponse({"revoked": cursor.rowcount > 0, "id": record_id})
+    return JSONResponse({"revoked": cursor.rowcount > 0, "id": record_id}, headers={"Cache-Control": "no-store"})
+
+
+_SPEECH_SERVICE: SpeechService | None = None
+_SPEECH_SERVICE_LOCK = threading.Lock()
+
+
+async def _speech_cloud(input: str, voice: str, response_format: str) -> SpeechAudio:
+    """Explicit cloud selection only: never fall back to another billed provider."""
+    try:
+        settings = _tts_settings()
+        if settings is None or settings.provider != "volcengine":
+            raise SpeechError(503, "cloud_unavailable", "云舟语音服务尚未配置")
+        result = await asyncio.to_thread(tts_api.synthesize, settings, input, voice=voice, format=response_format)
+    except tts_api.TTSConfigurationError:
+        raise SpeechError(503, "cloud_unavailable", tts_api.CONFIG_ERROR) from None
+    except tts_api.TTSRequestError:
+        raise SpeechError(502, "cloud_failed", tts_api.REQUEST_ERROR) from None
+    return SpeechAudio(result["audio"], "audio/mpeg" if response_format == "mp3" else "audio/wav", settings.model, voice, provider="volcengine")
+
+
+def _speech_service() -> SpeechService:
+    global _SPEECH_SERVICE
+    with _SPEECH_SERVICE_LOCK:
+        if _SPEECH_SERVICE is None:
+            try:
+                settings = _tts_settings()
+            except tts_api.TTSConfigurationError:
+                settings = None
+            voices = [{"id": voice_id, "name": label} for voice_id, label in settings.voices] if settings is not None and settings.provider == "volcengine" else []
+            _SPEECH_SERVICE = SpeechService(CLONE_LAB_URL, RUNTIME_ROOT / "speech", lab_origin=CLONE_LAB_ORIGIN,
+                                            cloud_adapter=_speech_cloud, cloud_voices=voices)
+        return _SPEECH_SERVICE
+
+
+install_speech_routes(app, authenticate=lambda request, **kw: _api_token_auth_row(request, **kw), service_factory=lambda: _speech_service())
 
 
 def _ensure_private_directory(path: Path) -> Path:

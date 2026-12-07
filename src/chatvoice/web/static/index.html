@@ -697,6 +697,9 @@
     .token-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
     .token-grid label { display: block; margin-bottom: 4px; color: var(--text-2); font-size: 12px; font-weight: 600; }
     .token-grid input { width: 100%; height: 36px; padding: 0 10px; }
+    .token-scopes { display: grid; gap: 6px; margin: 12px 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12.5px; }
+    .token-scopes label { display: flex; align-items: center; gap: 7px; }
+    .token-scopes input { width: auto; margin: 0; }
     .token-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
     .token-result { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface); }
     .token-result strong, .token-result small { display: block; }
@@ -1346,7 +1349,7 @@
           <div class="token-panel-header">
             <div>
               <h3 id="api-token-title">API Token</h3>
-              <p id="api-token-login-note">供脚本读取会议文字和纪要。</p>
+              <p id="api-token-login-note">供脚本读取会议文字和纪要、生成语音和管理自己的音色。<a href="https://arch.gh.wzhecnu.cn/ChatVoice/speech-api/" target="_blank" rel="noopener noreferrer">API 接入说明</a></p>
             </div>
             <button class="token-button" id="open-token-create" type="button">新建</button>
           </div>
@@ -1374,6 +1377,14 @@
                 </select>
               </div>
             </div>
+            <fieldset class="token-scopes" id="api-token-scopes">
+              <legend>授权范围</legend>
+              <label><input type="checkbox" name="api-token-scope" value="read:meetings" checked />读取会议文字和纪要</label>
+              <label><input type="checkbox" name="api-token-scope" value="read:conversations" checked />读取对话记录</label>
+              <label><input type="checkbox" name="api-token-scope" value="speech:generate" />生成语音</label>
+              <label><input type="checkbox" name="api-token-scope" value="voices:read" />查看可用音色</label>
+              <label><input type="checkbox" name="api-token-scope" value="voices:write" />添加和删除自己的音色</label>
+            </fieldset>
             <div class="token-actions">
               <button class="token-button" id="create-api-token" type="button">生成</button>
               <button class="token-button secondary" id="cancel-token-create" type="button">关闭</button>
@@ -3495,7 +3506,9 @@
       }
       const name = $('api-token-name').value.trim() || 'automation';
       const expiresRaw = $('api-token-expires').value.trim();
-      const body = { name, scopes: ['read:meetings', 'read:conversations'] };
+      const scopes = Array.from(document.querySelectorAll('[name="api-token-scope"]')).filter((input) => input.checked).map((input) => input.value);
+      if (!scopes.length) { $('api-token-message').textContent = '请至少选择一项授权范围。'; return; }
+      const body = { name, scopes };
       if (expiresRaw) body.expires_days = Number(expiresRaw);
       $('create-api-token').disabled = true;
       $('api-token-message').textContent = '正在生成 Token…';

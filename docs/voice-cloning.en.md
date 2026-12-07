@@ -1,6 +1,6 @@
 # Voice Cloning
 
-Cloning is a one-shot workflow: generate new speech from target text using an authorized reference. It does not create a permanent voice profile.
+The one-shot cloning workflow generates new speech using an authorized reference without creating a permanent profile. For references saved under a stable ID and reused from other applications, see [Speech API and saved voices](speech-api.md); that workflow has separate token scopes and account ownership checks.
 
 | Prerequisite | Requirement |
 | --- | --- |
