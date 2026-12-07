@@ -10,7 +10,7 @@ def test_asr_settings_controller_completes_under_normal_suite():
     version = subprocess.run([node, '--version'], capture_output=True, text=True, timeout=5, check=True)
     assert int(version.stdout.lstrip('v').split('.')[0]) >= 22
     result = subprocess.run(
-        [node, str(Path(__file__).with_name('nonbrowser_asr_settings.cjs'))],
+        [node, '--test-reporter=tap', str(Path(__file__).with_name('nonbrowser_asr_settings.cjs'))],
         capture_output=True, text=True, timeout=15,
     )
     assert result.returncode == 0, result.stdout + result.stderr
