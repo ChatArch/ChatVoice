@@ -611,6 +611,8 @@
       
         
       
+        
+      
     
     
     
@@ -727,6 +729,34 @@
     
   
     语音合成后端
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../speech-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    语音 API 与自有音色
   
 
     
@@ -1534,6 +1564,11 @@
 <td>程序化只读导出</td>
 </tr>
 <tr>
+<td>语音 API / 已注册音色</td>
+<td>Bearer Token 与语音 scope、账号所有权</td>
+<td>按固定音色 ID 合成、保存自己的参考音色</td>
+</tr>
+<tr>
 <td>文本/ASR/TTS 处理</td>
 <td>当前可供访客调用；服务端持有模型密钥</td>
 <td>转换内容，不代表已保存记录</td>
@@ -1818,6 +1853,7 @@
 <p>VoiceClone 使用 <code>GET /api/voice-clone/status</code>、<code>POST /api/voice-clone/jobs</code>、<code>GET/DELETE /api/voice-clone/jobs/{id}</code> 和 <code>GET /api/voice-clone/jobs/{id}/audio</code>。<a href="../voice-cloning/">声音复刻指南</a>说明授权和临时任务边界。</p>
 <p>创建复刻任务使用 multipart 字段 <code>reference_audio</code>、<code>text</code>、可选 <code>lang</code> / <code>duration_factor</code>。声音授权确认由网页流程执行；此 API 没有 <code>consent</code> 字段，调用者仍需保证参考声音使用授权。</p>
 <h2 id="tokens">API Token 与导出<a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
+<p>语音客户端使用独立的 <code>voices:read</code>、<code>speech:generate</code>、<code>voices:write</code> 权限；旧 Token 不自动扩权。<code>/v1/voices</code> 和 <code>/v1/audio/speech</code> 的完整示例见<a href="../speech-api/">语音 API 与自有音色</a>。</p>
 <p>网页设置可创建和撤销 Token。也可用命令行：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice<span class="w"> </span>tokens<span class="w"> </span>create<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--account<span class="w"> </span>member@example.com<span class="w"> </span>--password-env<span class="w"> </span>CHATVOICE_ACCOUNT_LOGIN<span class="w"> </span>--name<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--expires-days<span class="w"> </span><span class="m">30</span><span class="w"> </span>--scope<span class="w"> </span>read:meetings<span class="w"> </span>--json
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>meetings<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--token-env<span class="w"> </span>CHATVOICE_DATA_READ<span class="w"> </span>--json
