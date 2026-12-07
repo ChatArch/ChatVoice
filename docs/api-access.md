@@ -7,6 +7,7 @@
 | 会话与账号 | 账号登录后使用 Cookie；写操作验证 CSRF | 受邀账号会话 |
 | 会议/对话存储 | Cookie + 所有权检查；写操作需 `X-CSRF-Token` | 保存自己的记录 |
 | 数据导出 | Bearer Token 与对应 scope | 程序化只读导出 |
+| 语音 API / 已注册音色 | Bearer Token 与语音 scope、账号所有权 | 按固定音色 ID 合成、保存自己的参考音色 |
 | 文本/ASR/TTS 处理 | 当前可供访客调用；服务端持有模型密钥 | 转换内容，不代表已保存记录 |
 | 声音复刻任务 | 账号会话、任务所有权，创建/删除需 CSRF | 授权声音的一次性生成 |
 | 会中助手 | 账号 Cookie + 所有权检查；写操作需 CSRF | 账号材料与快速回答 |
@@ -155,6 +156,8 @@ VoiceClone 使用 `GET /api/voice-clone/status`、`POST /api/voice-clone/jobs`�
 创建复刻任务使用 multipart 字段 `reference_audio`、`text`、可选 `lang` / `duration_factor`。声音授权确认由网页流程执行；此 API 没有 `consent` 字段，调用者仍需保证参考声音使用授权。
 
 ## API Token 与导出 {#tokens}
+
+语音客户端使用独立的 `voices:read`、`speech:generate`、`voices:write` 权限；旧 Token 不自动扩权。`/v1/voices` 和 `/v1/audio/speech` 的完整示例见[语音 API 与自有音色](speech-api.md)。
 
 网页设置可创建和撤销 Token。也可用命令行：
 

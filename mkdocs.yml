@@ -93,6 +93,7 @@ nav:
       - 独立文本模型: text-models.md
       - Markdown 待办: markdown-todo.md
       - 语音合成后端: tts-models.md
+      - 语音 API 与自有音色: speech-api.md
       - 声音复刻: voice-cloning.md
   - 配置与运维:
       - 配置参考: configuration.md
