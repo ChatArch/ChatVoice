@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://arch.gh.wzhecnu.cn/ChatVoice/dev/en/voice-cloning/">
       
       
-        <link rel="prev" href="../tts-models/">
+        <link rel="prev" href="../speech-api/">
       
       
         <link rel="next" href="../configuration/">
@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -732,6 +734,34 @@
     
   
     Speech Backends
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../speech-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    语音 API 与自有音色
   
 
     
@@ -1420,7 +1450,7 @@
 
 
 <h1 id="voice-cloning">Voice Cloning<a class="headerlink" href="#voice-cloning" title="Permanent link">&para;</a></h1>
-<p>Cloning is a one-shot workflow: generate new speech from target text using an authorized reference. It does not create a permanent voice profile.</p>
+<p>The one-shot cloning workflow generates new speech using an authorized reference without creating a permanent profile. For references saved under a stable ID and reused from other applications, see <a href="../speech-api/">Speech API and saved voices</a>; that workflow has separate token scopes and account ownership checks.</p>
 <table>
 <thead>
 <tr>
@@ -1453,14 +1483,13 @@
 </table>
 <h2 id="generate-in-voice-studio">Generate in voice studio<a class="headerlink" href="#generate-in-voice-studio" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Open Speech synthesis and choose Local voice cloning in the Audio channel dropdown.</li>
+<li>Open voice studio and select the cloned-voice card in the shared voice picker.</li>
 <li>Upload a reference or use the reference-recording control.</li>
 <li>Confirm permission and enter target text in the shared composer.</li>
 <li>Adjust language/speed if needed and generate.</li>
 <li>Wait for model loading and synthesis, preview the result, then download.</li>
 </ol>
 <p>The reference is reusable within the current session. Cold starts take longer; do not submit duplicate jobs. Read the visible explanation when account, reference, permission, text or backend readiness is missing.</p>
-<p>Direct <code>POST /api/voice-clone/jobs</code> callers must also send the form field <code>consent=true</code>. Missing or refused consent returns 400 without forwarding the reference to the synthesis backend.</p>
 <h2 id="connect-the-sidecar">Connect the sidecar<a class="headerlink" href="#connect-the-sidecar" title="Permanent link">&para;</a></h2>
 <p>ChatVoice does not install the model or GPU runtime. Prepare a verified independent sidecar first:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>CHATVOICE_VOICECLONE_URL=http://127.0.0.1:18187

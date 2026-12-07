@@ -611,6 +611,8 @@
       
         
       
+        
+      
     
     
     
@@ -727,6 +729,34 @@
     
   
     语音合成后端
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../speech-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    语音 API 与自有音色
   
 
     
@@ -1534,6 +1564,11 @@
 <td>程序化只读导出</td>
 </tr>
 <tr>
+<td>语音 API / 已注册音色</td>
+<td>Bearer Token 与语音 scope、账号所有权</td>
+<td>按固定音色 ID 合成、保存自己的参考音色</td>
+</tr>
+<tr>
 <td>文本/ASR/TTS 处理</td>
 <td>当前可供访客调用；服务端持有模型密钥</td>
 <td>转换内容，不代表已保存记录</td>
@@ -1777,10 +1812,6 @@
 </thead>
 <tbody>
 <tr>
-<td><code>GET /api/audio/channels</code></td>
-<td>语音合成页渠道目录：<code>default_channel</code> 与 <code>channels</code>；每项包含 <code>id</code>、能力、API/本地类型、提供方/模型、<code>voices</code>、<code>default_voice</code>、<code>selectable</code>、不可用 <code>reason</code> 和健康状态；不执行上游合成探测</td>
-</tr>
-<tr>
 <td><code>GET /api/channels</code></td>
 <td>全部模型渠道：能力、类型（<code>api</code>/<code>local</code>）、提供方、模型、健康（<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>，只认真实调用）、自动路由顺序与是否生效；不含密钥</td>
 </tr>
@@ -1806,7 +1837,7 @@
 </tr>
 <tr>
 <td><code>POST /api/tts</code></td>
-<td>JSON：<code>text</code>、可选 <code>channel</code>、<code>voice</code>、<code>format</code>（<code>mp3</code> / <code>wav</code>）；返回所选渠道的音频</td>
+<td>JSON：<code>text</code>、可选 <code>voice</code>、<code>format</code>（<code>mp3</code> / <code>wav</code>）；返回音频</td>
 </tr>
 <tr>
 <td><code>GET /api/realtime/models</code></td>
@@ -1818,11 +1849,11 @@
 </tr>
 </tbody>
 </table>
-<p>从 <code>GET /api/audio/channels</code> 取得渠道 ID 与所属音色。显式提供 <code>channel</code> 时，未知渠道、非 TTS 渠道或不属于该渠道的 <code>voice</code> 返回 400；渠道未配置或未接入返回 503，不静默回退。省略 <code>channel</code> 保留原有服务端活动 TTS 配置和默认音色行为。</p>
-<p>TTS 响应提供 <code>X-TTS-Channel</code>、<code>X-TTS-Provider</code>、<code>X-TTS-Model</code>、<code>X-TTS-Voice</code> 等元数据；调用方应核对渠道/音色与实际音频内容，而不仅是 HTTP 200。</p>
+<p>独立 TTS 响应提供 <code>X-TTS-Provider</code>、<code>X-TTS-Model</code>、<code>X-TTS-Voice</code> 等元数据。必须核对实际音频内容，而不仅是 HTTP 200。</p>
 <p>VoiceClone 使用 <code>GET /api/voice-clone/status</code>、<code>POST /api/voice-clone/jobs</code>、<code>GET/DELETE /api/voice-clone/jobs/{id}</code> 和 <code>GET /api/voice-clone/jobs/{id}/audio</code>。<a href="../voice-cloning/">声音复刻指南</a>说明授权和临时任务边界。</p>
 <p>创建复刻任务使用 multipart 字段 <code>reference_audio</code>、<code>text</code>、可选 <code>lang</code> / <code>duration_factor</code>。声音授权确认由网页流程执行；此 API 没有 <code>consent</code> 字段，调用者仍需保证参考声音使用授权。</p>
 <h2 id="tokens">API Token 与导出<a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
+<p>语音客户端使用独立的 <code>voices:read</code>、<code>speech:generate</code>、<code>voices:write</code> 权限；旧 Token 不自动扩权。<code>/v1/voices</code> 和 <code>/v1/audio/speech</code> 的完整示例见<a href="../speech-api/">语音 API 与自有音色</a>。</p>
 <p>网页设置可创建和撤销 Token。也可用命令行：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice<span class="w"> </span>tokens<span class="w"> </span>create<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--account<span class="w"> </span>member@example.com<span class="w"> </span>--password-env<span class="w"> </span>CHATVOICE_ACCOUNT_LOGIN<span class="w"> </span>--name<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--expires-days<span class="w"> </span><span class="m">30</span><span class="w"> </span>--scope<span class="w"> </span>read:meetings<span class="w"> </span>--json
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>meetings<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--token-env<span class="w"> </span>CHATVOICE_DATA_READ<span class="w"> </span>--json

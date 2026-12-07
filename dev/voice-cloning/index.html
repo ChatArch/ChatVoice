@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://arch.gh.wzhecnu.cn/ChatVoice/dev/voice-cloning/">
       
       
-        <link rel="prev" href="../tts-models/">
+        <link rel="prev" href="../speech-api/">
       
       
         <link rel="next" href="../configuration/">
@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -732,6 +734,34 @@
     
   
     语音合成后端
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../speech-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    语音 API 与自有音色
   
 
     
@@ -1420,7 +1450,7 @@
 
 
 <h1 id="_1">声音复刻<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<p>声音复刻是一次性生成流程：用已获授权的参考音频，为输入文字生成新音频。它不创建永久音色档案。</p>
+<p>网页的一次性声音复刻使用已获授权的参考音频，为输入文字生成新音频，不创建永久音色档案。需要保存参考并在其他应用里按固定 ID 调用时，使用<a href="../speech-api/">语音 API 与自有音色</a>中的注册流程；该流程有独立 Token 权限与账号所有权检查。</p>
 <table>
 <thead>
 <tr>
@@ -1453,14 +1483,13 @@
 </table>
 <h2 id="_2">在声音工作室生成<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
 <ol>
-<li>进入语音合成页，在“音频渠道”下拉框选择“本地声音克隆”。</li>
+<li>进入声音工作室，在统一音色卡片中选择“我的复刻声音”。</li>
 <li>上传参考音频，或使用页面提供的录制参考功能。</li>
 <li>确认声音使用授权，在共用文字框填写目标文字。</li>
 <li>按需选择语言和语速，点击生成。</li>
 <li>等待模型加载与合成完成，试听结果，再下载音频。</li>
 </ol>
 <p>参考音频在当前会话内可复用。模型冷启动时等待较长；不要连续点击创建重复任务。缺少登录、参考、授权、文字或在线后端时，应查看页面给出的原因。</p>
-<p>直接调用 <code>POST /api/voice-clone/jobs</code> 也必须提交表单 <code>consent=true</code>；缺失或拒绝授权返回 400，参考音不会转发给合成后端。</p>
 <h2 id="_3">服务端接入<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
 <p>ChatVoice 不负责安装模型或 GPU 环境。先准备已验证的独立 sidecar，再配置：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>CHATVOICE_VOICECLONE_URL=http://127.0.0.1:18187
