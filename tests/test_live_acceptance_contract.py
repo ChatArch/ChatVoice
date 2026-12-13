@@ -49,10 +49,72 @@ def test_live_calls_require_explicit_opt_in(tmp_path):
         verifier().main(['--url','https://service.invalid','--out',str(tmp_path)])
     assert e.value.code != 0
 
-@pytest.mark.parametrize('value',['../foreign','', 'a/b', 'x?token=secret', 'x#fragment'])
-def test_clone_job_ids_cannot_redirect_cleanup(value):
-    with pytest.raises(ValueError):
-        verifier().checked_job_id(value)
+@pytest.mark.parametrize('missing', ['consent', 'reference', 'prompt', 'empty', 'too_long', 'invalid_wav'])
+def test_clone_opt_in_requires_authorization_audio_and_transcript_before_network(tmp_path, monkeypatch, missing):
+    from test_speech_service import wav
+    module = verifier()
+    monkeypatch.setenv('CHATVOICE_VERIFY_ACCOUNT', 'qa-verify-offline')
+    monkeypatch.setenv('CHATVOICE_VERIFY_PASSWORD', 'offline-password')
+    monkeypatch.setattr(module, 'run', lambda *_a, **_kw: pytest.fail('invalid clone input must fail before live calls'))
+    reference = tmp_path / 'reference.wav'
+    reference.write_bytes(b'x' * 100 if missing == 'invalid_wav' else wav())
+    prompt = tmp_path / 'prompt.txt'
+    prompt.write_text(' ' if missing == 'empty' else '字' * 501 if missing == 'too_long' else 'test', encoding='utf-8')
+    args = ['--url', 'https://app.example.test', '--live', '--out', str(tmp_path)]
+    if missing != 'consent':
+        args.append('--clone-consent')
+    if missing != 'reference':
+        args.extend(['--clone-reference', str(reference)])
+    if missing != 'prompt':
+        args.extend(['--clone-prompt-file', str(prompt)])
+    with pytest.raises(SystemExit) as exc:
+        module.main(args)
+    assert exc.value.code != 0
+
+
+@pytest.mark.parametrize('failure', ['none', 'disconnect', 'saved'])
+def test_clone_acceptance_does_not_create_jobs_and_logs_out_even_after_response_loss(tmp_path, monkeypatch, failure):
+    import httpx
+    from test_speech_service import wav
+    module = verifier()
+    reference = tmp_path / 'reference.wav'
+    reference.write_bytes(wav())
+    prompt = tmp_path / 'prompt.txt'
+    prompt.write_text('authorized words', encoding='utf-8')
+    inputs = module.clone_inputs(reference, prompt, True, 'qa-verify-offline', 'offline-password')
+    paths = []
+    def respond(request):
+        path = request.url.path
+        paths.append(path)
+        if path == '/api/auth/login':
+            return httpx.Response(200, json={'authenticated': True, 'csrf_token': 'fixture'})
+        if path == '/api/auth/session':
+            return httpx.Response(200, json={'authenticated': '/api/auth/logout' not in paths})
+        assert request.headers['x-csrf-token'] == 'fixture'
+        if path == '/api/auth/logout':
+            return httpx.Response(200)
+        assert path == '/api/voice-clone/speech' and request.method == 'POST'
+        assert b'authorized words' in request.content and b'name="consent"' in request.content
+        assert b'name="save"' not in request.content and wav() in request.content
+        if failure == 'disconnect':
+            raise httpx.ReadError('offline')
+        headers = {'content-type': 'audio/wav', 'cache-control': 'no-store', 'x-tts-model': 'Qwen3-TTS-12Hz-1.7B-Base',
+                   'x-tts-provider': 'qwen3-tts-self', 'x-tts-channel': 'voice-clone-qwen3'}
+        if failure == 'saved':
+            headers['x-audio-id'] = 'unexpected'
+        return httpx.Response(200, headers=headers, content=wav(0.3))
+    def decode(path, fmt):
+        assert path.read_bytes() == wav(0.3) and fmt == 'wav'
+        return {'decoded': True}
+    monkeypatch.setattr(module, 'decode_audio', decode)
+    with httpx.Client(transport=httpx.MockTransport(respond), base_url='https://app.example.test') as client:
+        if failure == 'none':
+            result = module.clone_exchange(client, out=tmp_path, **inputs)
+            assert result['session_revoked'] and result['decoded']
+        else:
+            with pytest.raises(httpx.ReadError if failure == 'disconnect' else ValueError):
+                module.clone_exchange(client, out=tmp_path, **inputs)
+    assert paths == ['/api/auth/login', '/api/auth/session', '/api/voice-clone/speech', '/api/auth/logout', '/api/auth/session']
 
 
 def test_clone_preflight_rejects_non_test_accounts_before_login(tmp_path):
