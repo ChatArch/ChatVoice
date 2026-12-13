@@ -32,6 +32,7 @@ def test_packaged_web_app_factory_exposes_core_routes(monkeypatch, tmp_path):
     assert "/api/asr/channels" in paths
     assert "/api/asr" in paths
     assert "/api/voice-clone/status" in paths
+    assert "/api/voice-clone/speech" in paths
     assert "/api/voice-clone/jobs" in paths
     assert "/api/voice-clone/jobs/{job_id}" in paths
     assert "/api/voice-clone/jobs/{job_id}/audio" in paths
@@ -255,7 +256,8 @@ def test_voice_clone_status_reports_not_configured_without_secret_values(monkeyp
     sys.modules.pop(module_name, None)
     monkeypatch.setenv("CHATVOICE_HOME", str(tmp_path / "chatvoice-home"))
     monkeypatch.setenv("CHATARCH_HOME", str(tmp_path / "chatarch-home"))
-    monkeypatch.delenv("CHATVOICE_VOICECLONE_URL", raising=False)
+    monkeypatch.delenv("CHATVOICE_CLONE_LAB_URL", raising=False)
+    monkeypatch.setenv("CHATVOICE_VOICECLONE_URL", "http://127.0.0.1:18187")
     try:
         legacy_app = importlib.import_module(module_name)
         from fastapi.testclient import TestClient
@@ -266,36 +268,34 @@ def test_voice_clone_status_reports_not_configured_without_secret_values(monkeyp
         assert response.status_code == 200
         assert payload["configured"] is False
         assert payload["status"] == "not-configured"
-        assert payload["mode"] == "local-one-shot-sidecar"
+        assert payload["mode"] == "qwen3-one-shot"
+        assert "127.0.0.1:18187" not in response.text
     finally:
         sys.modules.pop(module_name, None)
 
 
-def test_voice_clone_status_proxies_local_sidecar_without_secret_values(monkeypatch, tmp_path):
+def test_voice_clone_status_reports_configuration_without_secret_values(monkeypatch, tmp_path):
     import importlib
     import sys
 
     module_name = "chatvoice.web.legacy_app"
     sys.modules.pop(module_name, None)
     monkeypatch.setenv("CHATVOICE_HOME", str(tmp_path / "chatvoice-home"))
-    monkeypatch.setenv("CHATVOICE_VOICECLONE_URL", "http://127.0.0.1:18187")
+    monkeypatch.setenv("CHATVOICE_CLONE_LAB_URL", "http://127.0.0.1:18189")
+    monkeypatch.setenv("CHATVOICE_CLONE_LAB_ORIGIN", "https://app.example.test")
     try:
         legacy_app = importlib.import_module(module_name)
         from fastapi.testclient import TestClient
 
-        def fake_get_json(path):
-            assert path == "/health"
-            return {"ok": True, "engine": "indextts", "provider": "indextts-local", "device": "cuda:0"}
-
-        monkeypatch.setattr(legacy_app, "_voiceclone_get_json", fake_get_json)
         response = TestClient(legacy_app.app).get("/api/voice-clone/status")
         payload = response.json()
-
         assert response.status_code == 200
         assert payload["configured"] is True
-        assert payload["status"] == "ready"
-        assert payload["engine"] == "indextts"
-        assert "127.0.0.1:18187" not in response.text
+        assert payload["status"] == "configured"
+        assert payload["engine"] == "Qwen3-TTS-12Hz-1.7B-Base"
+        assert payload["requires_reference_text"] is True
+        assert "127.0.0.1:18189" not in response.text
+        assert "app.example.test" not in response.text
     finally:
         sys.modules.pop(module_name, None)
 

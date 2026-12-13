@@ -10,14 +10,14 @@ from test_voice_library import make_release
 @pytest.mark.parametrize('consent', [None, 'false'])
 def test_clone_creation_requires_server_side_consent(flows_app, monkeypatch, consent):
     calls = []
-    monkeypatch.setattr(flows_app, '_voiceclone_request_json', lambda *args: calls.append(args) or {'job_id': 'fixture'})
+    monkeypatch.setattr(flows_app, '_speech_service', lambda: calls.append('service'))
     async def scenario():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=flows_app.app), base_url='https://app.example.test') as client:
             csrf = await login(client, flows_app, 'consent@example.test')
-            data = {'text': 'synthetic'}
+            data = {'text': 'synthetic', 'prompt_text': 'test'}
             if consent is not None:
                 data['consent'] = consent
-            result = await client.post('/api/voice-clone/jobs', data=data, headers=csrf,
+            result = await client.post('/api/voice-clone/speech', data=data, headers=csrf,
                                        files={'reference_audio': ('fixture.wav', b'synthetic', 'audio/wav')})
             assert result.status_code == 400, result.text
             assert calls == [], 'rejected consent must not forward reference audio'

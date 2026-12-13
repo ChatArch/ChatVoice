@@ -1,6 +1,6 @@
 """Private voice registry and bounded synthesis; authentication belongs to the router.
 
-Only server-selected lab providers and registered references are sent upstream.
+Only server-selected lab providers and explicitly authorized references are sent upstream.
 This module never reads credentials from the environment or accepts reference URLs.
 """
 from __future__ import annotations
@@ -498,26 +498,46 @@ class SpeechService:
             audio, mime = result.data, result.media_type
             output_model, output_provider = result.model, result.provider
         else:
-            catalog = await self._catalog()
-            if not self._configured(catalog, selected_model, None if reference else voice):
-                raise SpeechError(503, "model_unavailable", "所选自建模型或预置音色未配置。")
-            provider, checkpoint = MODELS[selected_model]
-            output_model, output_provider = checkpoint, provider
-            payload = {"provider": provider, "action": "tts", "consent": True, "credentials": {},
-                       "model": checkpoint, "voiceId": voice, "text": input, "instruction": ""}
-            if reference is not None:
-                payload.update(audioBase64=base64.b64encode(reference).decode("ascii"), audioMime="audio/wav",
-                               promptText=record["prompt_text"], audioName="reference.wav")
-            data = await self._request_lab("/api/action", payload)
-            if data.get("ok") is not True or data.get("model") != checkpoint or data.get("provider") != provider:
-                raise SpeechError(502, "upstream_error", "语音服务返回的模型或响应无效。")
-            try:
-                encoded, mime = data["audioBase64"], data["mime"]
-                if (not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_AUDIO_BYTES + 2) // 3)
-                        or not isinstance(mime, str)):
-                    raise ValueError
-                audio = base64.b64decode(encoded, validate=True)
-            except (KeyError, ValueError, binascii.Error):
-                raise SpeechError(502, "invalid_audio", "语音服务返回的音频无效。") from None
+            return await self._lab_audio(input, voice, selected_model, response_format, reference,
+                                         record["prompt_text"] if record else "")
         complete = await asyncio.to_thread(self._audio, audio, mime, response_format)
         return SpeechAudio(complete, "audio/wav" if response_format == "wav" else "audio/mpeg", output_model, voice, output_provider)
+
+    async def synthesize_once(self, text: str, reference_audio: bytes, prompt_text: str, *, consent: bool) -> SpeechAudio:
+        """Use only this request's reference. Never register, fetch presets or fall back to a cloud voice."""
+        if consent is not True:
+            raise _invalid("请先确认已获得声音本人授权。")
+        if not isinstance(text, str) or not text.strip() or len(text) > 1000:
+            raise _invalid("合成文本须为 1–1000 字符。")
+        if not isinstance(prompt_text, str) or not prompt_text.strip() or len(prompt_text) > 500:
+            raise _invalid("参考逐字稿须为 1–500 字符。")
+        await asyncio.to_thread(_wav_info, reference_audio, reference=True)
+        # The lab selects a managed default if voiceId is blank. A fresh, unsaved
+        # custom ID uses the same zero-shot protocol as a registered reference.
+        return await self._lab_audio(text.strip(), "usr-" + uuid.uuid4().hex, "qwen3-tts", "wav",
+                                     reference_audio, prompt_text.strip())
+
+    async def _lab_audio(self, input: str, voice: str, selected_model: str, response_format: str,
+                         reference: bytes | None, prompt_text: str) -> SpeechAudio:
+        catalog = await self._catalog()
+        if not self._configured(catalog, selected_model, None if reference else voice):
+            raise SpeechError(503, "model_unavailable", "所选自建模型或预置音色未配置。")
+        provider, checkpoint = MODELS[selected_model]
+        payload = {"provider": provider, "action": "tts", "consent": True, "credentials": {},
+                   "model": checkpoint, "voiceId": voice, "text": input, "instruction": ""}
+        if reference is not None:
+            payload.update(audioBase64=base64.b64encode(reference).decode("ascii"), audioMime="audio/wav",
+                           promptText=prompt_text, audioName="reference.wav")
+        data = await self._request_lab("/api/action", payload)
+        if data.get("ok") is not True or data.get("model") != checkpoint or data.get("provider") != provider:
+            raise SpeechError(502, "upstream_error", "语音服务返回的模型或响应无效。")
+        try:
+            encoded, mime = data["audioBase64"], data["mime"]
+            if (not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_AUDIO_BYTES + 2) // 3)
+                    or not isinstance(mime, str)):
+                raise ValueError
+            audio = base64.b64decode(encoded, validate=True)
+        except (KeyError, ValueError, binascii.Error):
+            raise SpeechError(502, "invalid_audio", "语音服务返回的音频无效。") from None
+        complete = await asyncio.to_thread(self._audio, audio, mime, response_format)
+        return SpeechAudio(complete, "audio/wav" if response_format == "wav" else "audio/mpeg", checkpoint, voice, provider)

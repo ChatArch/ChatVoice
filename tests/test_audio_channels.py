@@ -5,11 +5,11 @@ from fastapi.testclient import TestClient
 
 from test_tts_api import MP3, Response
 from test_tts_web import app_module  # noqa: F401
-from test_nonbrowser_routes import flows_app, login, run_flow  # noqa: F401
+from test_nonbrowser_routes import flows_app, run_flow  # noqa: F401
 
 
 def test_catalog_contains_channel_owned_voices_and_honest_states(app_module, monkeypatch):
-    monkeypatch.setattr(app_module, "_voiceclone_get_json", lambda *_: pytest.fail("catalog must not probe local service"))
+    monkeypatch.setattr(app_module, "_speech_service", lambda *_: pytest.fail("catalog must not probe local service"))
     client = TestClient(app_module.app)
     payload = client.get("/api/audio/channels").json()
     channels = {item["id"]: item for item in payload["channels"]}
@@ -19,7 +19,7 @@ def test_catalog_contains_channel_owned_voices_and_honest_states(app_module, mon
     assert channels["tts-kokoro"]["selectable"] is False
     assert channels["tts-kokoro"]["reason"]
     assert "voice-clone-api" not in channels
-    assert channels["voice-clone-sidecar"]["requires_reference_text"] is False
+    assert channels["voice-clone-qwen3"]["requires_reference_text"] is True
     assert client.get("/api/status?models=0").json()["audio_channels"] == payload
 
 
@@ -56,29 +56,19 @@ def test_unconfigured_explicit_api_does_not_fall_back(app_module, monkeypatch):
 
 
 def test_local_clone_catalog_reports_readiness_without_claiming_verified_synthesis(flows_app, monkeypatch):
-    monkeypatch.setattr(flows_app, "VOICECLONE_API_URL", "http://local.example.test")
-    ready = [False]
-    monkeypatch.setattr(flows_app, "_voiceclone_get_json", lambda *_: {"ok": ready[0], "engine": "IndexTTS"})
+    monkeypatch.setattr(flows_app, "CLONE_LAB_URL", "http://127.0.0.1:18189")
+    monkeypatch.setattr(flows_app, "CLONE_LAB_ORIGIN", "http://app.example.test")
     async def scenario():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=flows_app.app), base_url="https://app.example.test") as client:
             data = (await client.get("/api/voice-clone/status")).json()
-            assert data["default_channel"] == "voice-clone-sidecar"
+            assert data["default_channel"] == "voice-clone-qwen3"
             assert data["channels"][0]["selectable"] is False
             assert data["channels"][0]["reason"]
-            ready[0] = True
+            assert data["channels"][0]["health"]["state"] == "unconfigured"
+            monkeypatch.setattr(flows_app, "CLONE_LAB_ORIGIN", "https://app.example.test")
             data = (await client.get("/api/voice-clone/status")).json()
             assert data["channels"][0]["selectable"] is True
-            assert data["channels"][0]["health"]["state"] == "failed", "reachability must not erase failed synthesis health"
-    run_flow(scenario())
-
-
-def test_ready_local_job_records_positive_health(flows_app, monkeypatch):
-    monkeypatch.setattr(flows_app, "_voiceclone_get_json", lambda *_: {"job_id": "local", "status": "ready"})
-    async def scenario():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=flows_app.app), base_url="https://app.example.test") as client:
-            await login(client, flows_app, "local-health@example.test")
-            assert (await client.get("/api/voice-clone/jobs/local")).status_code == 200
-            assert flows_app._CHANNEL_HEALTH.view("voice-clone-sidecar")["state"] == "available"
+            assert data["channels"][0]["health"]["state"] == "unverified"
     run_flow(scenario())
 
 
