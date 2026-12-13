@@ -7,8 +7,10 @@ Web sessions, stored records and model processing have distinct boundaries. All 
 | Sessions | Account login and cookies; CSRF for writes | Invited-account sessions |
 | Meeting/conversation storage | Cookie, owner checks and `X-CSRF-Token` for writes | Your saved records |
 | Data export | Bearer token with matching scope | Programmatic read-only export |
-| Text/ASR/TTS processing | Currently callable by guests; model keys remain server-side | Process content, not automatically save records |
-| Voice-cloning jobs | Account, job ownership and CSRF for create/delete | Authorized one-shot synthesis |
+| Speech, registered voices and clips | Bearer token, matching scopes and owner checks | Synthesize by voice ID, register voices and manage clips |
+| Text, ASR and system TTS | Guests may process content. Saving speech requires login and CSRF | Model credentials remain server-side |
+| One-shot voice cloning | Session cookie and CSRF | Generate WAV from an authorized sample and transcript |
+| Saved clips in the browser | Session cookie, owner checks and CSRF for writes | List, play, download and delete your clips |
 | Copilot | Account cookies and owner checks; CSRF for writes | Account materials and fast answers |
 
 !!! warning "Protect public processing endpoints"
@@ -147,7 +149,12 @@ The response contains complete `content`, short `reply`, and `model`. Summary/cu
 | `GET /api/asr/channels` | Available recognition channels |
 | `POST /api/asr` | Multipart `file`, optional `channel`/`correct`; returns `raw_text`, `corrected_text`, `channel`, `meta` |
 | `WS /ws/asr/stream` | Bounded PCM16 protocol used by the browser, not a generic cloud-ASR protocol |
-| `POST /api/tts` | JSON `text`, optional `channel`, `voice`, `format` (`mp3` / `wav`); returns the selected channel's audio |
+| `POST /api/tts` | JSON `text` and optional `channel`, `voice`, `format` (`mp3` or `wav`) and boolean `save` |
+| `GET /api/voice-clone/status` | Configuration and health for `voice-clone-qwen3`. Check channel health separately from `configured` or `ok` |
+| `POST /api/voice-clone/speech` | One-shot Qwen3-TTS synthesis from multipart data. Returns WAV directly |
+| `GET /api/audio-library` | Your saved clips in reverse chronological order |
+| `GET /api/audio-library/{id}` | Play or download WAV or MP3 bytes |
+| `DELETE /api/audio-library/{id}` | Delete a clip using `X-CSRF-Token` |
 | `GET /api/realtime/models` | Model selection list, not entitlement proof |
 | `WS /ws/realtime?model={id}` | Current Qwen realtime proxy |
 
@@ -155,11 +162,23 @@ Read channel IDs and their voices from `GET /api/audio/channels`. With an explic
 
 TTS responses include `X-TTS-Channel`, `X-TTS-Provider`, `X-TTS-Model` and `X-TTS-Voice`. Check the channel/voice identity and actual audio, not HTTP 200 alone.
 
-VoiceClone uses `GET /api/voice-clone/status`, `POST /api/voice-clone/jobs`, `GET/DELETE /api/voice-clone/jobs/{id}` and `GET /api/voice-clone/jobs/{id}/audio`. See [voice cloning](voice-cloning.md) for consent and temporary-job boundaries.
+[One-shot cloning](voice-cloning.md) requires login and `X-CSRF-Token`. Send `multipart/form-data` without duplicate fields.
 
-Job creation accepts multipart `reference_audio`, `text`, and optional `lang` / `duration_factor`. The web flow handles consent confirmation; this API has no `consent` field, and callers remain responsible for reference-voice authorization.
+| Field | Value |
+| --- | --- |
+| `reference_audio` | Authorized PCM16 WAV, 3–30 seconds, mono or stereo, 16–48 kHz, up to 4 MiB |
+| `prompt_text` | Exact reference transcript, 1–500 characters |
+| `text` | New text to speak, 1–1000 characters |
+| `consent` | `true` after obtaining the speaker’s permission |
+| `save` | Optional `true` or `false`. Defaults to `false` |
+
+Both speech routes return the audio without creating a clip by default. Saving requires login and `X-CSRF-Token`, and adds the `X-Audio-Id` response header. Saved clips expire after 30 days. See [saved speech](audio-library.md) for quotas and deletion rules.
+
+Authenticated legacy requests to `POST /api/voice-clone/jobs` (with CSRF) or `GET /api/voice-clone/jobs/{id}/audio` return 410. Only administrators can inspect or delete remaining jobs with `GET/DELETE /api/voice-clone/jobs/{id}`. Deletion requires CSRF.
 
 ## Tokens and exports {#tokens}
+
+See the [speech API](speech-api.md) for `GET /v1/voices` (`voices:read`), `POST /v1/voices` and `DELETE /v1/voices/{id}` (`voices:write`) and `POST /v1/audio/speech` (`speech:generate`). `GET /v1/audio` and `GET /v1/audio/{id}` require `audio:read`. Saving during synthesis or calling `DELETE /v1/audio/{id}` requires `audio:write`. Existing tokens keep their original scopes.
 
 Create/revoke tokens in web settings, or use the CLI:
 

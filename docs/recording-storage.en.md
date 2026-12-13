@@ -1,6 +1,6 @@
 # Data Retention Boundary
 
-Every blank meeting defaults to **recognition-only**, discarding source audio without replay. Before starting, a signed-in user may click **Enable recording + recognition** once to retain and replay this meeting; successful activation immediately greys and disables the button. It is not a reversible mode selector.
+Blank meetings default to **recognition-only**. Signed-in users can toggle **Keep recording** until capture starts. Saving a meeting recording and saving a synthesized clip are independent choices.
 
 | Data | Account mode | Guest mode |
 | --- | --- | --- |
@@ -9,6 +9,9 @@ Every blank meeting defaults to **recognition-only**, discarding source audio wi
 | Original meeting recording | Recognition-only discards it; recording + recognition retains it privately | Recognition-only; no recording archive |
 | Imported original file | Always privately retained and replayable | Import is unavailable with a visible login explanation |
 | Realtime conversation text | Stored with the conversation | Browser-local record |
+| One-shot clone input | Reference and transcript used for this request only | Login required |
+| Registered voice | Private reference and transcript until deleted | Login required |
+| Generated speech | Returned directly by default. Saved clips expire after 30 days | System TTS playback and download only |
 | Provider credentials | Server-side only | Never sent to the browser |
 
 ## Choose a recording mode
@@ -41,10 +44,10 @@ Files over 12 MiB require FFmpeg on the main-service host. Decoding produces seq
 
 Microphone and imported audio pass through the browser, ChatVoice and the selected ASR provider. Temporary files under `temp/asr` or `temp/audio-uploads` may be used for decoding, recognition or validation and are removed during normal cleanup. External services have their own policies. Discarding recordings does not mean audio never crosses the network or disk, nor that guest transcription works offline.
 
-Voice-studio TTS/cloning output remains temporary task preview/download audio. Cloning requires an authorized reference and creates neither a permanent voice library nor generation history. The meeting retention mode does not retain raw realtime-conversation audio.
+[One-shot cloning](voice-cloning.md) requires permission from the speaker. To reuse a reference, [register a voice](speech-api.md). To keep the output, choose [saved speech](audio-library.md) when generating it. Deleting a registered reference leaves saved clips intact. Meeting retention does not apply to raw realtime conversation audio.
 
 ## Backups
 
-`chatvoice data dump` backs up SQLite only, not recording bytes. When retaining audio, stop the service normally and back up or restore the consistent database snapshot together with `data/meeting-audio/`. Restoring only the database cannot recover missing recordings. Code rollback must not overwrite newer records with a stale database.
+`chatvoice data dump` snapshots the account and meeting database. For a complete backup, stop the service normally and preserve that snapshot together with `data/meeting-audio/`, `speech/owners/` and `speech/generated/` where present. The [portable migration archive](migration.md) excludes recordings, voice references and generated clips. Code rollback must preserve newer records.
 
 [Runtime and backup](runtime-layout.md) · [Access and API](api-access.md) · [Web guide](web-guide.md)

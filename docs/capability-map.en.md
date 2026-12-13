@@ -13,9 +13,12 @@ This map explains what ChatVoice owns. Invocation details live in the [CLI tree]
 | Invited-account management | `/user-management`, original account cookie | Reuses original `accounts` / `auth_sessions`, no self-registration |
 | Read-only data integration | Token, CLI, Python | Scopes and ownership |
 | System speech synthesis | Voice studio, TTS API | Independent TTS settings and dynamic voices |
-| One-shot cloning | Voice studio, clone proxy | Account, authorized reference and independent sidecar |
+| [One-shot cloning](voice-cloning.md) | Voice studio, `/api/voice-clone/speech` | Sign in, confirm permission and send a reference with its transcript to Qwen3-TTS |
+| Clone workbench | `/clone/` | Owner/admin session and a configured loopback lab |
+| [Registered voices and speech](speech-api.md) | `/v1/voices`, `/v1/audio/speech` | Scoped token, private named references, stable IDs |
+| [Saved clips](audio-library.md) | My works, `/v1/audio` | Opt in per request. Clips expire after 30 days |
 | Realtime voice conversation | Web and WebSocket | Realtime entitlement is separate from TTS entitlement |
-| Diagnostics and backup | CLI, Python | Local paths and single-file SQLite |
+| Diagnostics, backup and [migration](migration.md) | CLI, Python | Account database snapshots and portable text archives. Back up media separately |
 
 ## Interpret evidence correctly
 
@@ -29,7 +32,7 @@ This map explains what ChatVoice owns. Invocation details live in the [CLI tree]
 ## Outside current scope
 
 - Todo execution, mind maps or cross-system task orchestration.
-- A general recording-file library, raw realtime-conversation archives, permanent cloned-voice libraries or generated-audio history.
+- A general recording-file library, raw realtime-conversation archives, or automatic retention of all generated speech.
 - Postgres/MySQL switching or distributed storage.
 - Automatic deployment/migration of every model backend or proxy management.
 
