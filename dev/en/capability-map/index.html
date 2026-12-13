@@ -687,6 +687,8 @@
       
         
       
+        
+      
     
     
     
@@ -830,7 +832,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -872,6 +874,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -887,6 +917,8 @@
   
     
     
+      
+        
       
         
       
@@ -986,6 +1018,34 @@
     
   
     Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
   
 
     
@@ -1462,9 +1522,24 @@
 <td>Independent TTS settings and dynamic voices</td>
 </tr>
 <tr>
-<td>One-shot cloning</td>
-<td>Voice studio, clone proxy</td>
-<td>Account, authorized reference and independent sidecar</td>
+<td><a href="../voice-cloning/">One-shot cloning</a></td>
+<td>Voice studio, <code>/api/voice-clone/speech</code></td>
+<td>Sign in, confirm permission and send a reference with its transcript to Qwen3-TTS</td>
+</tr>
+<tr>
+<td>Clone workbench</td>
+<td><code>/clone/</code></td>
+<td>Owner/admin session and a configured loopback lab</td>
+</tr>
+<tr>
+<td><a href="../speech-api/">Registered voices and speech</a></td>
+<td><code>/v1/voices</code>, <code>/v1/audio/speech</code></td>
+<td>Scoped token, private named references, stable IDs</td>
+</tr>
+<tr>
+<td><a href="../audio-library/">Saved clips</a></td>
+<td>My works, <code>/v1/audio</code></td>
+<td>Opt in per request. Clips expire after 30 days</td>
 </tr>
 <tr>
 <td>Realtime voice conversation</td>
@@ -1472,9 +1547,9 @@
 <td>Realtime entitlement is separate from TTS entitlement</td>
 </tr>
 <tr>
-<td>Diagnostics and backup</td>
+<td>Diagnostics, backup and <a href="../migration/">migration</a></td>
 <td>CLI, Python</td>
-<td>Local paths and single-file SQLite</td>
+<td>Account database snapshots and portable text archives. Back up media separately</td>
 </tr>
 </tbody>
 </table>
@@ -1513,7 +1588,7 @@
 <h2 id="outside-current-scope">Outside current scope<a class="headerlink" href="#outside-current-scope" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Todo execution, mind maps or cross-system task orchestration.</li>
-<li>A general recording-file library, raw realtime-conversation archives, permanent cloned-voice libraries or generated-audio history.</li>
+<li>A general recording-file library, raw realtime-conversation archives, or automatic retention of all generated speech.</li>
 <li>Postgres/MySQL switching or distributed storage.</li>
 <li>Automatic deployment/migration of every model backend or proxy management.</li>
 </ul>

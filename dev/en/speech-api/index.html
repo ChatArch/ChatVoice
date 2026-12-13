@@ -31,7 +31,7 @@
     
     
       
-        <title>语音 API 与自有音色 - ChatVoice Documentation</title>
+        <title>Speech API and Saved Voices - ChatVoice Documentation</title>
       
     
     
@@ -100,7 +100,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              语音 API 与自有音色
+              Speech API and Saved Voices
             
           </span>
         </div>
@@ -615,6 +615,8 @@
       
         
       
+        
+      
     
     
     
@@ -770,7 +772,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -788,7 +790,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -829,6 +831,17 @@
     <span class="md-ellipsis">
       
         Generate speech
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#keep-a-generated-clip" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep a generated clip
       
     </span>
   </a>
@@ -905,6 +918,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -920,6 +961,8 @@
   
     
     
+      
+        
       
         
       
@@ -1019,6 +1062,34 @@
     
   
     Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
   
 
     
@@ -1414,6 +1485,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#keep-a-generated-clip" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep a generated clip
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#register-your-own-voice" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1496,6 +1578,14 @@
 <td>Register and delete the account's own voice references</td>
 </tr>
 <tr>
+<td><code>audio:read</code></td>
+<td>List, play and download the account's saved clips</td>
+</tr>
+<tr>
+<td><code>audio:write</code></td>
+<td>Save clips at generation time and delete them</td>
+</tr>
+<tr>
 <td><code>read:meetings</code> / <code>read:conversations</code></td>
 <td>Existing record exports, independent of speech</td>
 </tr>
@@ -1541,6 +1631,8 @@
 </code></pre></div>
 <p>Omit <code>model</code> to use the selected voice's default. An explicit model must be supported by that voice. <code>response_format</code> accepts <code>wav</code> or <code>mp3</code> and defaults to WAV. Self-hosted backends generate WAV first; the service converts MP3. Responses contain audio bytes, not base64 JSON or a stream of events.</p>
 <p><code>X-TTS-Provider</code>, <code>X-TTS-Model</code> and <code>X-TTS-Voice</code> identify the actual result. A short request model alias may resolve to a full checkpoint name in the response. This endpoint returns complete audio rather than streaming chunks.</p>
+<h2 id="keep-a-generated-clip">Keep a generated clip<a class="headerlink" href="#keep-a-generated-clip" title="Permanent link">&para;</a></h2>
+<p>By default, only the caller gets the audio. To save it under the same account for <strong>30 days</strong>, include the JSON boolean <code>"save": true</code>. The token needs both <code>speech:generate</code> and <code>audio:write</code>. The response still contains the audio and adds an <code>X-Audio-Id</code> header. Read the <a href="../audio-library/">saved speech guide</a> for retrieval, quotas and deletion.</p>
 <h2 id="register-your-own-voice">Register your own voice<a class="headerlink" href="#register-your-own-voice" title="Permanent link">&para;</a></h2>
 <p>Use your own voice or an explicitly authorized recording: <strong>3–30 seconds, PCM16 WAV, mono or stereo, 16–48 kHz, up to 4 MiB</strong>. Supply an accurate transcript of 1–500 characters. Clean, continuous speech works best as a reference.</p>
 <p>With <code>voices:write</code>, register once and reuse the returned ID:</p>
@@ -1568,8 +1660,8 @@
 <a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">response</span><span class="p">))</span>  <span class="c1"># Keep the returned voice ID.</span>
 </code></pre></div>
 <p>Use the returned <code>id</code> as <code>voice</code> in a speech request. The default quota is eight voices and 32 MiB of reference audio per account. References and transcripts are stored privately and belong to the registering account. Other accounts cannot list, use or delete them. Revoking a token does not delete its account's voices; a new token for the same account can use them.</p>
-<p>Delete a saved reference with <code>DELETE /v1/voices/{id}</code> and <code>voices:write</code>. Built-in voices cannot be deleted through this endpoint. Deletion does not recall audio already downloaded by clients. Generated speech is returned to the client; the service does not create a generation-history library.</p>
-<p>Unlike the existing one-shot cloning workflow, registration intentionally retains the reference for future use by ID.</p>
+<p>Use <code>DELETE /v1/voices/{id}</code> with <code>voices:write</code> to remove your reference and transcript. Built-in voices cannot be deleted here. Saved clips and downloaded copies remain available independently. Delete each unwanted saved clip with <code>DELETE /v1/audio/{id}</code>.</p>
+<p><a href="../voice-cloning/">One-shot cloning</a> uses the reference and transcript only for that request. Saving its output never enrolls a reusable voice. Its clip metadata may include a temporary <code>voice</code> ID that cannot be reused for synthesis.</p>
 <h2 id="routes-and-errors">Routes and errors<a class="headerlink" href="#routes-and-errors" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1597,8 +1689,23 @@
 </tr>
 <tr>
 <td><code>POST /v1/audio/speech</code></td>
-<td><code>speech:generate</code></td>
-<td>Binary WAV or MP3</td>
+<td><code>speech:generate</code> plus <code>audio:write</code> when saving</td>
+<td>WAV or MP3, with <code>X-Audio-Id</code> if saved</td>
+</tr>
+<tr>
+<td><code>GET /v1/audio</code></td>
+<td><code>audio:read</code></td>
+<td>Your unexpired clips</td>
+</tr>
+<tr>
+<td><code>GET /v1/audio/{id}</code></td>
+<td><code>audio:read</code></td>
+<td>Saved audio bytes</td>
+</tr>
+<tr>
+<td><code>DELETE /v1/audio/{id}</code></td>
+<td><code>audio:write</code></td>
+<td>Delete a saved clip</td>
 </tr>
 </tbody>
 </table>
@@ -1621,7 +1728,11 @@
 </tr>
 <tr>
 <td>404</td>
-<td>Voice absent or inaccessible</td>
+<td>Voice or clip missing, expired or inaccessible</td>
+</tr>
+<tr>
+<td>409</td>
+<td>Storage quota exceeded</td>
 </tr>
 <tr>
 <td>400 / 413 / 422</td>
@@ -1639,11 +1750,11 @@
 </table>
 <p>A timeout may not cancel GPU inference already in progress. Do not automatically retry in parallel or switch to another voice or paid provider.</p>
 <h2 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h2>
-<p>The new speech API documented here currently requires a build from <a href="https://github.com/ChatArch/ChatVoice/tree/1a6a729234e614bfe032a6baa06e9061afc3f92f">source containing the feature</a>. The published <code>ChatVoice 0.5.3</code> package on PyPI does not include these endpoints; installing that release alone does not provide <code>/v1/voices</code> or <code>/v1/audio/speech</code>. Check the repository for source-branch and subsequent release availability.</p>
+<p>Build from the <a href="https://github.com/ChatArch/ChatVoice">ChatVoice repository</a> at a revision that includes the required routes. PyPI package <code>ChatVoice 0.5.3</code> lacks <code>/v1/voices</code>, <code>/v1/audio/speech</code> and the saved clip library. When upgrading, check the release notes for all three features.</p>
 <p>The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by <code>CHATVOICE_CLONE_LAB_URL</code>, using <code>CHATVOICE_CLONE_LAB_ORIGIN</code> and its managed models. Do not expose model ports or their internal credentials publicly.</p>
 <p>System voices reuse the independent TTS configuration and run only when selected explicitly. Configured capabilities in the catalog are not proof of a recent successful synthesis. Verify a real generation, returned voice/model metadata and complete audio decoding before declaring a backend ready.</p>
-<p>The current limiter is process-local: 60 catalog reads/minute, six generations/minute, six registrations/hour and 30 deletions/hour. Each account may run only one generation or registration at a time. Deploy with one worker; introduce a shared limiter before using multiple workers.</p>
-<p>Back up saved voice references and the account database. Code rollback must not overwrite users' saved voices, ratings or tokens. MP3 requires <code>ffmpeg</code>. Preserve the deployment's local/public ingress convention and correct public Host/HTTPS origin; do not redirect clients to an internal domain.</p>
+<p>One worker enforces a shared per-account limit of 60 voice or clip reads per minute, six syntheses per minute, six registrations per hour and 30 deletions per hour. Each account may run only one synthesis or registration at a time. These limits also cover browser one-shot cloning and saved clip operations. Use a shared limiter before adding workers.</p>
+<p>Follow the <a href="../runtime-layout/#backup">backup guide</a> to preserve registered references and saved clips with the account database. Code rollback must not overwrite users' saved voices, ratings or tokens. MP3 requires <code>ffmpeg</code>. Preserve the deployment's local/public ingress convention and correct public Host/HTTPS origin; do not redirect clients to an internal domain.</p>
 <p><a href="../api-access/">HTTP API</a> · <a href="../voice-cloning/">Voice cloning</a> · <a href="../deployment/">Deployment</a></p>
 
 

@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -756,7 +758,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -813,6 +843,8 @@
   
     
     
+      
+        
       
         
       
@@ -912,6 +944,34 @@
     
   
     Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
   
 
     
@@ -1572,12 +1632,15 @@
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── asr  # Inspect ASR provider configuration; no secret values.
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>├── data  # Read meeting and conversation records from a running service.
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>├── doctor [--json]  # Check local service readiness; read-only and secret-safe.
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── health  # Read health from a running ChatVoice service; no writes.
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── serve  # Start packaged ChatVoice services; long-running side effects.
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── service  # Plan and inspect ChatVoice service deployment.
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>└── tokens  # Manage service API tokens; remote credential side effects.
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── dump &lt;ARCHIVE&gt; [--home HOME] [--json]  # Export text and account metadata to a new .tar.gz or .tar.zst archive.
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── health  # Read health from a running ChatVoice service; no writes.
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── load &lt;ARCHIVE&gt; [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # Validate or restore a portable archive. Stop the target service before restoring.
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── serve  # Start packaged ChatVoice services; long-running side effects.
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── service  # Plan and inspect ChatVoice service deployment.
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>└── tokens  # Manage service API tokens; remote credential side effects.
 </code></pre></div>
+<p>Top-level <a href="../migration/">dump and load</a> move private text and account metadata without credentials or media. For <code>load</code>, <code>--force</code> also accepts the alias <code>--backup-existing</code>. <code>load --help</code> shows the two arguments to <code>--password-env ACCOUNT ENV</code>.</p>
 <h2 id="accounts"><code>accounts</code><a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>chatvoice accounts
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>├── add &lt;ACCOUNT&gt; [--display-name DISPLAY-NAME] [--password-env PASSWORD-ENV] [--json]  # Create one invited account; writes the local service database.

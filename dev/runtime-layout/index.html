@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://arch.gh.wzhecnu.cn/ChatVoice/dev/runtime-layout/">
       
       
-        <link rel="prev" href="../deployment/">
+        <link rel="prev" href="../migration/">
       
       
         <link rel="next" href="../recording-storage/">
@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    我的作品
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -815,6 +845,8 @@
   
     
     
+      
+        
       
         
       
@@ -917,6 +949,34 @@
     
   
     部署与启动
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    跨机迁移
   
 
     
@@ -1484,6 +1544,18 @@
 <td><code>data/meeting-audio/</code> 私有文件；SQLite 保存关联元数据</td>
 </tr>
 <tr>
+<td>注册音色</td>
+<td><code>speech/owners/</code> 下的私有参考音和逐字稿</td>
+</tr>
+<tr>
+<td>已保存的合成音频</td>
+<td>独立的 <code>speech/generated/audio.sqlite3</code>，含音频字节及元数据</td>
+</tr>
+<tr>
+<td>临时音频转换</td>
+<td><code>speech/runtime/</code> 中按请求建立的临时文件，处理完毕后清理</td>
+</tr>
+<tr>
 <td>音频上传暂存</td>
 <td><code>temp/audio-uploads/</code>，正常处理结束后清理</td>
 </tr>
@@ -1498,12 +1570,17 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── data/
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   ├── meetings.sqlite3
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│   └── meeting-audio/
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── logs/
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── run/
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── temp/
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   ├── asr/
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   └── audio-uploads/
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>└── model-cache/
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── speech/
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>│   ├── owners/
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>│   ├── generated/
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   │   └── audio.sqlite3
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   └── runtime/
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── logs/
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── run/
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── temp/
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>│   ├── asr/
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>│   └── audio-uploads/
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>└── model-cache/
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>chatvoice<span class="w"> </span>paths<span class="w"> </span>--json
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chatvoice<span class="w"> </span>doctor<span class="w"> </span>--json
@@ -1555,7 +1632,8 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>dump<span class="w"> </span>--output<span class="w"> </span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.chatarch/chatvoice/backup.sqlite3"</span><span class="w"> </span>--json
 </code></pre></div>
 <p>备份使用 SQLite 一致性快照。不要在写入时仅复制主 <code>.sqlite3</code> 文件而忽略 WAL 状态。</p>
-<p>该命令不备份原始音频。使用保留模式时先正常停止服务，把数据库快照与 <code>data/meeting-audio/</code> 一起备份；恢复时保持相同 storage key。只恢复 SQLite 会留下无法播放的资产元数据，不能恢复丢失的录音文件。</p>
+<p>该数据库含账号凭据材料和会话信息，请限制备份访问权限。快照不含音频。需要保留媒体时，先正常停止服务，再保存数据库快照，并复制已存在的 <code>data/meeting-audio/</code>、<code>speech/owners/</code> 和 <code>speech/generated/</code>。恢复时使用配套目录，保留文件权限和存储键。备份副本需另行保护和清理，服务内的删除操作不会擦除备份。</p>
+<p><a href="../migration/">跨机文本迁移</a>使用 <code>chatvoice dump</code> 和 <code>chatvoice load</code>。归档排除凭据、会话、Token、录音、音色参考与合成成品。</p>
 <p>恢复会替换当前数据库。先正常停止服务，再确认目标和备份：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>chatvoice.service
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>import<span class="w"> </span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.chatarch/chatvoice/backup.sqlite3"</span><span class="w"> </span>--yes<span class="w"> </span>--json

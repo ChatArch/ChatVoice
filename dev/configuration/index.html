@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://arch.gh.wzhecnu.cn/ChatVoice/dev/configuration/">
       
       
-        <link rel="prev" href="../voice-cloning/">
+        <link rel="prev" href="../audio-library/">
       
       
         <link rel="next" href="../deployment/">
@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    我的作品
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -815,6 +845,8 @@
   
     
     
+      
+        
       
         
       
@@ -1041,6 +1073,34 @@
     
   
     部署与启动
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    跨机迁移
   
 
     
@@ -1777,6 +1837,16 @@
 <td><code>CHATVOICE_VOICECLONE_URL</code></td>
 <td>空</td>
 <td>独立 VoiceClone 服务根地址</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_CLONE_LAB_URL</code></td>
+<td>空</td>
+<td>“声音克隆”区背后的克隆实验室服务，只能是回环 http 地址（如 <code>http://127.0.0.1:18189</code>）；留空则该区显示未接入</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_CLONE_LAB_ORIGIN</code></td>
+<td>同 <code>CHATVOICE_PUBLIC_ORIGIN</code></td>
+<td>实验室配置里登记的站点 origin（它只接受精确的 https origin）</td>
 </tr>
 <tr>
 <td><code>CHATVOICE_VOICECLONE_TIMEOUT_SECONDS</code></td>
