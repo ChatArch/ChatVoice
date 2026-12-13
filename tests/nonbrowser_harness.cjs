@@ -162,6 +162,11 @@ function harness(mutation) {
     navigator: { clipboard: { async writeText(text) { clipboard = text; } }, mediaDevices: { async getUserMedia() { const track = { stop() { this.stopped = true; } }; tracks.push(track); return { getTracks: () => [track] }; } } },
     localStorage: { getItem: key => localValues.has(key) ? localValues.get(key) : null, setItem(key, value) { localValues.set(key, String(value)); }, removeItem(key) { localValues.delete(key); } },
     indexedDB: { open() { const pending = {}; queueMicrotask(() => { pending.result = database; pending.onupgradeneeded?.(); pending.onsuccess?.(); }); return pending; } },
+    OfflineAudioContext: class {
+      async decodeAudioData() {
+        return { sampleRate:24000, duration:3, length:72000, numberOfChannels:1, getChannelData:()=>new Float32Array(72000).fill(.1) };
+      }
+    },
     WebSocket: Socket, AudioContext: AudioGraph, MediaRecorder: Recorder,
     URL: { createObjectURL: () => `blob:offline-${++serial}`, revokeObjectURL: value => revoked.push(value) },
     btoa: value => Buffer.from(value, 'binary').toString('base64'), atob: value => Buffer.from(value, 'base64').toString('binary'),

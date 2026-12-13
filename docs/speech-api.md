@@ -11,6 +11,8 @@
 | `voices:read` | 列出当前账号可使用的音色 |
 | `speech:generate` | 用可访问的音色生成语音 |
 | `voices:write` | 保存、删除自己的音色参考 |
+| `audio:read` | 列出、试听与下载本账号保存的合成音频 |
+| `audio:write` | 保存或删除本账号的合成音频 |
 | `read:meetings` / `read:conversations` | 原有记录导出，与语音权限独立 |
 
 一般客户端只需前两项。已有 Token 不自动增加权限；需要新用途时创建新 Token。完整 Token 只在创建时显示一次，保存到客户端的凭据系统，服务端保存其哈希。不要把它放进前端代码、网页 URL、Git 或分享的终端截图。遗失时撤销后重新创建。
@@ -68,6 +70,10 @@ with output.open("xb") as stream:
 
 响应的 `X-TTS-Provider`、`X-TTS-Model`、`X-TTS-Voice` 说明实际后端和固定音色 ID。请求模型可以是简写，响应模型可能是完整 checkpoint 名称。当前为一次请求返回完整音频，不提供流式语音。
 
+## 保存本次生成的音频
+
+默认只返回音频。需要在本账号保留 **30 天**时，向请求中加入 JSON 布尔字段 `"save": true`。Token 需要同时拥有 `speech:generate` 和 `audio:write` 权限。响应仍返回音频，新增的 `X-Audio-Id` 响应头给出成品 ID。查阅[我的合成音频](audio-library.md)了解读取、配额与删除方式。
+
 ## 接入自己的音色
 
 准备本人或已获授权的参考录音：**3–30 秒、PCM16 WAV、单声道或双声道、16–48 kHz、最大 4 MiB**。参考文字必须与录音内容对应，长度为 1–500 字符。干净、连续的人声更适合作为参考。
@@ -101,9 +107,9 @@ with urlopen(request, timeout=30) as response:
 
 将返回的 `id` 用作生成请求的 `voice`。默认每个账号最多保存 8 个音色、合计 32 MiB 参考音频。自己的参考录音和文字存储在服务端私有运行目录，归属于注册账号；其他账号不能列出、生成或删除它。Token 撤销不自动删除音色，可换用同一账号的新 Token。
 
-不再需要时，用带 `voices:write` 的 Token 调用 `DELETE /v1/voices/{id}`。服务内建音色不可通过这个接口删除。删除不会回收已下载到其他设备的合成音频。生成结果由客户端自行保存，服务不建立合成历史库。
+用带 `voices:write` 的 Token 调用 `DELETE /v1/voices/{id}` 删除自己的参考音和逐字稿。服务内建音色不可通过该接口删除。已有成品与下载副本独立保留，不需要的成品请另行调用 `DELETE /v1/audio/{id}` 删除。
 
-这个注册流程与网页的一次性参考上传不同：注册会保留参考以便后续按 ID 调用；一次性克隆任务仍按原来的生命周期处理。
+网页[一次性克隆](voice-cloning.md)仅在本次合成中使用参考音和逐字稿。选择保存成品也不会注册音色，成品元数据中的临时 `voice` ID 无法再次用于合成。
 
 ## 接口与错误
 
@@ -112,7 +118,10 @@ with urlopen(request, timeout=30) as response:
 | `GET /v1/voices` | `voices:read` | 当前账号可访问的音色、支持的模型和格式 |
 | `POST /v1/voices` | `voices:write` | 创建本人音色并返回稳定 ID |
 | `DELETE /v1/voices/{id}` | `voices:write` | 删除自己的已注册音色 |
-| `POST /v1/audio/speech` | `speech:generate` | WAV/MP3 二进制音频 |
+| `POST /v1/audio/speech` | `speech:generate`，保存时另需 `audio:write` | WAV 或 MP3，保存后返回 `X-Audio-Id` |
+| `GET /v1/audio` | `audio:read` | 本账号尚未到期的成品列表 |
+| `GET /v1/audio/{id}` | `audio:read` | 成品二进制音频 |
+| `DELETE /v1/audio/{id}` | `audio:write` | 删除指定成品 |
 
 自建模型生成文字最多 1000 字符，云舟最多 800 字符；音色列表的 `max_input_characters` 给出对应上限。长稿按句或段落拆分，缓存时同时包含文字、音色 ID、模型与格式，避免换音色后复用旧文件。服务按账号限制请求速率和并发，新增 Token 不会绕过同一账号的限制。
 
@@ -120,7 +129,8 @@ with urlopen(request, timeout=30) as response:
 | --- | --- |
 | 401 | 检查 Token 是否存在、过期或已撤销 |
 | 403 | 检查 scope 和账号角色 |
-| 404 | 音色不存在或当前账号无权访问 |
+| 404 | 音色或成品不存在、已过期或无权访问 |
+| 409 | 保存空间或数量超限 |
 | 400 / 413 / 422 | 修正参数、参考音频、格式或请求长度 |
 | 429 | 达到速率或并发上限；按 `Retry-After` 等待 |
 | 502 / 503 / 504 | 上游输出无效、服务未配置或超时；检查后端状态 |
@@ -129,14 +139,14 @@ with urlopen(request, timeout=30) as response:
 
 ## 部署者接入
 
-本页介绍的新语音 API 目前需要从[包含该功能的源码](https://github.com/ChatArch/ChatVoice/tree/1a6a729234e614bfe032a6baa06e9061afc3f92f)构建安装。PyPI 已发布的 `ChatVoice 0.5.3` 尚不包含这些接口；只安装该旧发行包不会获得 `/v1/voices` 或 `/v1/audio/speech`。源码分支与后续发行版本的可用状态请以仓库说明为准。
+请选用[仓库](https://github.com/ChatArch/ChatVoice)中包含所需接口的源码构建。PyPI 的 `ChatVoice 0.5.3` 不含 `/v1/voices`、`/v1/audio/speech` 或成品库。升级时请核对发行说明中是否已包含需要的功能。
 
 网页登录和 API Token 使用同一账号库；`/v1/*` 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 `CHATVOICE_CLONE_LAB_URL` 指定的回环实验室服务，沿用 `CHATVOICE_CLONE_LAB_ORIGIN` 与受管模型配置。模型服务和它们的内部 Token 不对外开放。
 
 系统音色复用已有的独立 TTS 配置，只有明确选择系统音色时才调用相应服务。音色列表包含已配置的能力，并不等于所有模型刚刚通过真实合成探测；上线仍要真实生成、核对模型/音色响应头并完整解码音频。
 
-当前限流在单个进程内共享：读取音色每分钟 60 次、生成每分钟 6 次、注册每小时 6 次、删除每小时 30 次；同账号只允许一个生成或注册操作进行。部署保持单 worker；改为多 worker 前应接入共享限流器。
+单进程内按账号共享额度。每分钟读取音色或成品合计 60 次、合成 6 次，每小时注册 6 次、删除 30 次。同一账号同时只能进行一次合成或注册。网页的一次性克隆和成品读取、删除也计入相应额度。多 worker 部署前须引入共享限流器。
 
-保留运行目录内的音色资料与数据库一起备份；代码回滚不要覆盖用户注册音色、评分或 Token 数据。MP3 输出需要可执行的 `ffmpeg`。沿用部署环境的 local/public 入口机制，让应用收到正确的公网 Host 与 HTTPS origin，不把浏览器重定向到内网域名。
+按[备份指南](runtime-layout.md#backup)将注册音色、成品库与账号数据库一起备份；代码回滚不要覆盖用户注册音色、评分或 Token 数据。MP3 输出需要可执行的 `ffmpeg`。沿用部署环境的 local/public 入口机制，让应用收到正确的公网 Host 与 HTTPS origin，不把浏览器重定向到内网域名。
 
 [HTTP 接口](api-access.md) · [声音复刻](voice-cloning.md) · [部署](deployment.md)

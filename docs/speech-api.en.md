@@ -11,6 +11,8 @@ Sign in to Voice and open **API Token** in settings. Give the token a purpose an
 | `voices:read` | List voices accessible to the account |
 | `speech:generate` | Generate speech with an accessible voice |
 | `voices:write` | Register and delete the account's own voice references |
+| `audio:read` | List, play and download the account's saved clips |
+| `audio:write` | Save clips at generation time and delete them |
 | `read:meetings` / `read:conversations` | Existing record exports, independent of speech |
 
 Most clients need only the first two. Existing tokens do not gain scopes automatically. The complete token is shown once; store it in your client's secret manager. The server stores a hash. Do not embed tokens in frontend code, URLs, Git or shared screenshots.
@@ -64,6 +66,10 @@ Omit `model` to use the selected voice's default. An explicit model must be supp
 
 `X-TTS-Provider`, `X-TTS-Model` and `X-TTS-Voice` identify the actual result. A short request model alias may resolve to a full checkpoint name in the response. This endpoint returns complete audio rather than streaming chunks.
 
+## Keep a generated clip
+
+By default, only the caller gets the audio. To save it under the same account for **30 days**, include the JSON boolean `"save": true`. The token needs both `speech:generate` and `audio:write`. The response still contains the audio and adds an `X-Audio-Id` header. Read the [saved speech guide](audio-library.md) for retrieval, quotas and deletion.
+
 ## Register your own voice
 
 Use your own voice or an explicitly authorized recording: **3–30 seconds, PCM16 WAV, mono or stereo, 16–48 kHz, up to 4 MiB**. Supply an accurate transcript of 1–500 characters. Clean, continuous speech works best as a reference.
@@ -97,9 +103,9 @@ with urlopen(request, timeout=30) as response:
 
 Use the returned `id` as `voice` in a speech request. The default quota is eight voices and 32 MiB of reference audio per account. References and transcripts are stored privately and belong to the registering account. Other accounts cannot list, use or delete them. Revoking a token does not delete its account's voices; a new token for the same account can use them.
 
-Delete a saved reference with `DELETE /v1/voices/{id}` and `voices:write`. Built-in voices cannot be deleted through this endpoint. Deletion does not recall audio already downloaded by clients. Generated speech is returned to the client; the service does not create a generation-history library.
+Use `DELETE /v1/voices/{id}` with `voices:write` to remove your reference and transcript. Built-in voices cannot be deleted here. Saved clips and downloaded copies remain available independently. Delete each unwanted saved clip with `DELETE /v1/audio/{id}`.
 
-Unlike the existing one-shot cloning workflow, registration intentionally retains the reference for future use by ID.
+[One-shot cloning](voice-cloning.md) uses the reference and transcript only for that request. Saving its output never enrolls a reusable voice. Its clip metadata may include a temporary `voice` ID that cannot be reused for synthesis.
 
 ## Routes and errors
 
@@ -108,7 +114,10 @@ Unlike the existing one-shot cloning workflow, registration intentionally retain
 | `GET /v1/voices` | `voices:read` | Accessible voices, models and formats |
 | `POST /v1/voices` | `voices:write` | Save an owned reference and return its ID |
 | `DELETE /v1/voices/{id}` | `voices:write` | Delete an owned registered voice |
-| `POST /v1/audio/speech` | `speech:generate` | Binary WAV or MP3 |
+| `POST /v1/audio/speech` | `speech:generate` plus `audio:write` when saving | WAV or MP3, with `X-Audio-Id` if saved |
+| `GET /v1/audio` | `audio:read` | Your unexpired clips |
+| `GET /v1/audio/{id}` | `audio:read` | Saved audio bytes |
+| `DELETE /v1/audio/{id}` | `audio:write` | Delete a saved clip |
 
 Speech input is limited to 1000 characters for self-hosted models and 800 for Yunzhou; each catalog entry exposes `max_input_characters`. Split long scripts at sentence boundaries. Cache by text, voice ID, model and format so a new voice never reuses an old recording. Rate and concurrency limits apply per account, including across multiple tokens.
 
@@ -116,7 +125,8 @@ Speech input is limited to 1000 characters for self-hosted models and 800 for Yu
 | --- | --- |
 | 401 | Missing, invalid, expired or revoked token |
 | 403 | Missing scope or account permission |
-| 404 | Voice absent or inaccessible |
+| 404 | Voice or clip missing, expired or inaccessible |
+| 409 | Storage quota exceeded |
 | 400 / 413 / 422 | Invalid arguments, reference, format or size |
 | 429 | Rate/concurrency limit; observe `Retry-After` |
 | 502 / 503 / 504 | Invalid upstream output, unavailable configuration or timeout |
@@ -125,14 +135,14 @@ A timeout may not cancel GPU inference already in progress. Do not automatically
 
 ## Deployment
 
-The new speech API documented here currently requires a build from [source containing the feature](https://github.com/ChatArch/ChatVoice/tree/1a6a729234e614bfe032a6baa06e9061afc3f92f). The published `ChatVoice 0.5.3` package on PyPI does not include these endpoints; installing that release alone does not provide `/v1/voices` or `/v1/audio/speech`. Check the repository for source-branch and subsequent release availability.
+Build from the [ChatVoice repository](https://github.com/ChatArch/ChatVoice) at a revision that includes the required routes. PyPI package `ChatVoice 0.5.3` lacks `/v1/voices`, `/v1/audio/speech` and the saved clip library. When upgrading, check the release notes for all three features.
 
 The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by `CHATVOICE_CLONE_LAB_URL`, using `CHATVOICE_CLONE_LAB_ORIGIN` and its managed models. Do not expose model ports or their internal credentials publicly.
 
 System voices reuse the independent TTS configuration and run only when selected explicitly. Configured capabilities in the catalog are not proof of a recent successful synthesis. Verify a real generation, returned voice/model metadata and complete audio decoding before declaring a backend ready.
 
-The current limiter is process-local: 60 catalog reads/minute, six generations/minute, six registrations/hour and 30 deletions/hour. Each account may run only one generation or registration at a time. Deploy with one worker; introduce a shared limiter before using multiple workers.
+One worker enforces a shared per-account limit of 60 voice or clip reads per minute, six syntheses per minute, six registrations per hour and 30 deletions per hour. Each account may run only one synthesis or registration at a time. These limits also cover browser one-shot cloning and saved clip operations. Use a shared limiter before adding workers.
 
-Back up saved voice references and the account database. Code rollback must not overwrite users' saved voices, ratings or tokens. MP3 requires `ffmpeg`. Preserve the deployment's local/public ingress convention and correct public Host/HTTPS origin; do not redirect clients to an internal domain.
+Follow the [backup guide](runtime-layout.md#backup) to preserve registered references and saved clips with the account database. Code rollback must not overwrite users' saved voices, ratings or tokens. MP3 requires `ffmpeg`. Preserve the deployment's local/public ingress convention and correct public Host/HTTPS origin; do not redirect clients to an internal domain.
 
 [HTTP API](api-access.md) · [Voice cloning](voice-cloning.md) · [Deployment](deployment.md)

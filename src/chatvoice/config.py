@@ -99,14 +99,22 @@ class ChatVoiceConfig(BaseEnvConfig):
         default="http://127.0.0.1:18087",
         desc="Trusted browser origin for account-management CSRF/Host checks, for example https://speakr.example.com.",
     )
+    CHATVOICE_CLONE_LAB_URL = EnvField(
+        "CHATVOICE_CLONE_LAB_URL",
+        desc="Loopback http origin for the clone workbench and one-shot Qwen3-TTS, e.g. http://127.0.0.1:18189.",
+    )
+    CHATVOICE_CLONE_LAB_ORIGIN = EnvField(
+        "CHATVOICE_CLONE_LAB_ORIGIN",
+        desc="HTTPS site origin registered in the clone lab's own configuration. Defaults to CHATVOICE_PUBLIC_ORIGIN.",
+    )
     CHATVOICE_VOICECLONE_URL = EnvField(
         "CHATVOICE_VOICECLONE_URL",
-        desc="Local VoiceClone sidecar base URL for one-shot voice cloning.",
+        desc="Optional legacy sidecar URL for administrators to inspect or delete existing jobs only.",
     )
     CHATVOICE_VOICECLONE_TIMEOUT_SECONDS = EnvField(
         "CHATVOICE_VOICECLONE_TIMEOUT_SECONDS",
         default="180",
-        desc="VoiceClone sidecar request timeout in seconds.",
+        desc="Legacy job cleanup request timeout in seconds.",
     )
     CHATVOICE_MEETING_NOTES_PROVIDER = EnvField(
         "CHATVOICE_MEETING_NOTES_PROVIDER",

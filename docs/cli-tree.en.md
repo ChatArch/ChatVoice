@@ -16,12 +16,16 @@ chatvoice
 ├── asr  # Inspect ASR provider configuration; no secret values.
 ├── data  # Read meeting and conversation records from a running service.
 ├── doctor [--json]  # Check local service readiness; read-only and secret-safe.
+├── dump <ARCHIVE> [--home HOME] [--json]  # Export text and account metadata to a new .tar.gz or .tar.zst archive.
 ├── health  # Read health from a running ChatVoice service; no writes.
+├── load <ARCHIVE> [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # Validate or restore a portable archive. Stop the target service before restoring.
 ├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
 ├── serve  # Start packaged ChatVoice services; long-running side effects.
 ├── service  # Plan and inspect ChatVoice service deployment.
 └── tokens  # Manage service API tokens; remote credential side effects.
 ```
+
+Top-level [dump and load](migration.md) move private text and account metadata without credentials or media. For `load`, `--force` also accepts the alias `--backup-existing`. `load --help` shows the two arguments to `--password-env ACCOUNT ENV`.
 
 ## `accounts`
 

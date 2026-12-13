@@ -7,9 +7,10 @@
 | 会话与账号 | 账号登录后使用 Cookie；写操作验证 CSRF | 受邀账号会话 |
 | 会议/对话存储 | Cookie + 所有权检查；写操作需 `X-CSRF-Token` | 保存自己的记录 |
 | 数据导出 | Bearer Token 与对应 scope | 程序化只读导出 |
-| 语音 API / 已注册音色 | Bearer Token 与语音 scope、账号所有权 | 按固定音色 ID 合成、保存自己的参考音色 |
-| 文本/ASR/TTS 处理 | 当前可供访客调用；服务端持有模型密钥 | 转换内容，不代表已保存记录 |
-| 声音复刻任务 | 账号会话、任务所有权，创建/删除需 CSRF | 授权声音的一次性生成 |
+| 语音 API、注册音色与成品 | Bearer Token、对应权限及所有权检查 | 按音色 ID 合成、注册音色、管理成品 |
+| 文本、ASR 和系统 TTS | 访客可处理内容，保存成品需登录和 CSRF | 服务端持有模型密钥 |
+| 一次性声音克隆 | 账号会话与 CSRF | 使用授权参考音和逐字稿生成 WAV |
+| 网页“我的作品” | 会话、所有权检查，写操作需 CSRF | 列出、试听、下载与删除自己的成品 |
 | 会中助手 | 账号 Cookie + 所有权检查；写操作需 CSRF | 账号材料与快速回答 |
 
 !!! warning "公开入口需要访问与额度控制"
@@ -139,25 +140,45 @@ Content-Type: application/json
 
 | 方法与路径 | 说明 |
 | --- | --- |
+| `GET /api/audio/channels` | 语音合成页渠道目录：`default_channel` 与 `channels`；每项包含 `id`、能力、API/本地类型、提供方/模型、`voices`、`default_voice`、`selectable`、不可用 `reason` 和健康状态；不执行上游合成探测 |
 | `GET /api/channels` | 全部模型渠道：能力、类型（`api`/`local`）、提供方、模型、健康（`available`/`failed`/`unverified`/`unconfigured`，只认真实调用）、自动路由顺序与是否生效；不含密钥 |
 | `GET /api/voice-library` | 音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、原始文件、时长和采样率、哪些音色能直接合成、默认音色、整包 zip 地址（`bundle_url`）；未导入时 `available: false` |
+| `GET /api/clone-lab/status` | 声音克隆区对当前访问者是否可用：`configured`、`allowed`、`reason`（`login` / `role` / 空） |
+| `GET/HEAD/POST /clone/{path}` | 声音克隆区（转发到回环上的克隆实验室）；仅管理员，写操作需 `X-CSRF-Token`；会话 Cookie 不转发 |
 | `GET /api/voice-library/audio/{path}` | 只读试听音频（仅清单里列出的文件），支持 Range；`?download=1` 以附件下载 |
 | `GET /api/asr/channels` | 当前可选识别通道 |
 | `POST /api/asr` | multipart：`file`、可选 `channel`/`correct`；返回 `raw_text`、`corrected_text`、`channel`、`meta` |
 | `WS /ws/asr/stream` | 网页使用的有界 PCM16 流；不是通用云 ASR 协议 |
-| `POST /api/tts` | JSON：`text`、可选 `voice`、`format`（`mp3` / `wav`）；返回音频 |
+| `POST /api/tts` | JSON 含 `text`，可选 `channel`、`voice`、`format`（`mp3` / `wav`）和布尔值 `save` |
+| `GET /api/voice-clone/status` | `voice-clone-qwen3` 的配置与健康状态。请在渠道里查看实际健康状态，`configured` 和 `ok` 只表示已配置 |
+| `POST /api/voice-clone/speech` | 以 multipart 表单提交一次性 Qwen3-TTS 克隆请求，直接返回 WAV |
+| `GET /api/audio-library` | 按生成时间倒序列出自己的成品 |
+| `GET /api/audio-library/{id}` | 试听或下载 WAV 或 MP3 文件 |
+| `DELETE /api/audio-library/{id}` | 删除自己的成品，需 `X-CSRF-Token` |
 | `GET /api/realtime/models` | 实时模型选择列表，不代表生成权限 |
 | `WS /ws/realtime?model={id}` | 当前 Qwen 实时语音代理 |
 
-独立 TTS 响应提供 `X-TTS-Provider`、`X-TTS-Model`、`X-TTS-Voice` 等元数据。必须核对实际音频内容，而不仅是 HTTP 200。
+从 `GET /api/audio/channels` 取得渠道 ID 与所属音色。显式提供 `channel` 时，未知渠道、非 TTS 渠道或不属于该渠道的 `voice` 返回 400；渠道未配置或未接入返回 503，不静默回退。省略 `channel` 保留原有服务端活动 TTS 配置和默认音色行为。
 
-VoiceClone 使用 `GET /api/voice-clone/status`、`POST /api/voice-clone/jobs`、`GET/DELETE /api/voice-clone/jobs/{id}` 和 `GET /api/voice-clone/jobs/{id}/audio`。[声音复刻指南](voice-cloning.md)说明授权和临时任务边界。
+TTS 响应提供 `X-TTS-Channel`、`X-TTS-Provider`、`X-TTS-Model`、`X-TTS-Voice` 等元数据；调用方应核对渠道/音色与实际音频内容，而不仅是 HTTP 200。
 
-创建复刻任务使用 multipart 字段 `reference_audio`、`text`、可选 `lang` / `duration_factor`。声音授权确认由网页流程执行；此 API 没有 `consent` 字段，调用者仍需保证参考声音使用授权。
+[一次性克隆](voice-cloning.md)要求登录和 `X-CSRF-Token`。用 `multipart/form-data` 提交以下字段，每个字段最多出现一次。
+
+| 字段 | 要求 |
+| --- | --- |
+| `reference_audio` | 已授权的 PCM16 WAV，3–30 秒，单声道或双声道，16–48 kHz，最大 4 MiB |
+| `prompt_text` | 与参考音匹配的逐字稿，1–500 字符 |
+| `text` | 需要合成的新文字，1–1000 字符 |
+| `consent` | 获得声音本人授权后传 `true` |
+| `save` | 可选，传 `true` 或 `false`，默认为 `false` |
+
+两个合成入口默认只返回音频，保存成品时均需登录和 `X-CSRF-Token`。保存成功后，响应头 `X-Audio-Id` 提供成品 ID。成品保留 30 天，配额及删除规则见[我的合成音频](audio-library.md)。
+
+旧版 `POST /api/voice-clone/jobs`（需 CSRF）和 `GET /api/voice-clone/jobs/{id}/audio` 通过登录校验后返回 410。仅管理员可通过 `GET/DELETE /api/voice-clone/jobs/{id}` 查看和清理遗留任务，删除需 CSRF。
 
 ## API Token 与导出 {#tokens}
 
-语音客户端使用独立的 `voices:read`、`speech:generate`、`voices:write` 权限；旧 Token 不自动扩权。`/v1/voices` 和 `/v1/audio/speech` 的完整示例见[语音 API 与自有音色](speech-api.md)。
+[语音 API 与自有音色](speech-api.md)中，`GET /v1/voices` 需要 `voices:read`，`POST /v1/voices` 和 `DELETE /v1/voices/{id}` 需要 `voices:write`，`POST /v1/audio/speech` 需要 `speech:generate`。`GET /v1/audio` 和 `GET /v1/audio/{id}` 需要 `audio:read`，合成时保存成品或调用 `DELETE /v1/audio/{id}` 需要 `audio:write`。已有 Token 不自动扩权。
 
 网页设置可创建和撤销 Token。也可用命令行：
 

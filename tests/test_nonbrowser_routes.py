@@ -1,5 +1,6 @@
 """Offline ASGI routes: isolated persistence and deterministic upstream boundaries."""
 import asyncio
+import base64
 from contextlib import closing
 import importlib
 import io
@@ -12,6 +13,7 @@ import pytest
 import fastapi.routing
 import starlette.responses
 
+from test_speech_service import lab, wav  # noqa: F401
 from test_api_tokens import _sample_meeting_payload, _sample_conversation_payload
 
 
@@ -130,44 +132,132 @@ def test_account_record_token_session_lifecycle(flows_app, kind, payload):
     run_flow(scenario())
 
 
-@pytest.mark.parametrize("mode", ["success", "empty", "too_large", "upstream_invalid", "failed"])
-def test_clone_routes_lifecycle(flows_app, monkeypatch, mode):
-    jobs = {}
-    def request(method, route, body=None, content_type=None):
-        if method == "DELETE":
-            jobs.pop("offline", None)
-            return {"deleted": True}
-        if mode == "upstream_invalid":
-            raise flows_app.HTTPException(status_code=422, detail="invalid audio")
-        assert b"reference_audio" in body and b"synthetic" in body
-        jobs["offline"] = {"job_id": "offline", "status": "failed" if mode == "failed" else "ready"}
-        return jobs["offline"]
-    monkeypatch.setattr(flows_app, "_voiceclone_request_json", request)
-    monkeypatch.setattr(flows_app, "_voiceclone_get_json", lambda route: jobs["offline"])
-    monkeypatch.setattr(flows_app, "_voiceclone_get_audio", lambda route: (b"RIFFsynthetic", "audio/wav"))
-    monkeypatch.setattr(flows_app, "MAX_VOICECLONE_REFERENCE_BYTES", 32)
+@pytest.mark.parametrize("mode,expected", [
+    ("success", 200), ("save", 200), ("empty", 400), ("too_large", 413),
+    ("upstream_invalid", 502), ("failed", 503), ("full", 409), ("disabled", 503),
+])
+def test_clone_routes_lifecycle(flows_app, monkeypatch, lab, mode, expected):
+    from chatvoice import audio_library
+    from chatvoice.speech_service import CUSTOM_ID, MAX_REFERENCE_BYTES
+
+    monkeypatch.setattr(flows_app, "CLONE_LAB_URL", "" if mode == "disabled" else lab.lab_url)
+    monkeypatch.setattr(flows_app, "CLONE_LAB_ORIGIN", lab.lab_origin)
+    monkeypatch.setattr(flows_app, "_speech_service", lambda: lab)
+    monkeypatch.setattr(flows_app, "_legacy_clone_job", lambda *_: pytest.fail("must never use legacy jobs"))
+    if mode == "full":
+        monkeypatch.setattr(audio_library, "MAX_ITEMS", 0)
+    upstream = lab._request_lab
+
+    async def request(route, payload=None):
+        result = await upstream(route, payload)
+        if route == "/api/action":
+            if mode == "upstream_invalid":
+                result["audioBase64"] = "invalid"
+            if mode == "failed":
+                raise flows_app.SpeechError(503, "model_unavailable", "unavailable")
+        return result
+    monkeypatch.setattr(lab, "_request_lab", request)
+
     async def scenario():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=flows_app.app), base_url="https://app.example.test") as client:
-            reference = b"" if mode == "empty" else b"x" * 33 if mode == "too_large" else b"synthetic"
-            files = {"reference_audio": ("reference.wav", reference, "audio/wav")}
-            assert (await client.post("/api/voice-clone/jobs", data={"text": "synthetic"}, files=files)).status_code == 401
+            path = "/api/voice-clone/speech"
+            assert (await client.post(path)).status_code == 401
             csrf = await login(client, flows_app, "clone@example.test")
-            assert (await client.post("/api/voice-clone/jobs", data={"text": "synthetic"}, files=files)).status_code == 403
-            result = await client.post("/api/voice-clone/jobs", data={"text": "synthetic"}, files=files, headers=csrf)
-            expected = {"empty": 400, "too_large": 413, "upstream_invalid": 422}.get(mode, 202)
-            assert result.status_code == expected, result.text
-            if expected != 202:
-                assert jobs == {}
+            assert (await client.post(path)).status_code == 403
+            assert (await client.get("/api/clone-lab/status")).json()["reason"] == "role"
+            reference = b"" if mode == "empty" else b"x" * (MAX_REFERENCE_BYTES + 1) if mode == "too_large" else wav()
+            files = {"reference_audio": ("private.wav", reference, "audio/wav")}
+            data = {"text": "synthetic", "prompt_text": "test words", "consent": "true"}
+            if mode in {"save", "full"}:
+                data["save"] = "true"
+            result = await client.post(path, data=data, files=files, headers=csrf)
+            assert result.status_code == expected, result.text[:100]
+            health = flows_app._CHANNEL_HEALTH.view("voice-clone-qwen3")["state"]
+            assert not (lab.root / "owners").exists(), "a one-shot request never enrolls a voice"
+            if mode in {"empty", "too_large", "full", "disabled"}:
+                assert not lab.calls and health == "unverified"
                 return
-            status = await client.get("/api/voice-clone/jobs/offline")
-            assert status.json()["status"] == jobs["offline"]["status"]
-            if mode == "success":
-                sound = await client.get("/api/voice-clone/jobs/offline/audio")
-                assert sound.content == b"RIFFsynthetic"
-                assert "voiceclone-offline.wav" in sound.headers["content-disposition"]
-            assert (await client.delete("/api/voice-clone/jobs/offline")).status_code == 403
-            assert (await client.delete("/api/voice-clone/jobs/offline", headers=csrf)).status_code == 200
-            assert jobs == {}
+            assert [route for route, _, _ in lab.calls] == ["/api/catalog", "/api/action"]
+            action = lab.calls[-1][1]
+            assert CUSTOM_ID.fullmatch(action["voiceId"])
+            assert action["provider"] == "qwen3-tts-self" and action["model"] == "Qwen3-TTS-12Hz-1.7B-Base"
+            assert base64.b64decode(action["audioBase64"]) == reference and action["audioName"] == "reference.wav"
+            assert action["promptText"] == data["prompt_text"] and action["text"] == data["text"]
+            assert action["consent"] is True and not action["instruction"] and not action["credentials"]
+            if expected != 200:
+                assert health == "failed" and "test words" not in result.text
+                return
+            assert health == "available" and result.content == wav(0.3)
+            assert result.headers["content-type"] == "audio/wav" and result.headers["cache-control"] == "no-store"
+            assert result.headers["x-tts-channel"] == "voice-clone-qwen3"
+            if mode == "save":
+                item, = (await client.get("/api/audio-library")).json()["data"]
+                assert item["id"] == result.headers["x-audio-id"]
+                assert "test words" not in str(item) and "synthetic" not in str(item)
+                assert (await client.get("/api/audio-library/" + item["id"])).content == result.content
+            else:
+                assert "x-audio-id" not in result.headers
+                assert not flows_app._audio_library().path.exists()
+    run_flow(scenario())
+
+
+def test_one_shot_rejects_untrusted_fields_and_excess_bytes(flows_app, monkeypatch, lab):
+    from chatvoice.web import clone_upload
+
+    monkeypatch.setattr(flows_app, "CLONE_LAB_URL", lab.lab_url)
+    monkeypatch.setattr(flows_app, "CLONE_LAB_ORIGIN", lab.lab_origin)
+    monkeypatch.setattr(flows_app, "_speech_service", lambda: lab)
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=flows_app.app), base_url="https://app.example.test") as client:
+            path = "/api/voice-clone/speech"
+            csrf = await login(client, flows_app, "limits@example.test")
+            data = {"text": "synthetic", "prompt_text": "test words", "consent": "true"}
+            files = {"reference_audio": ("private.wav", wav(), "audio/wav")}
+            for extra in ({"prompt_text": " "}, {"voiceId": "rex-qr-07"}, {"consent": ["false", "true"]}, {"save": "1"}):
+                result = await client.post(path, data={**data, **extra}, files=files, headers=csrf)
+                assert result.status_code == 400
+            result = await client.post(path, content=b"", headers={**csrf, "Content-Length": str(clone_upload._BODY_LIMIT + 1)})
+            assert result.status_code == 413
+            async def chunks():
+                yield b"--z\r\n"
+                yield b"x" * 100
+            monkeypatch.setattr(clone_upload, "_BODY_LIMIT", 64)
+            headers = {**csrf, "Content-Type": "multipart/form-data; boundary=z"}
+            assert (await client.post(path, headers=headers, content=chunks())).status_code == 413
+            # The seventh call must hit the same account's shared generation budget.
+            assert (await client.post(path, data=data, files=files, headers=csrf)).status_code == 429
+            assert lab.calls == []
+    run_flow(scenario())
+
+
+def test_legacy_clone_disallows_creation_and_audio_and_limits_cleanup_to_admin(flows_app, monkeypatch):
+    calls = []
+    def upstream(request, timeout):
+        calls.append((request.method, request.full_url))
+        return io.BytesIO(b'{"status": "ready", "text": "private"}')
+    monkeypatch.setattr(flows_app.urllib.request, "urlopen", upstream)
+    monkeypatch.setattr(flows_app, "VOICECLONE_API_URL", "http://127.0.0.1:18187")
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=flows_app.app), base_url="https://app.example.test") as client:
+            path = "/api/voice-clone/jobs/old"
+            assert (await client.get(path)).status_code == 401
+            csrf = await login(client, flows_app, "legacy@example.test")
+            assert (await client.post("/api/voice-clone/jobs")).status_code == 403
+            assert (await client.post("/api/voice-clone/jobs", headers=csrf)).status_code == 410
+            assert (await client.get(path + "/audio")).status_code == 410
+            assert (await client.get(path)).status_code == 403
+            assert (await client.delete(path, headers=csrf)).status_code == 403
+            with closing(flows_app._meeting_db()) as db, db:
+                db.execute("UPDATE accounts SET role='admin'")
+            assert (await client.get(path + "/audio")).status_code == 410
+            assert (await client.get(path + "%3Fother")).status_code == 400
+            assert (await client.delete(path)).status_code == 403
+            assert calls == []
+            assert (await client.get(path)).json() == {"job_id": "old", "status": "ready"}
+            assert (await client.delete(path, headers=csrf)).json() == {"job_id": "old", "deleted": True}
+            assert calls == [(method, "http://127.0.0.1:18187/v1/jobs/old") for method in ("GET", "DELETE")]
+            assert flows_app._CHANNEL_HEALTH.view("voice-clone-qwen3")["state"] == "unverified"
     run_flow(scenario())
 
 

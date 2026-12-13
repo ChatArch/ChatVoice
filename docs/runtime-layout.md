@@ -10,6 +10,9 @@
 | 访客记录 | 当前浏览器 IndexedDB |
 | ASR 中间文件 | 运行根目录的 `temp/asr` |
 | 明确保留的会议音频 | `data/meeting-audio/` 私有文件；SQLite 保存关联元数据 |
+| 注册音色 | `speech/owners/` 下的私有参考音和逐字稿 |
+| 已保存的合成音频 | 独立的 `speech/generated/audio.sqlite3`，含音频字节及元数据 |
+| 临时音频转换 | `speech/runtime/` 中按请求建立的临时文件，处理完毕后清理 |
 | 音频上传暂存 | `temp/audio-uploads/`，正常处理结束后清理 |
 | 模型缓存 | 运行根目录的 `model-cache` 或显式指定的模型缓存 |
 
@@ -20,6 +23,11 @@
 ├── data/
 │   ├── meetings.sqlite3
 │   └── meeting-audio/
+├── speech/
+│   ├── owners/
+│   ├── generated/
+│   │   └── audio.sqlite3
+│   └── runtime/
 ├── logs/
 ├── run/
 ├── temp/
@@ -61,7 +69,9 @@ chatvoice data dump --output "$HOME/.chatarch/chatvoice/backup.sqlite3" --json
 
 备份使用 SQLite 一致性快照。不要在写入时仅复制主 `.sqlite3` 文件而忽略 WAL 状态。
 
-该命令不备份原始音频。使用保留模式时先正常停止服务，把数据库快照与 `data/meeting-audio/` 一起备份；恢复时保持相同 storage key。只恢复 SQLite 会留下无法播放的资产元数据，不能恢复丢失的录音文件。
+该数据库含账号凭据材料和会话信息，请限制备份访问权限。快照不含音频。需要保留媒体时，先正常停止服务，再保存数据库快照，并复制已存在的 `data/meeting-audio/`、`speech/owners/` 和 `speech/generated/`。恢复时使用配套目录，保留文件权限和存储键。备份副本需另行保护和清理，服务内的删除操作不会擦除备份。
+
+[跨机文本迁移](migration.md)使用 `chatvoice dump` 和 `chatvoice load`。归档排除凭据、会话、Token、录音、音色参考与合成成品。
 
 恢复会替换当前数据库。先正常停止服务，再确认目标和备份：
 

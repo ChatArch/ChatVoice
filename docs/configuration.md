@@ -8,7 +8,7 @@
 | 摘要、纪要改写、Todo | 纪要接口地址、密钥、模型 | [文本模型](text-models.md) |
 | 自动标题 | 标题接口地址、密钥、模型 | [文本模型](text-models.md) |
 | 系统音色 | TTS 协议、地址、密钥、模型、音色 | [语音合成](tts-models.md) |
-| 我的复刻声音 | VoiceClone 地址 | [声音复刻](voice-cloning.md) |
+| 一次性声音复刻 | 同机克隆实验室地址、HTTPS 来源、Qwen3-TTS 模型 | [声音复刻](voice-cloning.md) |
 | 实时对话 | 兼容语音配置与有效模型权限 | [网页使用](web-guide.md#realtime) |
 | 会中助手内部 beta | 默认关闭；无网页入口 | [内部 beta 边界](web-guide.md#copilot) |
 
@@ -108,8 +108,10 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 
 | 字段 | 默认值 | 用途 |
 | --- | --- | --- |
-| `CHATVOICE_VOICECLONE_URL` | 空 | 独立 VoiceClone 服务根地址 |
-| `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | 请求超时秒数，可按模型启动耗时调整 |
+| `CHATVOICE_VOICECLONE_URL` | 空 | 选填，仅用于管理员查看和清理旧 IndexTTS 任务 |
+| `CHATVOICE_CLONE_LAB_URL` | 空 | 一次性 Qwen3-TTS 和管理员工作台共用的实验室回环 HTTP 地址，须带端口，例如 `http://127.0.0.1:18189`。留空会停用这两个入口 |
+| `CHATVOICE_CLONE_LAB_ORIGIN` | 同 `CHATVOICE_PUBLIC_ORIGIN` | 实验室配置里登记的站点 origin（它只接受精确的 https origin） |
+| `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | 旧任务查询与清理的超时秒数 |
 | `CHATVOICE_HOME` | `$CHATARCH_HOME/chatvoice` 或 `~/.chatarch/chatvoice` | 运行根目录；为 CLI 和服务启动器设置进程环境覆盖 |
 | `CHATVOICE_SQLITE_PATH` | 运行根目录下 `data/meetings.sqlite3` | 显式 SQLite 路径；用进程环境统一账号命令与 Web 服务 |
 | `CHATVOICE_REALTIME_MODELS` | 空 | 逗号分隔的实时模型允许列表；仍须符合后端支持范围和使用权限 |

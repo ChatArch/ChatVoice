@@ -12,6 +12,8 @@ ChatVoice is the ChatArch Python package behind the Speakr recording and meeting
 | Record, summarize and refine notes | [Web guide](https://arch.gh.wzhecnu.cn/ChatVoice/en/web-guide/) |
 | Convert a summary into an action plan | [Markdown Todo](https://arch.gh.wzhecnu.cn/ChatVoice/en/markdown-todo/) |
 | Configure ASR, text, TTS or voice cloning | [Configuration](https://arch.gh.wzhecnu.cn/ChatVoice/en/configuration/) |
+| Register voices and save or download audio | [Speech API](https://arch.gh.wzhecnu.cn/ChatVoice/en/speech-api/) · [Audio library](https://arch.gh.wzhecnu.cn/ChatVoice/en/audio-library/) |
+| Move accounts and text between hosts | [dump and load](https://arch.gh.wzhecnu.cn/ChatVoice/en/migration/) |
 | Deploy, invite accounts and back up data | [Deployment](https://arch.gh.wzhecnu.cn/ChatVoice/en/deployment/) |
 | Manage invited accounts and profiles | [User Management](https://arch.gh.wzhecnu.cn/ChatVoice/en/user-management/) |
 | Integrate with automation | [CLI tree](https://arch.gh.wzhecnu.cn/ChatVoice/en/cli-tree/) · [HTTP API](https://arch.gh.wzhecnu.cn/ChatVoice/en/api-access/) · [Python interfaces](https://arch.gh.wzhecnu.cn/ChatVoice/en/interface-tree/) |
@@ -37,7 +39,7 @@ The development branch adds **Settings → speech recognition backend** for comp
 - A blank meeting has exactly two routes: recognition-only discards source audio with no replay; signed-in users may choose recording + recognition to retain and replay this meeting. First start locks the route permanently. Import requires login, always retains the source for replay, and supports files up to 128 MiB (over 12 MiB uses sequential 30-second ASR windows).
 - Summary generation, direct editing, conversation-based refinement and undo.
 - Explicit summary-to-Todo conversion, a separate Markdown editor and refinement conversation, copy and `.md` export. No automatic conversion or task execution.
-- Configurable system TTS and an independent one-shot voice-cloning service.
+- Select a system voice or sign in to try Qwen3-TTS with an authorized sample and its transcript. Saving a result is optional.
 - Qwen realtime voice conversations when the configured backend grants access.
 - Copilot is a parked internal beta: no app navigation or `/copilot` page. Backend and algorithm code remain for possible later development; internal experimental APIs stay off by default and material data is not deleted.
 - CLI and Python clients, scoped API tokens and single-file SQLite backup/restore.

@@ -141,20 +141,12 @@ def test_saved_text_locks_mode_but_does_not_invent_a_finished_capture(audio_app,
 def test_clone_health_probe_is_not_successful_synthesis(audio_app, monkeypatch):
     from chatvoice.model_channels import HealthBook
 
-    monkeypatch.setattr(audio_app, "VOICECLONE_API_URL", "http://sidecar.invalid")
+    monkeypatch.setattr(audio_app, "CLONE_LAB_URL", "http://127.0.0.1:18189")
+    monkeypatch.setattr(audio_app, "CLONE_LAB_ORIGIN", "https://app.example.test")
     monkeypatch.setattr(audio_app, "_CHANNEL_HEALTH", HealthBook())
-    monkeypatch.setattr(audio_app, "_voiceclone_get_json", lambda path: {"ok": True, "engine": "indextts"})
     response = asyncio.run(audio_app.voice_clone_status())
-    assert json.loads(response.body)["status"] == "ready"
+    assert json.loads(response.body)["status"] == "configured"
     assert audio_app._CHANNEL_HEALTH.view(audio_app.VOICECLONE_CHANNEL_ID)["state"] == "unverified"
-
-    async def flow():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=audio_app.app), base_url="https://app.example.test") as client:
-            await _login(client, audio_app, "clone-health@example.test")
-            monkeypatch.setattr(audio_app, "_voiceclone_get_json", lambda path: {"status": "running"})
-            assert (await client.get("/api/voice-clone/jobs/synthetic-job")).status_code == 200
-            assert audio_app._CHANNEL_HEALTH.view(audio_app.VOICECLONE_CHANNEL_ID)["state"] == "unverified"
-            monkeypatch.setattr(audio_app, "_voiceclone_get_json", lambda path: {"status": "completed"})
-            assert (await client.get("/api/voice-clone/jobs/synthetic-job")).status_code == 200
-            assert audio_app._CHANNEL_HEALTH.view(audio_app.VOICECLONE_CHANNEL_ID)["state"] == "available"
-    asyncio.run(flow())
+    audio_app._CHANNEL_HEALTH.record_failure(audio_app.VOICECLONE_CHANNEL_ID, "network")
+    response = asyncio.run(audio_app.voice_clone_status())
+    assert json.loads(response.body)["channels"][0]["health"]["state"] == "failed"

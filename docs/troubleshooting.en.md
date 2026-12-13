@@ -7,7 +7,7 @@ Separate user entry, business processing and external models before restarting c
 | Page/microphone unavailable | Actual URL, HTTPS, browser permission | [Web guide](web-guide.md) |
 | Summary/Todo failure | Purpose-specific settings, 502/503, quota | [Text models](text-models.md) |
 | TTS catalog/generation failure | Independent TTS settings and audio format | [Speech backends](tts-models.md) |
-| Clone backend offline | Configured address, listener and supervisor | [Clone diagnosis](#voiceclone) |
+| Cloning failed | Reference audio, lab configuration and model status | [Clone diagnosis](#voiceclone) |
 | Missing record after refresh | Account/guest mode, origin and save state | [Retention](recording-storage.md) |
 | Read-only API denied | Scope, expiry, revocation, ownership | [HTTP API](api-access.md) |
 
@@ -37,16 +37,14 @@ journalctl --user -u chatvoice.service -n 100 --no-pager
 
 Logging depends on the launcher. A `logs/` directory does not imply complete upstream error-body capture.
 
-## Clone backend offline {#voiceclone}
+## Cloning failed {#voiceclone}
 
-1. Read `CHATVOICE_VOICECLONE_URL` to identify the real host and port.
-2. Request its `/health` from the main-service host, not only sidecar loopback.
-3. Check the listener, runtime, complete model directory and existing supervisor.
-4. If a temporary session disappeared, reuse its environment under durable supervision. Do not reinstall all GPU dependencies or restart the web app unnecessarily.
-5. Run an authorized test job, confirm `model_loaded=true`, decode audio and remove the job.
-6. Read ChatVoice `/api/voice-clone/status`: expect `configured=true` and `status=ready`.
+1. Use **Speech synthesis → Audio channel** for one-shot cloning. Regular users can do this even when the separate **Voice cloning** workbench shows an administrator prompt.
+2. Check `GET /api/voice-clone/status`. For `configured=false`, verify the loopback host and port in `CHATVOICE_CLONE_LAB_URL` and the HTTPS origin in `CHATVOICE_CLONE_LAB_ORIGIN`. For `status=configured`, check the lab process and model behind `qwen3-tts-self`. Reading configuration does not run inference.
+3. For 400 or 413, review the [reference, transcript and consent requirements](voice-cloning.md). For 401 or 403, verify login and CSRF. A 429 may indicate a busy model, a concurrent enrollment or a rate limit. Respect `Retry-After`. For 503 or 504, check model availability and cold start time.
+4. Synthesize with an authorized test sample, decode the returned WAV and inspect `channels[0].health.state`. If a request to save a result was interrupted, refresh [My works](audio-library.md) first. Check the account storage quota for 409.
 
-`model_loaded=false` may mean a cold start rather than an offline service. Inspect state before deciding to restart.
+A 410 from the old job creation endpoint means the client is using a retired interface. Refresh the page or update the integration to use `POST /api/voice-clone/speech`.
 
 ## Storage and identity
 

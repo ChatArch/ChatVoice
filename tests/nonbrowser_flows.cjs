@@ -90,37 +90,28 @@ const cases = {
     }
     app.element('clone-consent').checked = mode !== 'noConsent';
     await app.element('clone-consent').dispatch('change');
+    app.element('clone-prompt').value = mode === 'noPrompt' ? '' : '参考音';
     const pending = deferred();
     app.respond = async (url, options) => {
       if (url === '/api/voice-clone/status') return json({configured: true, ok: true});
-      if (mode === 'staleCreate' && options.method === 'POST') return pending.promise;
-      if (options.method === 'POST') return json({ job_id: 'offline-job' }, 202);
-      if (mode === 'staleAudio' && url.endsWith('/audio')) return pending.promise;
-      if (url.endsWith('/audio')) return audio('clone', 'audio/wav');
+      assert.equal(url, '/api/voice-clone/speech');
       if (mode === 'stale') return pending.promise;
-      if (mode === 'failed') return json({ status: 'failed', error_message: 'offline failed' });
-      if (mode === 'poll' && app.requests.filter(item => item.url.endsWith('/offline-job')).length === 1) return json({status: 'running', progress: .5});
-      return json({ status: 'ready', engine: 'offline' });
+      if (mode === 'staleAudio') return {...audio(), blob: () => pending.promise};
+      if (mode === 'failed') return json({detail:'offline failed'}, 503);
+      return audio('clone', mode === 'invalidAudio' ? 'text/html' : 'audio/wav');
     };
     const work = app.element('synthesize-voice').click();
-    if (['stale', 'staleCreate', 'staleAudio'].includes(mode)) {
-      await app.settle(() => app.requests.length === (mode === 'staleCreate' ? 1 : mode === 'staleAudio' ? 3 : 2));
+    if (mode.startsWith('stale')) {
+      await app.settle(() => app.requests.length === 1);
       const previousReference = app.run('cloneReferenceUrl');
       app.run('setCloneReference(null)');
       assert.ok(app.revoked.includes(previousReference));
-      assert.equal(app.run('cloneJobPollTimer'), null);
-      pending.resolve(mode === 'staleAudio' ? audio() : json({ status: 'ready', job_id: 'stale-job' }));
+      pending.resolve(mode === 'staleAudio' ? new Blob(['late'],{type:'audio/wav'}) : audio('late','audio/wav'));
     }
     await work;
-    if (mode === 'poll') {
-      assert.equal(app.run('cloneGenerating'), true);
-      const timer = app.run('cloneJobPollTimer');
-      assert.ok(app.timers.has(timer));
-      await app.timers.get(timer)();
-    }
     assert.equal(app.run('cloneGenerating'), false);
-    if (['guest', 'noReference', 'noConsent'].includes(mode)) assert.equal(app.requests.length, 0);
-    else if (mode === 'failed' || mode.startsWith('stale')) assert.equal(app.run('ttsAudioUrl'), null, 'stale/failed clone must not publish audio');
+    if (['guest', 'noReference', 'noConsent', 'noPrompt'].includes(mode)) assert.equal(app.requests.length, 0);
+    else if (mode !== 'success') assert.equal(app.run('ttsAudioUrl'), null, 'stale/failed clone must not publish audio');
     else {
       assert.equal(app.element('result-player').hidden, false);
       assert.equal(app.requests[0].headers['X-CSRF-Token'], 'csrf');
@@ -138,7 +129,7 @@ const cases = {
     }
     await app.run('refreshVoiceCloneStatus()');
     assert.equal(app.run('voiceSource'), 'clone');
-    assert.ok(app.element('clone-voice-card').classList.contains('active'));
+    assert.equal(app.element('clone-panel').hidden, false);
   },
   async realtime(mode = 'success') {
     const app = harness();
@@ -877,10 +868,14 @@ const cases = {
   },
   async tts(mode = 'success', format = 'mp3', mutation) {
     const app = harness(mutation);
-    app.run("systemTtsKeyConfigured = true; renderTtsVoices({tts: {default_voice: 'one', voices: [{id: 'one', label: 'One'}, {id: 'two', label: 'Two'}]}})");
+    const catalog = {default_channel:'tts-test',channels:[
+      {id:'tts-test',capability:'tts',kind:'api',provider:'Test',selectable:true,configured:true,voices:[{id:'one',label:'One'},{id:'two',label:'Two'}],default_voice:'one'},
+      {id:'voice-clone-qwen3',capability:'voiceclone',kind:'local',provider:'Local',selectable:true,configured:true,voices:[{id:'clone',label:'克隆声音'}],default_voice:'clone'}
+    ]};
+    app.run('renderTtsVoices('+JSON.stringify({audio_channels:catalog})+')');
     assert.equal(app.run('selectedTtsVoice'), 'one');
-    const card = app.document.querySelectorAll('.voice-card').find(item => item.dataset.voice === 'two');
-    await app.element('voice-options').dispatch('click', { target: card });
+    app.element('tts-voice-select').value = 'two';
+    await app.element('tts-voice-select').dispatch('change');
     const button = app.document.querySelectorAll('.format-button').find(item => item.dataset.format === format);
     await button.click();
     app.element('tts-text').value = mode === 'empty' ? '  ' : mode === 'long' ? '合成'.repeat(2000) : '合成';
@@ -896,18 +891,20 @@ const cases = {
     if (['error', 'timeout', 'emptyAudio'].includes(mode)) assert.equal(app.run('ttsAudioUrl'), null);
     else if (mode === 'empty') assert.equal(app.requests.length, 0);
     else {
-      assert.deepEqual(JSON.parse(app.requests[0].body), { text: app.element('tts-text').value, voice: 'two', format });
+      assert.deepEqual(JSON.parse(app.requests[0].body), { text: app.element('tts-text').value, voice: 'two', format, channel:'tts-test' });
       assert.equal(app.element('result-player').hidden, false);
       await app.element('download-voice').click();
       assert.ok(app.downloads.at(-1).download.endsWith(`.${format}`));
       assert.equal(app.downloads.at(-1).href, app.run('ttsAudioUrl'));
     }
-    app.run("selectTtsVoice('clone'); renderTtsVoices({tts: {voices: [{id: 'new', label: 'New'}]}})");
+    catalog.channels[0].voices=[{id:'new',label:'New'}];catalog.channels[0].default_voice='new';
+    app.run("selectTtsVoice('clone')");
+    app.run('renderTtsVoices('+JSON.stringify({audio_channels:catalog})+')');
     assert.equal(app.run('voiceSource'), 'clone');
-    assert.ok(app.element('clone-voice-card').classList.contains('active'));
-    app.run("selectTtsVoice('new'); systemTtsKeyConfigured = false; updateVoiceSubmitState()");
+    assert.equal(app.element('clone-panel').hidden, false);
+    app.run("selectAudioChannel('tts-test');selectTtsVoice('new'); systemTtsKeyConfigured = false; updateVoiceSubmitState()");
     assert.ok(app.element('synthesize-voice').disabled);
-    assert.match(app.element('synthesize-voice').title, /配置/);
+    assert.match(app.element('synthesize-voice').title, /配置|不可用/);
   },
   async token() {
     const app = harness();

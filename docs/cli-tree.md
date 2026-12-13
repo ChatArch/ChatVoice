@@ -16,12 +16,16 @@ chatvoice
 ├── asr  # 检查识别通道设置
 ├── data  # 读取服务记录或备份本地数据库
 ├── doctor [--json]  # 只读本地运行依赖与路径检查
+├── dump <ARCHIVE> [--home HOME] [--json]  # 导出账号元数据和文本到新的迁移归档
 ├── health  # 检查运行中服务
+├── load <ARCHIVE> [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # 预演或恢复迁移归档，实际恢复前先停目标服务
 ├── paths [--json]  # 只读解析后的运行目录
 ├── serve  # 启动网页服务
 ├── service  # 查看部署计划
 └── tokens  # 管理远端 API Token
 ```
+
+顶层 [dump 与 load](migration.md) 迁移账号元数据和业务文本，排除凭据和媒体。`load` 的 `--force` 也可写成 `--backup-existing`。按 `load --help` 提示，`--password-env ACCOUNT ENV` 需要账号和环境变量名两个参数。
 
 ## `accounts`
 

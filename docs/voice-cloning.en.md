@@ -1,53 +1,44 @@
 # Voice Cloning
 
-The one-shot cloning workflow generates new speech using an authorized reference without creating a permanent profile. For references saved under a stable ID and reused from other applications, see [Speech API and saved voices](speech-api.md); that workflow has separate token scopes and account ownership checks.
+Any invited user can sign in and generate a WAV in **Speech synthesis**. ChatVoice sends the reference and transcript to self-hosted Qwen3-TTS for that request without enrolling a voice. The **Voice cloning** workbench and its private samples remain restricted to administrators. For reuse under a stable ID in other applications, see [Speech API and saved voices](speech-api.md).
 
-| Prerequisite | Requirement |
-| --- | --- |
-| Account | Invited account login; guests cannot submit clone jobs |
-| Reference | Clear speech from yourself or an explicitly authorized source |
-| Consent | Confirm voice-use permission in the page |
-| Backend | Reachable compatible VoiceClone sidecar |
-| Input | Target text, language and speed control |
+## Generate speech
 
-## Generate in voice studio
+1. Open **Speech synthesis → Audio channel** and select **一次性声音克隆 · Qwen3-TTS**.
+2. Upload or record 3–30 seconds of clear speech, ideally 10–20 seconds. Use your own voice or obtain explicit permission. The browser accepts files up to 8 MiB and converts them to mono PCM16 WAV before uploading.
+3. Enter the words spoken in the reference in **参考音逐字稿** (up to 500 characters). Enter the new speech in the shared text box (up to 800 characters in the browser). Changing the reference clears its transcript and consent.
+4. To keep the output on your account, check **Save this result to My works**. By default, the server returns audio without adding it to the library.
+5. Confirm permission and press **用克隆声音生成**. Wait for synthesis to finish, then listen or download. Cold starts can take longer. If you requested saving and the response was lost, refresh **My works** before trying again.
 
-1. Open voice studio and select the cloned-voice card in the shared voice picker.
-2. Upload a reference or use the reference-recording control.
-3. Confirm permission and enter target text in the shared composer.
-4. Adjust language/speed if needed and generate.
-5. Wait for model loading and synthesis, preview the result, then download.
+[My works](audio-library.md) keeps the generated file and metadata for 30 days. Saving a result does not enroll a voice. You manage any copies you download.
 
-The reference is reusable within the current session. Cold starts take longer; do not submit duplicate jobs. Read the visible explanation when account, reference, permission, text or backend readiness is missing.
+## Connect the service
 
-## Connect the sidecar
-
-ChatVoice does not install the model or GPU runtime. Prepare a verified independent sidecar first:
+Run the independent clone lab on the same host as ChatVoice. Supply a loopback HTTP origin with an explicit port. The HTTPS origin must match the one registered in the lab and defaults to `CHATVOICE_PUBLIC_ORIGIN`.
 
 ```dotenv
-CHATVOICE_VOICECLONE_URL=http://127.0.0.1:18187
-CHATVOICE_VOICECLONE_TIMEOUT_SECONDS=600
+CHATVOICE_CLONE_LAB_URL=http://127.0.0.1:18189
+CHATVOICE_CLONE_LAB_ORIGIN=https://speakr.example.com
 ```
 
-Use loopback when co-located, or a reachable controlled LAN address across hosts. Keep IndexTTS outside the ChatVoice web environment. IndexTTS 2.5 requires its own Python 3.11 environment and complete model directory; auxiliary models alone are insufficient.
+The lab's `/api/catalog` must show an active managed connection for `qwen3-tts-self` with model `Qwen3-TTS-12Hz-1.7B-Base`. ChatVoice receives audio synchronously from `/api/action`. If the model is unavailable, generation fails without switching to a paid cloud provider. Keep the lab on loopback. ChatVoice proxies the administrator workbench under `/clone`.
 
-A compatible sidecar provides `/health`, job creation/query/deletion under `/v1/jobs`, and job audio. ChatVoice adds account ownership and CSRF at its proxy. Do not expose the unauthenticated sidecar to an uncontrolled public network.
+## Browser session API
 
-## Health is not generation
+`POST /api/voice-clone/speech` requires a login cookie, the current session's `X-CSRF-Token` and `multipart/form-data`. Send each field at most once.
 
-| State | Meaning |
+| Field | Requirement |
 | --- | --- |
-| `configured=false` | No configured endpoint |
-| `status=offline` | Backend currently unreachable |
-| `status=ready`, `model_loaded=false` | Reachable service, model not yet loaded |
-| `status=ready`, `model_loaded=true` | Loaded; real generation still needs verification |
+| `reference_audio` | Non-silent PCM16 WAV, 3–30 seconds, mono or stereo, 16–48 kHz, at most 4 MiB |
+| `prompt_text` | Exact reference transcript, 1–500 characters |
+| `text` | New speech, 1–1000 characters at the API |
+| `consent` | Explicit `true` required |
+| `save` | Optional `true` or `false`, defaults to `false` |
 
-`/api/voice-clone/status` returns flat JSON. Acceptance should create a real job with an authorized reference, download/decode the audio, optionally compare it through ASR, then delete the test job and confirm it is unavailable.
+Success returns `audio/wav` directly with `Cache-Control: no-store`. A saved result also carries `X-Audio-Id`. This endpoint and the speech API share a limit of six synthesis requests per account per minute. Only one synthesis or enrollment may be in progress per account. Limits apply per worker.
 
-Use durable supervision and graceful shutdown for persistent services. Verify enabled state, process and logs. Restarting the web app cannot restore a sidecar lost with a temporary session.
+On `GET /api/voice-clone/status`, `configured=true`, `ok=true` and `status=configured` indicate configuration. Read `channels[0].health.state` for recent call results. To validate a deployment, synthesize with an authorized sample, decode the WAV and listen for the intended words and voice. See [clone troubleshooting](troubleshooting.md#voiceclone).
 
-## Retention and access
+## Legacy IndexTTS jobs
 
-Results serve the current preview/download, not a generation history or permanent voice library. Page departure and expiry participate in cleanup; downloaded copies have their own lifecycle. Only the owning account can read or delete the job through ChatVoice.
-
-[HTTP API](api-access.md) · [Retention](recording-storage.md) · [Offline diagnosis](troubleshooting.md#voiceclone)
+The retired `POST /api/voice-clone/jobs` endpoint returns 410 after login and CSRF checks. The old audio endpoint returns 410 to signed-in users. When `CHATVOICE_VOICECLONE_URL` is configured, administrators can inspect known jobs with `GET /api/voice-clone/jobs/{id}` and remove them with a CSRF-protected `DELETE`. New requests create no such jobs. Check the old service's retention policy for temporary files whose IDs are unknown.

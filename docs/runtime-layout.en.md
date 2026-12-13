@@ -10,6 +10,9 @@ Keep installed code, persistent state and temporary processing files separate.
 | Guest records | Current-browser IndexedDB |
 | ASR intermediates | Runtime `temp/asr` |
 | Explicitly retained meeting audio | Private files in `data/meeting-audio/`; SQLite stores relationships |
+| Registered references | Private samples and transcripts under `speech/owners/` |
+| Saved speech | Clip bytes and metadata in the separate `speech/generated/audio.sqlite3` |
+| Temporary speech conversion | Per-request files in `speech/runtime/`, cleaned after processing |
 | Upload staging | `temp/audio-uploads/`, removed after normal processing |
 | Model cache | Runtime `model-cache` or explicitly selected model cache |
 
@@ -20,6 +23,11 @@ Keep installed code, persistent state and temporary processing files separate.
 ├── data/
 │   ├── meetings.sqlite3
 │   └── meeting-audio/
+├── speech/
+│   ├── owners/
+│   ├── generated/
+│   │   └── audio.sqlite3
+│   └── runtime/
 ├── logs/
 ├── run/
 ├── temp/
@@ -61,7 +69,9 @@ chatvoice data dump --output "$HOME/.chatarch/chatvoice/backup.sqlite3" --json
 
 The command uses a consistent SQLite snapshot. Copying only the main database file during active writes can miss WAL state.
 
-The command does not back up recording bytes. With retention enabled, stop the service normally and back up the snapshot together with `data/meeting-audio/`, preserving storage keys on restore. Restoring SQLite alone may leave unplayable asset metadata and cannot recover missing files.
+This database includes account credentials and session details. Restrict access to backups. The snapshot excludes media. To preserve media, stop the service normally before taking the snapshot and copy `data/meeting-audio/`, `speech/owners/` and `speech/generated/` if present. Restore matching directories with the database, preserving file permissions and storage keys. Protect and expire backup copies separately. Deleting an item in the service does not erase its backups.
+
+For [portable text migration](migration.md), use `chatvoice dump` and `chatvoice load`. These exclude credentials, sessions, tokens, recordings, voice references and generated clips.
 
 Restore replaces the active database. Stop the service first and verify the input:
 

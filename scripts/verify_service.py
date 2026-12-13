@@ -9,6 +9,7 @@ import asyncio
 import base64
 from collections import Counter
 import inspect
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -279,46 +280,54 @@ async def asr_exchange(origin, audio_path, configuration):
             'ready_channel': ready['channel'], 'started_channel': started['channel']}
 
 
-def checked_job_id(value):
-    import re
-    require(isinstance(value,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,100}',value),'Invalid clone job id')
-    return value
+def clone_inputs(reference, prompt_file, consent, account, password):
+    """Validate the whole opt-in before making any live calls."""
+    require(consent is True and reference and prompt_file, 'Specify --clone-reference, --clone-prompt-file and --clone-consent together')
+    require(account.startswith('qa-verify-') and password, 'Use a dedicated qa-verify- account, never a real user')
+    require(reference.is_file() and 44 < reference.stat().st_size <= 4 * 1024 * 1024, 'Invalid synthetic reference file')
+    require(prompt_file.is_file() and prompt_file.stat().st_size <= 4096, 'Invalid reference transcript file')
+    prompt = prompt_file.read_text(encoding='utf-8').strip()
+    require(1 <= len(prompt) <= 500, 'Reference transcript must be 1–500 characters')
+    audio = reference.read_bytes()
+    with wave.open(io.BytesIO(audio), 'rb') as stream:
+        require(stream.getsampwidth() == 2 and stream.getnchannels() in (1, 2)
+                and 16000 <= stream.getframerate() <= 48000
+                and 3 <= stream.getnframes() / stream.getframerate() <= 30, 'Invalid synthetic reference WAV')
+        pcm = stream.readframes(stream.getnframes())
+        require(len(pcm) == stream.getnframes() * stream.getnchannels() * 2 and any(pcm), 'Empty or incomplete reference WAV')
+    return {'reference': audio, 'account': account, 'password': password, 'prompt': prompt, 'consent': consent}
 
 
-def clone_exchange(client, reference, account, password, out):
-    require(account.startswith('qa-verify-') and password,'Use a dedicated qa-verify- account, never a real user')
-    require(reference.is_file() and 44 < reference.stat().st_size < 10_000_000,'Invalid synthetic reference file')
-    job=None;headers={};terminal=False;authenticated=False;result={}
-    def logged(event):
-        (out/'clone-cleanup.json').write_text(json.dumps(event,ensure_ascii=False,indent=2),encoding='utf-8')
+def clone_exchange(client, reference, account, password, out, *, prompt='', consent=False):
+    require(account.startswith('qa-verify-') and password, 'Use a dedicated qa-verify- account, never a real user')
+    require(consent is True and prompt and reference, 'Missing authorized reference and transcript')
+    headers = {}
+    result = {}
+    r = client.post('/api/auth/login', json={'account': account, 'password': password})
+    r.raise_for_status()
+    d = r.json()
+    require(d.get('authenticated') is True, 'Clone test login failed')
     try:
-        r=client.post('/api/auth/login',json={'account':account,'password':password});r.raise_for_status()
-        d=r.json();require(d.get('authenticated') is True,'Clone test login failed')
-        authenticated=True;headers={'X-CSRF-Token':d['csrf_token']}
-        require(client.get('/api/auth/session').json().get('authenticated') is True,'Login readback failed')
-        with reference.open('rb') as f:
-            r=client.post('/api/voice-clone/jobs',headers=headers,data={'text':'你好，这是自动回归生成。','lang':'zh','duration_factor':'1'},files={'reference_audio':('synthetic-reference.wav',f,'audio/wav')})
-        r.raise_for_status();job=checked_job_id(r.json().get('job_id'));logged({'job_id':job,'owned_by_this_run':True,'cleanup':'pending'})
-        deadline=time.monotonic()+240
-        while time.monotonic()<deadline:
-            r=client.get('/api/voice-clone/jobs/'+job);r.raise_for_status();state=r.json().get('status')
-            if state in ('ready','failed'):
-                terminal=True;require(state=='ready','Clone generation failed');break
-            time.sleep(1)
-        require(terminal,'Clone deadline exceeded; running job retained for safe operator follow-up')
-        r=client.get('/api/voice-clone/jobs/'+job+'/audio');r.raise_for_status()
-        path=out/'clone.wav';path.write_bytes(r.content);result=decode_audio(path)
+        headers = {'X-CSRF-Token': d['csrf_token']}
+        require(client.get('/api/auth/session').json().get('authenticated') is True, 'Login readback failed')
+        r = client.post('/api/voice-clone/speech', headers=headers, timeout=180,
+                        data={'text': '你好，这是自动回归生成。', 'prompt_text': prompt, 'consent': 'true'},
+                        files={'reference_audio': ('synthetic-reference.wav', reference, 'audio/wav')})
+        r.raise_for_status()
+        require(r.headers.get('x-tts-channel') == 'voice-clone-qwen3'
+                and r.headers.get('x-tts-provider') == 'qwen3-tts-self'
+                and r.headers.get('x-tts-model') == 'Qwen3-TTS-12Hz-1.7B-Base', 'Unexpected one-shot clone provider or model')
+        require(r.headers.get('content-type', '').split(';')[0].strip() == 'audio/wav'
+                and r.headers.get('cache-control') == 'no-store' and 'x-audio-id' not in r.headers,
+                'Unexpected one-shot audio response or retention')
+        path = out / 'clone.wav'
+        path.write_bytes(r.content)
+        result = {**decode_audio(path, 'wav'), 'model': r.headers['x-tts-model']}
     finally:
-        try:
-            if job and terminal:
-                r=client.delete('/api/voice-clone/jobs/'+job,headers=headers);r.raise_for_status()
-                require(client.get('/api/voice-clone/jobs/'+job).status_code==404,'Clone cleanup readback failed')
-                logged({'job_id':job,'owned_by_this_run':True,'cleanup':'verified-404'});result['job_deleted']=True
-        finally:
-            if authenticated:
-                r=client.post('/api/auth/logout',headers=headers);r.raise_for_status()
-                require(client.get('/api/auth/session').json().get('authenticated') is False,'Logout readback failed')
-                result['session_revoked']=True
+        r = client.post('/api/auth/logout', headers=headers)
+        r.raise_for_status()
+        require(client.get('/api/auth/session').json().get('authenticated') is False, 'Logout readback failed')
+        result['session_revoked'] = True
     return result
 
 
@@ -394,7 +403,7 @@ def run(origin, out, *, include_realtime=False, audio=None, clone=None):
                 response=client.get('/api/asr/channels');response.raise_for_status()
                 return asyncio.run(asr_exchange(origin,audio,response.json()))
             case('asr-pause-resume-finish',asr)
-        if clone:case('clone-generate-download-delete-logout',lambda:clone_exchange(client,*clone,out))
+        if clone:case('clone-one-shot-logout',lambda:clone_exchange(client, out=out, **clone))
         if include_realtime:
             if status.get('token_plan_key') is not True or not ui:
                 receipt['cases'].append({'id':'realtime-configure-send-receive-close','status':'blocked','reason':'Token Plan/UI prerequisites missing'});save()
@@ -409,6 +418,8 @@ def main(argv=None):
     p.add_argument('--url',required=True);p.add_argument('--out',type=Path,required=True)
     p.add_argument('--realtime',action='store_true');p.add_argument('--asr-audio',type=Path)
     p.add_argument('--clone-reference',type=Path,help='Synthetic reference; requires a pre-provisioned qa-verify- account.')
+    p.add_argument('--clone-prompt-file',type=Path,help='UTF-8 transcript of the synthetic reference audio.')
+    p.add_argument('--clone-consent',action='store_true',help='Confirm permission for one-shot use of this synthetic voice sample.')
     p.add_argument('--account-env',default='CHATVOICE_VERIFY_ACCOUNT')
     p.add_argument('--password-env',default='CHATVOICE_VERIFY_PASSWORD')
     args=p.parse_args(argv)
@@ -417,12 +428,13 @@ def main(argv=None):
     except ValueError:p.error('Invalid service origin; HTTPS without credentials required')
     if args.asr_audio and not args.asr_audio.is_file():p.error('ASR fixture does not exist')
     clone=None
-    if args.clone_reference:
+    if args.clone_reference or args.clone_prompt_file or args.clone_consent:
         import os
-        account=os.environ.get(args.account_env,'');password=os.environ.get(args.password_env,'')
-        if not account.startswith('qa-verify-') or not password or not args.clone_reference.is_file():
-            p.error('Clone requires a synthetic file and qa-verify- account/password from named environment variables')
-        clone=(args.clone_reference,account,password)
+        try:
+            clone = clone_inputs(args.clone_reference, args.clone_prompt_file, args.clone_consent,
+                                 os.environ.get(args.account_env, ''), os.environ.get(args.password_env, ''))
+        except (ValueError, OSError, EOFError, wave.Error):
+            p.error('Clone requires --clone-reference (3–30s PCM16 WAV), --clone-prompt-file, --clone-consent and a qa-verify- account/password')
     receipt=run(origin,args.out,include_realtime=args.realtime,audio=args.asr_audio,clone=clone)
     return result_exit_code(receipt['cases'])
 
