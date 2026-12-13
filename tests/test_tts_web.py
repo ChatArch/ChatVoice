@@ -50,6 +50,67 @@ def test_web_dispatch_status_and_generic_headers(app_module, monkeypatch):
     assert client.post('/api/tts', json={'text': 'synthetic', 'voice': 'speaker-two'}).headers['X-TTS-Voice'] == 'speaker-two'
 
 
+def test_web_save_is_explicit_and_checks_csrf_and_quota_before_production(app_module, monkeypatch):
+    from chatvoice import audio_library
+
+    calls = []
+
+    def produce(req):
+        calls.append(req.text)
+        return {"audio": MP3, "provider": "test", "model": "custom-model", "voice": "speaker-one"}
+
+    monkeypatch.setattr(app_module, "_tts_blocking", produce)
+    monkeypatch.setattr(audio_library, "MAX_ITEMS", 1)
+    client = TestClient(app_module.app)
+    body = {"text": "private speech input", "save": True}
+    assert client.post("/api/tts", json=body).status_code == 401
+    account = {"account": "alice", "password": "offline-pass"}
+    app_module.provision_managed_account(**account)
+    logged = client.post("/api/auth/login", json=account)
+    csrf = {"X-CSRF-Token": logged.json()["csrf_token"]}
+    assert client.post("/api/tts", json=body).status_code == 403
+    for invalid in (1, "true", None):
+        response = client.post("/api/tts", json={**body, "save": invalid}, headers=csrf)
+        assert response.status_code == 422
+    assert calls == []
+    for payload in ({"text": "temporary"}, {**body, "save": False}):
+        result = client.post("/api/tts", json=payload)
+        assert result.content == MP3 and "X-Audio-Id" not in result.headers
+    library = app_module._audio_library()
+    assert not library.path.exists()
+    saved = client.post("/api/tts", json=body, headers=csrf)
+    assert saved.content == MP3 and saved.headers["Cache-Control"] == "no-store"
+    assert body["text"].encode() not in library.path.read_bytes()
+    key = saved.headers["X-Audio-Id"]
+    url = "/api/audio-library"
+    item, = client.get(url).json()["data"]
+    assert (item["id"], item["model"], item["voice"]) == (key, "custom-model", "speaker-one")
+    clip = client.get(url + "/" + key)
+    assert clip.content == MP3 and clip.headers["content-type"] == "audio/mpeg"
+    assert client.post("/api/tts", json=body, headers=csrf).status_code == 409
+    assert calls == ["temporary", body["text"], body["text"]]
+    assert client.delete(url + "/" + key, headers=csrf).status_code == 200
+    assert client.get(url + "/" + key).status_code == 404
+    assert client.post("/api/tts", json=body, headers=csrf).status_code == 200
+
+
+def test_web_save_does_not_persist_after_session_logout(app_module, monkeypatch):
+    account = {"account": "alice", "password": "offline-pass"}
+    user = app_module.provision_managed_account(**account)
+    client = TestClient(app_module.app)
+    logged = client.post("/api/auth/login", json=account)
+    csrf = {"X-CSRF-Token": logged.json()["csrf_token"]}
+
+    def logout_while_producing(_req):
+        app_module._AUTH.logout(client.cookies[app_module.AUTH_COOKIE_NAME])
+        return {"audio": MP3}
+
+    monkeypatch.setattr(app_module, "_tts_blocking", logout_while_producing)
+    out = client.post("/api/tts", json={"text": "transient", "save": True}, headers=csrf)
+    assert out.status_code == 401
+    assert app_module._audio_library().items(user["id"]) == []
+
+
 def test_web_partial_503_and_upstream_502(app_module, monkeypatch):
     module = importlib.import_module('chatvoice.tts_api')
     monkeypatch.setattr(module, '_open_request', lambda *_a, **_k: Response(b'tts-secret error'))
@@ -99,7 +160,7 @@ const {harness,assert}=require('./tests/nonbrowser_harness.cjs');
 const app=harness();
 const a={id:'tts-a',capability:'tts',kind:'api',selectable:true,provider:'A',voices:[{id:'a',label:'A'}],default_voice:'a'};
 const b={id:'tts-b',capability:'tts',kind:'api',selectable:true,provider:'B',voices:[{id:'b',label:'B'}],default_voice:'b'};
-const c={id:'voice-clone-sidecar',capability:'voiceclone',kind:'local',selectable:true,provider:'Local',voices:[{id:'clone',label:'克隆声音'}],default_voice:'clone'};
+const c={id:'voice-clone-qwen3',capability:'voiceclone',kind:'local',selectable:true,provider:'Local',voices:[{id:'clone',label:'克隆声音'}],default_voice:'clone'};
 function refresh(){app.run('renderTtsVoices('+JSON.stringify({audio_channels:{default_channel:'tts-a',channels:[a,b,c]}})+')');}
 refresh();app.run("selectAudioChannel('tts-b')");refresh();
 assert.equal(app.element('audio-channel').value,'tts-b');
@@ -108,7 +169,7 @@ b.voices=[{id:'new',label:'New'}];b.default_voice='new';refresh();
 assert.equal(app.run('selectedVoiceId()'),'new');
 assert.deepEqual(app.element('tts-voice-select').options.map(x=>x.value),['new']);
 app.run("selectTtsVoice('clone')");refresh();
-assert.equal(app.element('audio-channel').value,'voice-clone-sidecar');
+assert.equal(app.element('audio-channel').value,'voice-clone-qwen3');
 assert.equal(app.element('clone-panel').hidden,false);
 console.log('CATALOG_REFRESH_COMPLETE');
 """
