@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    我的作品
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -815,6 +845,8 @@
   
     
     
+      
+        
       
         
       
@@ -917,6 +949,34 @@
     
   
     部署与启动
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    跨机迁移
   
 
     
@@ -1472,7 +1532,7 @@
 
 
 <h1 id="_1">数据保留边界<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<p>每条空白会议默认<strong>纯识别</strong>：原始音频用后即弃，不提供回放。账号用户可在开始前点击一次<strong>启用录音+识别</strong>按钮，保留并回放本次录音；按钮点击生效后立即灰掉，不能再关闭，也不是可反复选择的选项。</p>
+<p>每条空白会议默认<strong>纯识别</strong>。登录后可在开始采集前切换“保留录音”。是否保留会议录音和是否保存合成音频分别选择。</p>
 <table>
 <thead>
 <tr>
@@ -1506,6 +1566,21 @@
 <td>实时对话文字</td>
 <td>随对话记录保存</td>
 <td>当前浏览器保存</td>
+</tr>
+<tr>
+<td>一次性克隆输入</td>
+<td>参考音与逐字稿只用于本次合成</td>
+<td>需登录</td>
+</tr>
+<tr>
+<td>注册音色</td>
+<td>按账号保留参考音和逐字稿，直至删除</td>
+<td>需登录</td>
+</tr>
+<tr>
+<td>合成音频</td>
+<td>默认直接返回，选择保存后保留 30 天</td>
+<td>仅可试听与下载系统 TTS 结果</td>
 </tr>
 <tr>
 <td>模型服务密钥</td>
@@ -1551,9 +1626,9 @@
 </ul>
 <h2 id="_5">处理不等于归档<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
 <p>麦克风或导入音频会经过浏览器、ChatVoice 和所选 ASR 服务。服务端可能使用 <code>temp/asr</code> 或 <code>temp/audio-uploads</code> 的临时文件解码、识别或上传校验，正常处理后清理。外部服务有自己的数据政策。“不保存录音”不代表音频不经过网络或磁盘，也不代表访客转写可离线运行。</p>
-<p>声音工作室的 TTS/复刻输出仍是当前任务的临时试听/下载结果；复刻参考需本人授权，不建立永久音色库或生成历史。实时对话的原始音频保留不属于会议保存模式。</p>
+<p><a href="../voice-cloning/">一次性声音克隆</a>需本人授权。想复用参考音，可单独<a href="../speech-api/">注册音色</a>。想留存生成的成品，可在合成时勾选保存到<a href="../audio-library/">我的作品</a>。删除注册音色不会删除已有成品。会议保存设置不适用于实时对话的原始音频。</p>
 <h2 id="_6">备份<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
-<p><code>chatvoice data dump</code> 只备份 SQLite，不包含原始音频文件。使用保留模式时，先正常停止服务，再把数据库一致性快照与 <code>data/meeting-audio/</code> 一起备份和恢复；只恢复数据库不能恢复丢失的录音。代码回滚不得用旧数据库覆盖新记录。</p>
+<p><code>chatvoice data dump</code> 只备份账号和会议数据库。完整备份时请先正常停止服务，再将数据库一致性快照与已存在的 <code>data/meeting-audio/</code>、<code>speech/owners/</code>、<code>speech/generated/</code> 一起备份和恢复。<a href="../migration/">跨机迁移归档</a>排除会议录音、音色参考与合成成品。代码回滚不得用旧数据库覆盖新记录。</p>
 <p><a href="../runtime-layout/">运行目录与备份</a> · <a href="../api-access/">权限与接口</a> · <a href="../web-guide/">网页使用</a></p>
 
 

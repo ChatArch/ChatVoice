@@ -687,6 +687,8 @@
       
         
       
+        
+      
     
     
     
@@ -872,6 +874,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    我的作品
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -887,6 +917,8 @@
   
     
     
+      
+        
       
         
       
@@ -986,6 +1018,34 @@
     
   
     部署与启动
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    跨机迁移
   
 
     
@@ -1424,7 +1484,7 @@
 <tr>
 <td>会议双路线与锁定</td>
 <td>网页、会议音频接口</td>
-<td>默认纯识别；单向启用录音+识别后立即锁灰，首次开始纯识别也锁；完成后不得追加</td>
+<td>空白会议默认纯识别，可切换保留录音。开始采集后锁定，完成后不得追加</td>
 </tr>
 <tr>
 <td>已有录音导入</td>
@@ -1462,9 +1522,24 @@
 <td>独立 TTS 配置与动态音色</td>
 </tr>
 <tr>
-<td>一次性声音复刻</td>
-<td>声音工作室、复刻代理</td>
-<td>账号、授权参考与独立 sidecar</td>
+<td><a href="../voice-cloning/">一次性声音克隆</a></td>
+<td>语音合成页、<code>/api/voice-clone/speech</code></td>
+<td>登录后提供已获授权的参考音和逐字稿，使用自建 Qwen3-TTS</td>
+</tr>
+<tr>
+<td>克隆工作台</td>
+<td><code>/clone/</code></td>
+<td>仅 owner/admin，需配置回环实验室服务</td>
+</tr>
+<tr>
+<td><a href="../speech-api/">注册音色与语音 API</a></td>
+<td><code>/v1/voices</code>、<code>/v1/audio/speech</code></td>
+<td>按权限使用 Token，个人参考音色支持命名和固定 ID</td>
+</tr>
+<tr>
+<td><a href="../audio-library/">合成音频</a></td>
+<td>我的作品、<code>/v1/audio</code></td>
+<td>逐次选择保存，30 天后到期</td>
 </tr>
 <tr>
 <td>实时语音对话</td>
@@ -1472,9 +1547,9 @@
 <td>对应实时模型权限，不等于 TTS 权限</td>
 </tr>
 <tr>
-<td>运行诊断与备份</td>
+<td>运行诊断、备份与<a href="../migration/">跨机迁移</a></td>
 <td>CLI、Python</td>
-<td>本地路径与单文件 SQLite</td>
+<td>账号数据库快照与可移植的文本归档分开管理，媒体需另行备份</td>
 </tr>
 </tbody>
 </table>
@@ -1513,7 +1588,7 @@
 <h2 id="_3">不属于当前能力<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
 <ul>
 <li>自动执行 Todo、思维导图或跨系统任务调度。</li>
-<li>通用录音文件库、实时对话原始音频档案、永久克隆音色库和生成音频历史。</li>
+<li>通用录音文件库、实时对话原始音频档案、自动保存全部合成结果。</li>
 <li>Postgres/MySQL 切换或分布式存储。</li>
 <li>自动安装、迁移所有模型后端或管理反向代理。</li>
 </ul>

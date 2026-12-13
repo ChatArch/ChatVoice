@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://arch.gh.wzhecnu.cn/ChatVoice/en/runtime-layout/">
       
       
-        <link rel="prev" href="../deployment/">
+        <link rel="prev" href="../migration/">
       
       
         <link rel="next" href="../recording-storage/">
@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -756,7 +758,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -815,6 +845,8 @@
   
     
     
+      
+        
       
         
       
@@ -917,6 +949,34 @@
     
   
     Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
   
 
     
@@ -1484,6 +1544,18 @@
 <td>Private files in <code>data/meeting-audio/</code>; SQLite stores relationships</td>
 </tr>
 <tr>
+<td>Registered references</td>
+<td>Private samples and transcripts under <code>speech/owners/</code></td>
+</tr>
+<tr>
+<td>Saved speech</td>
+<td>Clip bytes and metadata in the separate <code>speech/generated/audio.sqlite3</code></td>
+</tr>
+<tr>
+<td>Temporary speech conversion</td>
+<td>Per-request files in <code>speech/runtime/</code>, cleaned after processing</td>
+</tr>
+<tr>
 <td>Upload staging</td>
 <td><code>temp/audio-uploads/</code>, removed after normal processing</td>
 </tr>
@@ -1498,12 +1570,17 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── data/
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   ├── meetings.sqlite3
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│   └── meeting-audio/
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── logs/
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── run/
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── temp/
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   ├── asr/
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   └── audio-uploads/
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>└── model-cache/
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>├── speech/
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>│   ├── owners/
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>│   ├── generated/
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   │   └── audio.sqlite3
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   └── runtime/
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── logs/
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── run/
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── temp/
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>│   ├── asr/
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>│   └── audio-uploads/
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>└── model-cache/
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>chatvoice<span class="w"> </span>paths<span class="w"> </span>--json
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chatvoice<span class="w"> </span>doctor<span class="w"> </span>--json
@@ -1555,7 +1632,8 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>dump<span class="w"> </span>--output<span class="w"> </span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.chatarch/chatvoice/backup.sqlite3"</span><span class="w"> </span>--json
 </code></pre></div>
 <p>The command uses a consistent SQLite snapshot. Copying only the main database file during active writes can miss WAL state.</p>
-<p>The command does not back up recording bytes. With retention enabled, stop the service normally and back up the snapshot together with <code>data/meeting-audio/</code>, preserving storage keys on restore. Restoring SQLite alone may leave unplayable asset metadata and cannot recover missing files.</p>
+<p>This database includes account credentials and session details. Restrict access to backups. The snapshot excludes media. To preserve media, stop the service normally before taking the snapshot and copy <code>data/meeting-audio/</code>, <code>speech/owners/</code> and <code>speech/generated/</code> if present. Restore matching directories with the database, preserving file permissions and storage keys. Protect and expire backup copies separately. Deleting an item in the service does not erase its backups.</p>
+<p>For <a href="../migration/">portable text migration</a>, use <code>chatvoice dump</code> and <code>chatvoice load</code>. These exclude credentials, sessions, tokens, recordings, voice references and generated clips.</p>
 <p>Restore replaces the active database. Stop the service first and verify the input:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>systemctl<span class="w"> </span>--user<span class="w"> </span>stop<span class="w"> </span>chatvoice.service
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>import<span class="w"> </span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.chatarch/chatvoice/backup.sqlite3"</span><span class="w"> </span>--yes<span class="w"> </span>--json

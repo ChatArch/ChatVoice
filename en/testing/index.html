@@ -611,6 +611,8 @@
       
         
       
+        
+      
     
     
     
@@ -754,7 +756,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -796,6 +798,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -811,6 +841,8 @@
   
     
     
+      
+        
       
         
       
@@ -910,6 +942,34 @@
     
   
     Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
   
 
     
@@ -1462,10 +1522,11 @@
 <p>Install development dependencies and Node.js, which is required by frontend-controller tests.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[web,dev,docs]"</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests<span class="w"> </span>-q
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>chatvoice<span class="w"> </span>--tree
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>python<span class="w"> </span>-m<span class="w"> </span>build
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>python<span class="w"> </span>-m<span class="w"> </span>twine<span class="w"> </span>check<span class="w"> </span>dist/*
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>python<span class="w"> </span>scripts/check_ui_contract.py
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>chatvoice<span class="w"> </span>--tree
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>python<span class="w"> </span>-m<span class="w"> </span>build
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>python<span class="w"> </span>-m<span class="w"> </span>twine<span class="w"> </span>check<span class="w"> </span>dist/*
 </code></pre></div>
 <p>Tests isolate accounts and databases. Do not inject production HOME, database paths or credentials. Start new business behavior with a failing regression; fake device/model/network boundaries rather than implementing a parallel test-only business flow.</p>
 <h2 id="regression-priorities">Regression priorities<a class="headerlink" href="#regression-priorities" title="Permanent link">&para;</a></h2>
@@ -1473,7 +1534,8 @@
 <li>Ownership, CSRF, token scopes and old-record compatibility.</li>
 <li>Recording start/pause/resume/finish and destructive-action resource cleanup.</li>
 <li>Source preservation, persistence, undo and late-result isolation for notes/Todo.</li>
-<li>TTS protocol/format/voice settings and clone upload/state/download/cleanup.</li>
+<li>TTS protocol, format and voice settings. Exercise consent, transcript, upload limits, lost responses and legacy cleanup permissions for cloning.</li>
+<li>Check <a href="../audio-library/">My works</a> for default privacy, explicit saving, account isolation, quotas, expiry and deletion. Exercise <a href="../migration/">migration</a> with synthetic data, dry runs, conflicts, checksum failures and recovery.</li>
 <li>Real stream completion markers; an unresolved Promise is not a passing test.</li>
 <li>Multi-channel ASR: run <code>python -m pytest tests/test_asr_plan_routing.py -q</code> and <code>node tests/nonbrowser_asr_settings.cjs</code> offline for default/fixed selection, binary frames, send-once audio, fallback, probe authorization and rate limits. Public health reads must not call upstream; a silence probe does not verify spoken-word recognition.</li>
 </ul>
@@ -1481,9 +1543,10 @@
 <p>The source distribution includes a separate verifier; inspect its current options first:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>scripts/verify_service.py<span class="w"> </span>--help
 </code></pre></div>
-<p>Use disposable accounts, authorized/synthetic reference audio and short text. Distinguish PASS, FAIL, BLOCKED and NOT_RUN. Keep per-case responses, visible results and cleanup evidence. Do not change billing policy or swap unrelated models simply to make a test pass.</p>
+<p>Use <code>--live</code> only when authorized to call real providers. For cloning, provision a dedicated account starting with <code>qa-verify-</code> and supply credentials through <code>CHATVOICE_VERIFY_ACCOUNT</code> and <code>CHATVOICE_VERIFY_PASSWORD</code>. Pass <code>--clone-reference</code> (authorized synthetic PCM16 WAV, 3–30 seconds), <code>--clone-prompt-file</code> (UTF-8 transcript) and <code>--clone-consent</code> together. The verifier checks the Qwen3-TTS response, decodes the WAV and logs out. Protect the generated audio in the output directory.</p>
+<p>Distinguish PASS, FAIL, BLOCKED and NOT_RUN. Keep per-case responses, visible results and cleanup evidence. Do not change billing policy or swap unrelated models simply to make a test pass.</p>
 <p>Real Agent Plan checks require separate confirmation of entitlement, disabled paid overage and multi-user permission. Offline GREEN with a fake provider does not establish current subscription readiness. Inspect fixed-channel failures and auto fallback for duplicate visible text and incomplete uploads.</p>
-<p>After deployment, verify version/process, database, warm ASR and text/audio outputs at the real public entry. Cloning needs a real job and decodable audio; health alone establishes reachability.</p>
+<p>After deployment, verify version/process, database, warm ASR and text/audio outputs at the real public entry. For cloning, decode the returned WAV and listen for the intended text and voice. The status endpoint reports configuration and recent calls.</p>
 <p><a href="../deployment/">Deployment</a> · <a href="../troubleshooting/">Troubleshooting</a></p>
 
 

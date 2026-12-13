@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    我的作品
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -813,6 +843,8 @@
   
     
     
+      
+        
       
         
       
@@ -912,6 +944,34 @@
     
   
     部署与启动
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    跨机迁移
   
 
     
@@ -1572,12 +1632,15 @@
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── asr  # 检查识别通道设置
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>├── data  # 读取服务记录或备份本地数据库
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>├── doctor [--json]  # 只读本地运行依赖与路径检查
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── health  # 检查运行中服务
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── paths [--json]  # 只读解析后的运行目录
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── serve  # 启动网页服务
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── service  # 查看部署计划
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>└── tokens  # 管理远端 API Token
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── dump &lt;ARCHIVE&gt; [--home HOME] [--json]  # 导出账号元数据和文本到新的迁移归档
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── health  # 检查运行中服务
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── load &lt;ARCHIVE&gt; [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # 预演或恢复迁移归档，实际恢复前先停目标服务
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── paths [--json]  # 只读解析后的运行目录
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── serve  # 启动网页服务
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── service  # 查看部署计划
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>└── tokens  # 管理远端 API Token
 </code></pre></div>
+<p>顶层 <a href="../migration/">dump 与 load</a> 迁移账号元数据和业务文本，排除凭据和媒体。<code>load</code> 的 <code>--force</code> 也可写成 <code>--backup-existing</code>。按 <code>load --help</code> 提示，<code>--password-env ACCOUNT ENV</code> 需要账号和环境变量名两个参数。</p>
 <h2 id="accounts"><code>accounts</code><a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>chatvoice accounts
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>├── add &lt;ACCOUNT&gt; [--display-name DISPLAY-NAME] [--password-env PASSWORD-ENV] [--json]  # 创建受邀账号；写入本地数据库

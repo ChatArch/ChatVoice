@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    我的作品
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -813,6 +843,8 @@
   
     
     
+      
+        
       
         
       
@@ -912,6 +944,34 @@
     
   
     部署与启动
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    跨机迁移
   
 
     
@@ -1564,19 +1624,24 @@
 <td>程序化只读导出</td>
 </tr>
 <tr>
-<td>语音 API / 已注册音色</td>
-<td>Bearer Token 与语音 scope、账号所有权</td>
-<td>按固定音色 ID 合成、保存自己的参考音色</td>
+<td>语音 API、注册音色与成品</td>
+<td>Bearer Token、对应权限及所有权检查</td>
+<td>按音色 ID 合成、注册音色、管理成品</td>
 </tr>
 <tr>
-<td>文本/ASR/TTS 处理</td>
-<td>当前可供访客调用；服务端持有模型密钥</td>
-<td>转换内容，不代表已保存记录</td>
+<td>文本、ASR 和系统 TTS</td>
+<td>访客可处理内容，保存成品需登录和 CSRF</td>
+<td>服务端持有模型密钥</td>
 </tr>
 <tr>
-<td>声音复刻任务</td>
-<td>账号会话、任务所有权，创建/删除需 CSRF</td>
-<td>授权声音的一次性生成</td>
+<td>一次性声音克隆</td>
+<td>账号会话与 CSRF</td>
+<td>使用授权参考音和逐字稿生成 WAV</td>
+</tr>
+<tr>
+<td>网页“我的作品”</td>
+<td>会话、所有权检查，写操作需 CSRF</td>
+<td>列出、试听、下载与删除自己的成品</td>
 </tr>
 <tr>
 <td>会中助手</td>
@@ -1812,12 +1877,24 @@
 </thead>
 <tbody>
 <tr>
+<td><code>GET /api/audio/channels</code></td>
+<td>语音合成页渠道目录：<code>default_channel</code> 与 <code>channels</code>；每项包含 <code>id</code>、能力、API/本地类型、提供方/模型、<code>voices</code>、<code>default_voice</code>、<code>selectable</code>、不可用 <code>reason</code> 和健康状态；不执行上游合成探测</td>
+</tr>
+<tr>
 <td><code>GET /api/channels</code></td>
 <td>全部模型渠道：能力、类型（<code>api</code>/<code>local</code>）、提供方、模型、健康（<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>，只认真实调用）、自动路由顺序与是否生效；不含密钥</td>
 </tr>
 <tr>
 <td><code>GET /api/voice-library</code></td>
 <td>音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、原始文件、时长和采样率、哪些音色能直接合成、默认音色、整包 zip 地址（<code>bundle_url</code>）；未导入时 <code>available: false</code></td>
+</tr>
+<tr>
+<td><code>GET /api/clone-lab/status</code></td>
+<td>声音克隆区对当前访问者是否可用：<code>configured</code>、<code>allowed</code>、<code>reason</code>（<code>login</code> / <code>role</code> / 空）</td>
+</tr>
+<tr>
+<td><code>GET/HEAD/POST /clone/{path}</code></td>
+<td>声音克隆区（转发到回环上的克隆实验室）；仅管理员，写操作需 <code>X-CSRF-Token</code>；会话 Cookie 不转发</td>
 </tr>
 <tr>
 <td><code>GET /api/voice-library/audio/{path}</code></td>
@@ -1837,7 +1914,27 @@
 </tr>
 <tr>
 <td><code>POST /api/tts</code></td>
-<td>JSON：<code>text</code>、可选 <code>voice</code>、<code>format</code>（<code>mp3</code> / <code>wav</code>）；返回音频</td>
+<td>JSON 含 <code>text</code>，可选 <code>channel</code>、<code>voice</code>、<code>format</code>（<code>mp3</code> / <code>wav</code>）和布尔值 <code>save</code></td>
+</tr>
+<tr>
+<td><code>GET /api/voice-clone/status</code></td>
+<td><code>voice-clone-qwen3</code> 的配置与健康状态。请在渠道里查看实际健康状态，<code>configured</code> 和 <code>ok</code> 只表示已配置</td>
+</tr>
+<tr>
+<td><code>POST /api/voice-clone/speech</code></td>
+<td>以 multipart 表单提交一次性 Qwen3-TTS 克隆请求，直接返回 WAV</td>
+</tr>
+<tr>
+<td><code>GET /api/audio-library</code></td>
+<td>按生成时间倒序列出自己的成品</td>
+</tr>
+<tr>
+<td><code>GET /api/audio-library/{id}</code></td>
+<td>试听或下载 WAV 或 MP3 文件</td>
+</tr>
+<tr>
+<td><code>DELETE /api/audio-library/{id}</code></td>
+<td>删除自己的成品，需 <code>X-CSRF-Token</code></td>
 </tr>
 <tr>
 <td><code>GET /api/realtime/models</code></td>
@@ -1849,11 +1946,43 @@
 </tr>
 </tbody>
 </table>
-<p>独立 TTS 响应提供 <code>X-TTS-Provider</code>、<code>X-TTS-Model</code>、<code>X-TTS-Voice</code> 等元数据。必须核对实际音频内容，而不仅是 HTTP 200。</p>
-<p>VoiceClone 使用 <code>GET /api/voice-clone/status</code>、<code>POST /api/voice-clone/jobs</code>、<code>GET/DELETE /api/voice-clone/jobs/{id}</code> 和 <code>GET /api/voice-clone/jobs/{id}/audio</code>。<a href="../voice-cloning/">声音复刻指南</a>说明授权和临时任务边界。</p>
-<p>创建复刻任务使用 multipart 字段 <code>reference_audio</code>、<code>text</code>、可选 <code>lang</code> / <code>duration_factor</code>。声音授权确认由网页流程执行；此 API 没有 <code>consent</code> 字段，调用者仍需保证参考声音使用授权。</p>
+<p>从 <code>GET /api/audio/channels</code> 取得渠道 ID 与所属音色。显式提供 <code>channel</code> 时，未知渠道、非 TTS 渠道或不属于该渠道的 <code>voice</code> 返回 400；渠道未配置或未接入返回 503，不静默回退。省略 <code>channel</code> 保留原有服务端活动 TTS 配置和默认音色行为。</p>
+<p>TTS 响应提供 <code>X-TTS-Channel</code>、<code>X-TTS-Provider</code>、<code>X-TTS-Model</code>、<code>X-TTS-Voice</code> 等元数据；调用方应核对渠道/音色与实际音频内容，而不仅是 HTTP 200。</p>
+<p><a href="../voice-cloning/">一次性克隆</a>要求登录和 <code>X-CSRF-Token</code>。用 <code>multipart/form-data</code> 提交以下字段，每个字段最多出现一次。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>要求</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reference_audio</code></td>
+<td>已授权的 PCM16 WAV，3–30 秒，单声道或双声道，16–48 kHz，最大 4 MiB</td>
+</tr>
+<tr>
+<td><code>prompt_text</code></td>
+<td>与参考音匹配的逐字稿，1–500 字符</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>需要合成的新文字，1–1000 字符</td>
+</tr>
+<tr>
+<td><code>consent</code></td>
+<td>获得声音本人授权后传 <code>true</code></td>
+</tr>
+<tr>
+<td><code>save</code></td>
+<td>可选，传 <code>true</code> 或 <code>false</code>，默认为 <code>false</code></td>
+</tr>
+</tbody>
+</table>
+<p>两个合成入口默认只返回音频，保存成品时均需登录和 <code>X-CSRF-Token</code>。保存成功后，响应头 <code>X-Audio-Id</code> 提供成品 ID。成品保留 30 天，配额及删除规则见<a href="../audio-library/">我的合成音频</a>。</p>
+<p>旧版 <code>POST /api/voice-clone/jobs</code>（需 CSRF）和 <code>GET /api/voice-clone/jobs/{id}/audio</code> 通过登录校验后返回 410。仅管理员可通过 <code>GET/DELETE /api/voice-clone/jobs/{id}</code> 查看和清理遗留任务，删除需 CSRF。</p>
 <h2 id="tokens">API Token 与导出<a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
-<p>语音客户端使用独立的 <code>voices:read</code>、<code>speech:generate</code>、<code>voices:write</code> 权限；旧 Token 不自动扩权。<code>/v1/voices</code> 和 <code>/v1/audio/speech</code> 的完整示例见<a href="../speech-api/">语音 API 与自有音色</a>。</p>
+<p><a href="../speech-api/">语音 API 与自有音色</a>中，<code>GET /v1/voices</code> 需要 <code>voices:read</code>，<code>POST /v1/voices</code> 和 <code>DELETE /v1/voices/{id}</code> 需要 <code>voices:write</code>，<code>POST /v1/audio/speech</code> 需要 <code>speech:generate</code>。<code>GET /v1/audio</code> 和 <code>GET /v1/audio/{id}</code> 需要 <code>audio:read</code>，合成时保存成品或调用 <code>DELETE /v1/audio/{id}</code> 需要 <code>audio:write</code>。已有 Token 不自动扩权。</p>
 <p>网页设置可创建和撤销 Token。也可用命令行：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice<span class="w"> </span>tokens<span class="w"> </span>create<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--account<span class="w"> </span>member@example.com<span class="w"> </span>--password-env<span class="w"> </span>CHATVOICE_ACCOUNT_LOGIN<span class="w"> </span>--name<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--expires-days<span class="w"> </span><span class="m">30</span><span class="w"> </span>--scope<span class="w"> </span>read:meetings<span class="w"> </span>--json
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>meetings<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--token-env<span class="w"> </span>CHATVOICE_DATA_READ<span class="w"> </span>--json

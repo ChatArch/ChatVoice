@@ -611,6 +611,8 @@
       
         
       
+        
+      
     
     
     
@@ -796,6 +798,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    我的作品
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -811,6 +841,8 @@
   
     
     
+      
+        
       
         
       
@@ -910,6 +942,34 @@
     
   
     部署与启动
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    跨机迁移
   
 
     
@@ -1462,10 +1522,11 @@
 <p>安装开发依赖，并确保 Node.js 可用；前端控制器测试需要 Node。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[web,dev,docs]"</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>tests<span class="w"> </span>-q
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>chatvoice<span class="w"> </span>--tree
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>python<span class="w"> </span>-m<span class="w"> </span>build
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>python<span class="w"> </span>-m<span class="w"> </span>twine<span class="w"> </span>check<span class="w"> </span>dist/*
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>python<span class="w"> </span>scripts/check_ui_contract.py
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>chatvoice<span class="w"> </span>--tree
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>python<span class="w"> </span>-m<span class="w"> </span>build
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>python<span class="w"> </span>-m<span class="w"> </span>twine<span class="w"> </span>check<span class="w"> </span>dist/*
 </code></pre></div>
 <p>测试环境隔离账号和数据库。不要把生产 HOME、数据库路径或真实凭据注入离线测试。新增业务流程应先写失败用例，再实现；替身只放在设备/模型/网络边界，不能另写一套测试业务逻辑。</p>
 <h2 id="_3">回归重点<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
@@ -1473,7 +1534,8 @@
 <li>账号所有权、CSRF、Token scope 和旧记录兼容。</li>
 <li>录音开始/暂停/恢复/结束及重置时的资源关闭。</li>
 <li>摘要、纪要修改、Todo 的原文保留、保存、撤销和晚到结果隔离。</li>
-<li>TTS 协议/格式/音色参数，以及复刻任务的上传、状态、下载和清理。</li>
+<li>TTS 协议、格式与音色参数。一次性克隆覆盖授权、逐字稿、参考音限制、响应丢失和旧任务清理权限。</li>
+<li><a href="../audio-library/">我的作品</a>覆盖默认不留存、明确保存、跨账号隔离、额度、到期与删除。<a href="../migration/">迁移</a>使用合成数据验证预演、冲突、校验失败与恢复。</li>
 <li>流式接口必须出现真实完成标记；未结束的 Promise 不算测试通过。</li>
 <li>多渠道 ASR：离线执行 <code>python -m pytest tests/test_asr_plan_routing.py -q</code> 与 <code>node tests/nonbrowser_asr_settings.cjs</code>；验证默认/固定选择、二进制帧、音频只发一次、回退、探测权限与限频。公开健康读取不得发起上游请求，静音探测成功不等于语音识别成功。</li>
 </ul>
@@ -1481,9 +1543,10 @@
 <p>源码包含独立验收入口，先读取当前参数：</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>scripts/verify_service.py<span class="w"> </span>--help
 </code></pre></div>
-<p>使用一次性账号、授权或合成参考音频和短测试文字。结果区分通过、失败、受阻与未运行；每个样例记录真实响应、可见结果与清理。不要为了通过测试临时改计费策略或使用无关模型。</p>
+<p>仅在允许使用真实模型时加 <code>--live</code>。克隆验收需预先准备 <code>qa-verify-</code> 开头的测试账号，用 <code>CHATVOICE_VERIFY_ACCOUNT</code> 和 <code>CHATVOICE_VERIFY_PASSWORD</code> 提供凭据。一起指定 <code>--clone-reference</code>（授权合成样本，3–30 秒 PCM16 WAV）、<code>--clone-prompt-file</code>（UTF-8 逐字稿）和 <code>--clone-consent</code>。脚本核对 Qwen3-TTS 响应、解码 WAV 并退出账号。输出目录包含合成音频，请妥善管理。</p>
+<p>结果区分通过、失败、受阻与未运行；每个样例记录真实响应、可见结果与清理。不要为了通过测试临时改计费策略或使用无关模型。</p>
 <p>Agent Plan 实测须另行确认套餐、无超额后付费和多用户使用许可；离线替身的 GREEN 不能证明当前套餐可用。固定通道失败与自动回退均需检查可见文字是否重复、上传是否留下半成品。</p>
-<p>上线后检查版本与新进程、数据库、ASR 预热、文本与音频返回；通过实际公网入口验证，不以本地端口替代。声音复刻需真实任务和可解码音频，健康状态只能证明可达。</p>
+<p>上线后检查版本与新进程、数据库、ASR 预热、文本与音频返回；通过实际公网入口验证，不以本地端口替代。声音复刻需取得可解码的 WAV，试听并核对内容与音色。状态查询只反映配置与近期调用情况。</p>
 <p><a href="../deployment/">部署</a> · <a href="../troubleshooting/">故障排查</a></p>
 
 

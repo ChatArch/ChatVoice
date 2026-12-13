@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -756,7 +758,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -813,6 +843,8 @@
   
     
     
+      
+        
       
         
       
@@ -912,6 +944,34 @@
     
   
     Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
   
 
     
@@ -1564,14 +1624,24 @@
 <td>Programmatic read-only export</td>
 </tr>
 <tr>
-<td>Text/ASR/TTS processing</td>
-<td>Currently callable by guests; model keys remain server-side</td>
-<td>Process content, not automatically save records</td>
+<td>Speech, registered voices and clips</td>
+<td>Bearer token, matching scopes and owner checks</td>
+<td>Synthesize by voice ID, register voices and manage clips</td>
 </tr>
 <tr>
-<td>Voice-cloning jobs</td>
-<td>Account, job ownership and CSRF for create/delete</td>
-<td>Authorized one-shot synthesis</td>
+<td>Text, ASR and system TTS</td>
+<td>Guests may process content. Saving speech requires login and CSRF</td>
+<td>Model credentials remain server-side</td>
+</tr>
+<tr>
+<td>One-shot voice cloning</td>
+<td>Session cookie and CSRF</td>
+<td>Generate WAV from an authorized sample and transcript</td>
+</tr>
+<tr>
+<td>Saved clips in the browser</td>
+<td>Session cookie, owner checks and CSRF for writes</td>
+<td>List, play, download and delete your clips</td>
 </tr>
 <tr>
 <td>Copilot</td>
@@ -1807,12 +1877,24 @@
 </thead>
 <tbody>
 <tr>
+<td><code>GET /api/audio/channels</code></td>
+<td>Synthesis-page catalog: <code>default_channel</code> and <code>channels</code>; each entry includes <code>id</code>, capability, API/local kind, provider/model, <code>voices</code>, <code>default_voice</code>, <code>selectable</code>, unavailable <code>reason</code> and health; does not probe upstream synthesis</td>
+</tr>
+<tr>
 <td><code>GET /api/channels</code></td>
 <td>Every model channel: capability, kind (<code>api</code>/<code>local</code>), provider, model, health (<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>, from real calls only), automatic routing order and whether it is active; no secrets</td>
 </tr>
 <tr>
 <td><code>GET /api/voice-library</code></td>
 <td>Voice library: engines, voices, play/download URLs for each voice's 3 clips, original files, duration and sample rate, which voices can be synthesized, default voice, whole-release zip (<code>bundle_url</code>); <code>available: false</code> before import</td>
+</tr>
+<tr>
+<td><code>GET /api/clone-lab/status</code></td>
+<td>Whether the Voice cloning area is open to this visitor: <code>configured</code>, <code>allowed</code>, <code>reason</code> (<code>login</code> / <code>role</code> / empty)</td>
+</tr>
+<tr>
+<td><code>GET/HEAD/POST /clone/{path}</code></td>
+<td>Voice cloning area (forwarded to the clone lab on loopback); administrators only, writes need <code>X-CSRF-Token</code>; session cookies are not forwarded</td>
 </tr>
 <tr>
 <td><code>GET /api/voice-library/audio/{path}</code></td>
@@ -1832,7 +1914,27 @@
 </tr>
 <tr>
 <td><code>POST /api/tts</code></td>
-<td>JSON <code>text</code>, optional <code>voice</code>, <code>format</code> (<code>mp3</code> / <code>wav</code>); returns audio</td>
+<td>JSON <code>text</code> and optional <code>channel</code>, <code>voice</code>, <code>format</code> (<code>mp3</code> or <code>wav</code>) and boolean <code>save</code></td>
+</tr>
+<tr>
+<td><code>GET /api/voice-clone/status</code></td>
+<td>Configuration and health for <code>voice-clone-qwen3</code>. Check channel health separately from <code>configured</code> or <code>ok</code></td>
+</tr>
+<tr>
+<td><code>POST /api/voice-clone/speech</code></td>
+<td>One-shot Qwen3-TTS synthesis from multipart data. Returns WAV directly</td>
+</tr>
+<tr>
+<td><code>GET /api/audio-library</code></td>
+<td>Your saved clips in reverse chronological order</td>
+</tr>
+<tr>
+<td><code>GET /api/audio-library/{id}</code></td>
+<td>Play or download WAV or MP3 bytes</td>
+</tr>
+<tr>
+<td><code>DELETE /api/audio-library/{id}</code></td>
+<td>Delete a clip using <code>X-CSRF-Token</code></td>
 </tr>
 <tr>
 <td><code>GET /api/realtime/models</code></td>
@@ -1844,10 +1946,43 @@
 </tr>
 </tbody>
 </table>
-<p>Independent TTS returns metadata including <code>X-TTS-Provider</code>, <code>X-TTS-Model</code> and <code>X-TTS-Voice</code>. Validate the actual audio, not HTTP 200 alone.</p>
-<p>VoiceClone uses <code>GET /api/voice-clone/status</code>, <code>POST /api/voice-clone/jobs</code>, <code>GET/DELETE /api/voice-clone/jobs/{id}</code> and <code>GET /api/voice-clone/jobs/{id}/audio</code>. See <a href="../voice-cloning/">voice cloning</a> for consent and temporary-job boundaries.</p>
-<p>Job creation accepts multipart <code>reference_audio</code>, <code>text</code>, and optional <code>lang</code> / <code>duration_factor</code>. The web flow handles consent confirmation; this API has no <code>consent</code> field, and callers remain responsible for reference-voice authorization.</p>
+<p>Read channel IDs and their voices from <code>GET /api/audio/channels</code>. With an explicit <code>channel</code>, an unknown channel, a non-TTS channel or a <code>voice</code> outside that channel returns 400. An unconfigured or unintegrated channel returns 503; there is no silent fallback. Omitting <code>channel</code> retains the existing active server TTS configuration and default-voice behavior.</p>
+<p>TTS responses include <code>X-TTS-Channel</code>, <code>X-TTS-Provider</code>, <code>X-TTS-Model</code> and <code>X-TTS-Voice</code>. Check the channel/voice identity and actual audio, not HTTP 200 alone.</p>
+<p><a href="../voice-cloning/">One-shot cloning</a> requires login and <code>X-CSRF-Token</code>. Send <code>multipart/form-data</code> without duplicate fields.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reference_audio</code></td>
+<td>Authorized PCM16 WAV, 3–30 seconds, mono or stereo, 16–48 kHz, up to 4 MiB</td>
+</tr>
+<tr>
+<td><code>prompt_text</code></td>
+<td>Exact reference transcript, 1–500 characters</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td>New text to speak, 1–1000 characters</td>
+</tr>
+<tr>
+<td><code>consent</code></td>
+<td><code>true</code> after obtaining the speaker’s permission</td>
+</tr>
+<tr>
+<td><code>save</code></td>
+<td>Optional <code>true</code> or <code>false</code>. Defaults to <code>false</code></td>
+</tr>
+</tbody>
+</table>
+<p>Both speech routes return the audio without creating a clip by default. Saving requires login and <code>X-CSRF-Token</code>, and adds the <code>X-Audio-Id</code> response header. Saved clips expire after 30 days. See <a href="../audio-library/">saved speech</a> for quotas and deletion rules.</p>
+<p>Authenticated legacy requests to <code>POST /api/voice-clone/jobs</code> (with CSRF) or <code>GET /api/voice-clone/jobs/{id}/audio</code> return 410. Only administrators can inspect or delete remaining jobs with <code>GET/DELETE /api/voice-clone/jobs/{id}</code>. Deletion requires CSRF.</p>
 <h2 id="tokens">Tokens and exports<a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
+<p>See the <a href="../speech-api/">speech API</a> for <code>GET /v1/voices</code> (<code>voices:read</code>), <code>POST /v1/voices</code> and <code>DELETE /v1/voices/{id}</code> (<code>voices:write</code>) and <code>POST /v1/audio/speech</code> (<code>speech:generate</code>). <code>GET /v1/audio</code> and <code>GET /v1/audio/{id}</code> require <code>audio:read</code>. Saving during synthesis or calling <code>DELETE /v1/audio/{id}</code> requires <code>audio:write</code>. Existing tokens keep their original scopes.</p>
 <p>Create/revoke tokens in web settings, or use the CLI:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice<span class="w"> </span>tokens<span class="w"> </span>create<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--account<span class="w"> </span>member@example.com<span class="w"> </span>--password-env<span class="w"> </span>CHATVOICE_ACCOUNT_LOGIN<span class="w"> </span>--name<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--expires-days<span class="w"> </span><span class="m">30</span><span class="w"> </span>--scope<span class="w"> </span>read:meetings<span class="w"> </span>--json
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>chatvoice<span class="w"> </span>data<span class="w"> </span>meetings<span class="w"> </span>--url<span class="w"> </span>https://speakr.example.com<span class="w"> </span>--token-env<span class="w"> </span>CHATVOICE_DATA_READ<span class="w"> </span>--json

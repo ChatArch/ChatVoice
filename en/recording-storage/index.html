@@ -613,6 +613,8 @@
       
         
       
+        
+      
     
     
     
@@ -756,7 +758,7 @@
   <span class="md-ellipsis">
     
   
-    语音 API 与自有音色
+    Speech API and Saved Voices
   
 
     
@@ -798,6 +800,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio-library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -815,6 +845,8 @@
   
     
     
+      
+        
       
         
       
@@ -917,6 +949,34 @@
     
   
     Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
   
 
     
@@ -1472,7 +1532,7 @@
 
 
 <h1 id="data-retention-boundary">Data Retention Boundary<a class="headerlink" href="#data-retention-boundary" title="Permanent link">&para;</a></h1>
-<p>Every blank meeting defaults to <strong>recognition-only</strong>, discarding source audio without replay. Before starting, a signed-in user may click <strong>Enable recording + recognition</strong> once to retain and replay this meeting; successful activation immediately greys and disables the button. It is not a reversible mode selector.</p>
+<p>Blank meetings default to <strong>recognition-only</strong>. Signed-in users can toggle <strong>Keep recording</strong> until capture starts. Saving a meeting recording and saving a synthesized clip are independent choices.</p>
 <table>
 <thead>
 <tr>
@@ -1506,6 +1566,21 @@
 <td>Realtime conversation text</td>
 <td>Stored with the conversation</td>
 <td>Browser-local record</td>
+</tr>
+<tr>
+<td>One-shot clone input</td>
+<td>Reference and transcript used for this request only</td>
+<td>Login required</td>
+</tr>
+<tr>
+<td>Registered voice</td>
+<td>Private reference and transcript until deleted</td>
+<td>Login required</td>
+</tr>
+<tr>
+<td>Generated speech</td>
+<td>Returned directly by default. Saved clips expire after 30 days</td>
+<td>System TTS playback and download only</td>
 </tr>
 <tr>
 <td>Provider credentials</td>
@@ -1551,9 +1626,9 @@
 </ul>
 <h2 id="processing-is-not-archiving">Processing is not archiving<a class="headerlink" href="#processing-is-not-archiving" title="Permanent link">&para;</a></h2>
 <p>Microphone and imported audio pass through the browser, ChatVoice and the selected ASR provider. Temporary files under <code>temp/asr</code> or <code>temp/audio-uploads</code> may be used for decoding, recognition or validation and are removed during normal cleanup. External services have their own policies. Discarding recordings does not mean audio never crosses the network or disk, nor that guest transcription works offline.</p>
-<p>Voice-studio TTS/cloning output remains temporary task preview/download audio. Cloning requires an authorized reference and creates neither a permanent voice library nor generation history. The meeting retention mode does not retain raw realtime-conversation audio.</p>
+<p><a href="../voice-cloning/">One-shot cloning</a> requires permission from the speaker. To reuse a reference, <a href="../speech-api/">register a voice</a>. To keep the output, choose <a href="../audio-library/">saved speech</a> when generating it. Deleting a registered reference leaves saved clips intact. Meeting retention does not apply to raw realtime conversation audio.</p>
 <h2 id="backups">Backups<a class="headerlink" href="#backups" title="Permanent link">&para;</a></h2>
-<p><code>chatvoice data dump</code> backs up SQLite only, not recording bytes. When retaining audio, stop the service normally and back up or restore the consistent database snapshot together with <code>data/meeting-audio/</code>. Restoring only the database cannot recover missing recordings. Code rollback must not overwrite newer records with a stale database.</p>
+<p><code>chatvoice data dump</code> snapshots the account and meeting database. For a complete backup, stop the service normally and preserve that snapshot together with <code>data/meeting-audio/</code>, <code>speech/owners/</code> and <code>speech/generated/</code> where present. The <a href="../migration/">portable migration archive</a> excludes recordings, voice references and generated clips. Code rollback must preserve newer records.</p>
 <p><a href="../runtime-layout/">Runtime and backup</a> · <a href="../api-access/">Access and API</a> · <a href="../web-guide/">Web guide</a></p>
 
 
