@@ -14,7 +14,7 @@ CASES = (
     + [("copilotMaterialSafety", mode) for mode in ("lateList", "lateUpload", "lateDelete", "repeatList")]
     + [("copilotSafety", kind, action) for kind in ("draft", "manual") for action in ("question", "instructions", "style", "material", "transcript", "denial", "continued", "stop", "pause", "reset", "logout")]
     + [("title", mode) for mode in ("success", "empty", "failure", "late", "manual")]
-    + [("clone", mode) for mode in ("success", "guest", "noReference", "noConsent", "failed", "stale", "staleCreate", "staleAudio", "poll")]
+    + [("clone", mode) for mode in ("success", "guest", "noReference", "noConsent", "failed", "stale", "noPrompt", "staleAudio", "invalidAudio")]
     + [("realtime", mode) for mode in ("success", "connectFailure", "micFailure")]
     + [("meeting",), ("token",), ("navigation",), ("lateRevision",), ("mutations",), ("asrFinish",), ("access", "success"), ("access", "failure")]
     + [("recording", state, action) for state in ("connecting", "recording", "paused", "finishing") for action in ("reset", "new", "delete")]

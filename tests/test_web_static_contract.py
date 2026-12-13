@@ -424,7 +424,9 @@ def test_voice_studio_uses_local_one_shot_clone_flow_instead_of_voice_id_enrollm
     assert "FormData" in create_body
     assert "reference_audio" in create_body
     assert "tts-text" in create_body
-    assert "'/api/voice-clone/jobs'" in create_body
+    assert "'/api/voice-clone/speech'" in create_body
+    assert "prompt_text" in create_body
+    assert "/api/voice-clone/jobs" not in source
     assert "X-CSRF-Token" in create_body
     assert "voice-cloning/create" not in create_body
 

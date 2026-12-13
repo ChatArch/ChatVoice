@@ -4,7 +4,7 @@ async function main() {
   const app = harness();
   app.run("storageMode = 'account'; authUser = {id: 'offline'}; csrfToken = 'csrf';");
   const scopes = app.document.querySelectorAll('[name="api-token-scope"]');
-  assert.equal(scopes.length, 5);
+  assert.equal(scopes.length, 7);
   assert.deepEqual(scopes.filter(input => input.checked).map(input => input.value), ['read:meetings', 'read:conversations']);
   let sent;
   app.respond = async (url, options) => {

@@ -40,7 +40,9 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from chatvoice import __version__
 from chatvoice import todo_markdown
 from chatvoice import clone_lab, text_api, tts_api, voice_library
-from chatvoice.speech_service import SpeechAudio, SpeechError, SpeechService
+from chatvoice.speech_service import MODELS as SPEECH_MODELS, SpeechAudio, SpeechError, SpeechService
+from chatvoice.web.clone_upload import read_reference_form
+from chatvoice.audio_library import AudioLibrary
 from chatvoice.web.speech_routes import install_speech_routes
 import dataclasses
 from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
@@ -135,7 +137,6 @@ CLONE_LAB_URL = clone_lab.parse_upstream(_env_value("CHATVOICE_CLONE_LAB_URL"))
 PUBLIC_ORIGIN = _env_value("CHATVOICE_PUBLIC_ORIGIN", default="http://127.0.0.1:18087").rstrip("/")
 # The origin the lab is configured to answer for (it accepts exact https origins only); normally voice's own.
 CLONE_LAB_ORIGIN = _env_value("CHATVOICE_CLONE_LAB_ORIGIN", default=PUBLIC_ORIGIN).rstrip("/")
-MAX_VOICECLONE_REFERENCE_BYTES = int(_env_value("CHATVOICE_VOICECLONE_MAX_REFERENCE_BYTES", default=str(50 * 1024 * 1024)))
 DEFAULT_ASR_CHANNEL = _env_value("CHATVOICE_ASR_CHANNEL", "DEFAULT_ASR_CHANNEL").strip() or "auto"
 # One record of real call results for every model channel (ASR, TTS, text, realtime, cloning).
 _CHANNEL_HEALTH = HealthBook()
@@ -167,10 +168,9 @@ MAX_ASR_STREAM_CHUNKS_PER_CONNECTION = 20_000
 SERVICE_STARTED_AT = time.time()
 SERVICE_STARTED_MONOTONIC = time.monotonic()
 REALTIME_CHANNEL_ID = "realtime-token-plan"
-VOICECLONE_CHANNEL_ID = "voice-clone-sidecar"
+VOICECLONE_CHANNEL_ID = "voice-clone-qwen3"
+VOICECLONE_PROVIDER, VOICECLONE_MODEL = SPEECH_MODELS["qwen3-tts"]
 CLONE_LAB_CHANNEL_ID = "clone-lab"
-_VOICECLONE_LOCAL_STATUS: dict[str, Any] = {}
-_VOICECLONE_LAST_STATUS: dict[str, str] = {}
 ASR_CHANNELS: dict[str, dict[str, Any]] = {
     "auto": {"label": "自动（优先 Agent Plan）", "engine": "router", "status": "ready"},
     PLAN_CHANNEL: {"label": "火山 Agent Plan", "engine": "volcengine-ws", "status": "configured" if _ASR_ROUTER.settings.configured else "needs-config", "api_key_configured": bool(_ASR_ROUTER.settings.key), "user_audio_allowed": _ASR_ROUTER.settings.user_audio_allowed},
@@ -291,18 +291,11 @@ app.add_middleware(
 
 
 class TTSRequest(BaseModel):
+    save: bool = Field(default=False, strict=True)
     text: str = Field(..., min_length=1, max_length=800)
     voice: str | None = Field(None, min_length=1, max_length=80, pattern=r'^[\x20-\x7e]+$')
     format: str = Field("mp3", pattern="^(mp3|wav)$")
     channel: str | None = Field(None, min_length=1, max_length=80, pattern=r"^[a-z0-9-]+$")
-
-
-class VoiceCloneRequest(BaseModel):
-    audio_url: str = Field(..., min_length=8, max_length=2000)
-    prefix: str = Field("voicenote", min_length=2, max_length=9, pattern="^[a-z0-9]+$")
-    target_model: str = Field(TTS_MODEL, min_length=1, max_length=80)
-    language_hints: list[str] = Field(default_factory=lambda: ["zh"])
-    max_prompt_audio_length: float | None = Field(default=30.0, ge=1.0, le=180.0)
 
 
 class MeetingNotesRequest(BaseModel):
@@ -695,8 +688,8 @@ def _safe_profile_summary() -> dict[str, Any]:
         "base_path": parsed.path if parsed else None,
         "key_present": bool(key),
         "token_plan_key": token_plan_key,
-        "voice_cloning_configured": bool(VOICECLONE_API_URL),
-        "voice_cloning_provider": "local-sidecar",
+        "voice_cloning_configured": _clone_configured(),
+        "voice_cloning_provider": VOICECLONE_PROVIDER,
         "api_keys": {
             "asr_api_key_configured": bool(ASR_API_KEY),
             "model_api_key_configured": bool(key),
@@ -709,9 +702,9 @@ def _safe_profile_summary() -> dict[str, Any]:
             "api_key_configured": bool(ASR_API_KEY),
         },
         "voiceclone_api": {
-            "url_configured": bool(VOICECLONE_API_URL),
-            "endpoint_host": urlparse(VOICECLONE_API_URL).netloc if VOICECLONE_API_URL else None,
-            "mode": "local-one-shot-sidecar",
+            "url_configured": _clone_configured(),
+            "mode": "qwen3-one-shot",
+            "requires_reference_text": True,
         },
         "tts_model": _tts_status()['model'],
         "tts": _tts_status(),
@@ -1548,7 +1541,8 @@ def logout(request: Request) -> JSONResponse:
     return response
 
 
-API_TOKEN_SCOPES = {"read:meetings", "read:conversations", "speech:generate", "voices:read", "voices:write"}
+API_TOKEN_SCOPES = {"read:meetings", "read:conversations", "speech:generate", "voices:read", "voices:write",
+                    "audio:read", "audio:write"}
 API_TOKEN_PREFIX = "cv_"
 
 
@@ -1730,7 +1724,13 @@ def _speech_service() -> SpeechService:
         return _SPEECH_SERVICE
 
 
-install_speech_routes(app, authenticate=lambda request, **kw: _api_token_auth_row(request, **kw), service_factory=lambda: _speech_service())
+def _audio_library() -> AudioLibrary:
+    return AudioLibrary(RUNTIME_ROOT / "speech" / "generated")
+
+
+install_speech_routes(app, authenticate=lambda request, **kw: _api_token_auth_row(request, **kw),
+                      service_factory=lambda: _speech_service(), library_factory=lambda: _audio_library(),
+                      session_auth=_auth_row, require_csrf=_require_csrf)
 
 
 def _ensure_private_directory(path: Path) -> Path:
@@ -2468,8 +2468,28 @@ def data_conversation(conversation_id: str, request: Request) -> JSONResponse:
     return JSONResponse(_conversation_row_payload(row, True))
 
 
+def _save_session_audio(request: Request, auth: Mapping[str, Any], audio: SpeechAudio) -> str:
+    """Persist only an explicitly requested result, never input text or reference data."""
+    current = _auth_row(request)
+    _require_csrf(request, current)
+    if current["user_id"] != auth["user_id"]:
+        raise HTTPException(403, "账号已变更，请重新生成。")
+    try:
+        return _audio_library().save(str(auth["user_id"]), audio)["id"]
+    except SpeechError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message) from None
+
+
 @app.post("/api/tts")
-async def tts(req: TTSRequest) -> Response:
+async def tts(req: TTSRequest, request: Request) -> Response:
+    auth = None
+    if req.save:
+        auth = _auth_row(request)
+        _require_csrf(request, auth)
+        try:
+            await asyncio.to_thread(_audio_library().check_quota, str(auth["user_id"]))
+        except SpeechError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.message) from None
     text = " ".join(req.text.split())
     if not text:
         raise HTTPException(status_code=400, detail="text is empty")
@@ -2513,181 +2533,134 @@ async def tts(req: TTSRequest) -> Response:
         request_id = str(result.get('request_id') or '')
         headers.update({'X-Qwen-Model': TTS_MODEL, 'X-Qwen-Voice': req.voice or DEFAULT_VOICE,
                         'X-Qwen-Request-Id': request_id if tts_api._header(request_id) else ''})
+    if auth is not None:
+        audio = SpeechAudio(result["audio"], media_type, headers["X-TTS-Model"],
+                            headers["X-TTS-Voice"], headers["X-TTS-Provider"])
+        headers["X-Audio-Id"] = await asyncio.to_thread(_save_session_audio, request, auth, audio)
+    headers["Cache-Control"] = "no-store"
     return Response(content=result["audio"], media_type=media_type, headers=headers)
 
 
-@app.post("/api/voice-cloning/create")
-async def voice_cloning_create(req: VoiceCloneRequest) -> JSONResponse:
-    raise HTTPException(
-        status_code=410,
-        detail="Legacy direct voice enrollment has been removed. Use /api/voice-clone/jobs with the local VoiceClone sidecar.",
-    )
-
-
-@app.get("/api/voice-cloning/list")
-def voice_cloning_list(prefix: str | None = None) -> JSONResponse:
-    raise HTTPException(
-        status_code=410,
-        detail="Legacy direct voice enrollment has been removed. Use /api/voice-clone/status and /api/voice-clone/jobs.",
-    )
-
-
-def _voiceclone_url(path: str) -> str:
-    if not VOICECLONE_API_URL:
-        raise HTTPException(status_code=503, detail="VoiceClone sidecar is not configured")
-    return VOICECLONE_API_URL + path
-
-
-def _read_voiceclone_error(exc: urllib.error.HTTPError) -> dict[str, Any] | str:
-    body = exc.read(4096).decode("utf-8", "replace")
+def _clone_configured() -> bool:
+    # This is a configuration signal, not a health check of the on-demand GPU.
+    if not CLONE_LAB_URL:
+        return False
     try:
-        return json.loads(body)
-    except Exception:
-        return body[:600] or exc.reason
-
-
-def _voiceclone_get_json(path: str) -> dict[str, Any]:
-    request = urllib.request.Request(_voiceclone_url(path), headers={"User-Agent": "chatvoice-voiceclone/0.1"})
-    with urllib.request.urlopen(request, timeout=VOICECLONE_API_TIMEOUT_SECONDS) as response:
-        return json.loads(response.read().decode("utf-8"))
-
-
-def _voiceclone_request_json(method: str, path: str, body: bytes | None = None, content_type: str | None = None) -> dict[str, Any]:
-    headers = {"User-Agent": "chatvoice-voiceclone/0.1"}
-    if content_type:
-        headers["Content-Type"] = content_type
-    request = urllib.request.Request(_voiceclone_url(path), data=body, method=method, headers=headers)
-    with urllib.request.urlopen(request, timeout=VOICECLONE_API_TIMEOUT_SECONDS) as response:
-        return json.loads(response.read().decode("utf-8"))
-
-
-def _voiceclone_get_audio(path: str) -> tuple[bytes, str]:
-    request = urllib.request.Request(_voiceclone_url(path), headers={"User-Agent": "chatvoice-voiceclone/0.1"})
-    with urllib.request.urlopen(request, timeout=VOICECLONE_API_TIMEOUT_SECONDS) as response:
-        media_type = response.headers.get("Content-Type", "audio/wav")
-        return response.read(), media_type
+        lab, origin = urlparse(CLONE_LAB_URL), urlparse(CLONE_LAB_ORIGIN)
+        return bool(lab.port and not lab.fragment and origin.scheme == "https" and origin.hostname
+                    and not origin.username and not origin.password and origin.path in {"", "/"}
+                    and not origin.query and not origin.fragment)
+    except ValueError:
+        return False
 
 
 def _clone_channels() -> list[dict[str, Any]]:
-    configured = bool(VOICECLONE_API_URL)
-    selectable = configured and _VOICECLONE_LOCAL_STATUS.get("ok") is not False
+    configured = _clone_configured()
     health = _CHANNEL_HEALTH.view(VOICECLONE_CHANNEL_ID)
     if not configured:
         health = {**health, "state": "unconfigured", "reason": None}
-    return [{"id": VOICECLONE_CHANNEL_ID, "capability": "voiceclone", "label": "本地声音克隆", "provider": "自建服务",
-             "model": _VOICECLONE_LAST_STATUS.get("engine") or "IndexTTS", "kind": "local", "configured": configured,
-             "selectable": selectable, "reason": "" if selectable else ("本地克隆服务离线" if configured else "本地克隆服务未配置"),
-             "voices": [{"id": "clone", "label": "参考音克隆"}], "default_voice": "clone", "requires_reference_text": False,
-             "health": health}]
+    return [{"id": VOICECLONE_CHANNEL_ID, "capability": "voiceclone", "label": "一次性声音克隆 · Qwen3-TTS",
+             "provider": "自建服务", "model": VOICECLONE_MODEL, "kind": "local", "configured": configured,
+             "selectable": configured, "reason": "" if configured else "未配置自建 Qwen3-TTS 服务",
+             "voices": [{"id": "clone", "label": "参考音克隆"}], "default_voice": "clone",
+             "requires_reference_text": True, "health": health}]
 
 
 @app.get("/api/voice-clone/status")
 async def voice_clone_status() -> JSONResponse:
-    if not VOICECLONE_API_URL:
-        payload = {"configured": False, "ok": False, "status": "not-configured", "mode": "local-one-shot-sidecar"}
-    else:
+    configured = _clone_configured()
+    return JSONResponse({"configured": configured, "ok": configured, "mode": "qwen3-one-shot",
+                         "status": "configured" if configured else "not-configured",
+                         "engine": VOICECLONE_MODEL, "provider": VOICECLONE_PROVIDER,
+                         "requires_reference_text": True, "channels": _clone_channels(),
+                         "default_channel": VOICECLONE_CHANNEL_ID}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/voice-clone/speech")
+async def voice_clone_speech(request: Request) -> Response:
+    auth = _auth_row(request)
+    _require_csrf(request, auth)
+    # Share the token API's per-account budget and in-flight guard. Authenticate
+    # before reading any audio and never proxy arbitrary lab requests or voices.
+    with request.app.state.speech_limits.admit(str(auth["user_id"]), "speech"):
+        text, reference, prompt, save = await read_reference_form(request)
+        if not _clone_configured():
+            raise HTTPException(503, "未配置自建 Qwen3-TTS 服务。")
+        if save:
+            try:
+                await asyncio.to_thread(_audio_library().check_quota, str(auth["user_id"]))
+            except SpeechError as exc:
+                raise HTTPException(exc.status, exc.message) from None
         try:
-            payload = await asyncio.to_thread(_voiceclone_get_json, "/health")
-            payload["configured"] = True
-            payload["status"] = "ready" if payload.get("ok") else "degraded"
-            if not payload.get("ok"):
-                _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "degraded")
-            _VOICECLONE_LAST_STATUS.update({key: payload.get(key) for key in ("engine", "provider", "model_version", "device") if isinstance(payload.get(key), str)})
-        except Exception:
-            _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "network")
-            payload = {"configured": True, "ok": False, "status": "offline", "message": "连不上本地克隆服务"}
-    _VOICECLONE_LOCAL_STATUS.update(ok=bool(payload.get("ok")))
-    payload["channels"] = _clone_channels()
-    payload["default_channel"] = VOICECLONE_CHANNEL_ID
-    return JSONResponse(payload)
+            audio = await _speech_service().synthesize_once(text, reference, prompt, consent=True)
+        except SpeechError as exc:
+            if exc.status >= 500:
+                _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, exc.code)
+            headers = {"Cache-Control": "no-store"}
+            if exc.status == 429:
+                headers["Retry-After"] = "2"
+            raise HTTPException(exc.status, exc.message, headers=headers) from None
+        _CHANNEL_HEALTH.record_ok(VOICECLONE_CHANNEL_ID)
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                   "X-TTS-Channel": VOICECLONE_CHANNEL_ID, "X-TTS-Provider": audio.provider,
+                   "X-TTS-Model": audio.model}
+        if save:
+            headers["X-Audio-Id"] = await asyncio.to_thread(_save_session_audio, request, auth, audio)
+        return Response(audio.data, media_type=audio.media_type, headers=headers)
+
+
+@app.post("/api/voice-cloning/create")
+@app.get("/api/voice-cloning/list")
+def retired_voice_enrollment() -> Response:
+    raise HTTPException(410, "旧版音色登记已下线。一次性克隆请使用 /api/voice-clone/speech。")
 
 
 @app.post("/api/voice-clone/jobs")
-async def voice_clone_create_job(
-    request: Request,
-    text: str = Form(...),
-    lang: str = Form("zh"),
-    duration_factor: float = Form(1.0),
-    reference_audio: UploadFile = File(...),
-    channel: str | None = Form(None),
-    consent: bool = Form(False),
-) -> JSONResponse:
-    auth = _auth_row(request)
-    _require_csrf(request, auth)
-    if channel not in {None, "", VOICECLONE_CHANNEL_ID}:
-        raise HTTPException(status_code=400, detail="未知的声音克隆渠道")
-    if not consent:
-        raise HTTPException(status_code=400, detail="请先确认已获得声音本人授权")
-    normalized_text = " ".join(text.split())
-    if not normalized_text:
-        raise HTTPException(status_code=400, detail="text is empty")
-    audio_bytes = await reference_audio.read()
-    if not audio_bytes:
-        raise HTTPException(status_code=400, detail="reference audio is empty")
-    if len(audio_bytes) > MAX_VOICECLONE_REFERENCE_BYTES:
-        raise HTTPException(status_code=413, detail="reference audio is too large")
-    fields = {"text": normalized_text, "lang": lang, "duration_factor": str(duration_factor)}
-    filename = Path(reference_audio.filename or "reference.wav").name
-    content_type = reference_audio.content_type or "application/octet-stream"
-    body, boundary = _multipart_form_data(fields, "reference_audio", filename, audio_bytes, content_type)
-    try:
-        payload = await asyncio.to_thread(_voiceclone_request_json, "POST", "/v1/jobs", body, f"multipart/form-data; boundary={boundary}")
-    except urllib.error.HTTPError as exc:
-        raise HTTPException(status_code=exc.code, detail=_read_voiceclone_error(exc)) from exc
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:500]}) from exc
-    return JSONResponse(payload, status_code=202)
-
-
-@app.get("/api/voice-clone/jobs/{job_id}")
-async def voice_clone_get_job(job_id: str, request: Request) -> JSONResponse:
-    _auth_row(request)
-    try:
-        payload = await asyncio.to_thread(_voiceclone_get_json, f"/v1/jobs/{job_id}")
-    except urllib.error.HTTPError as exc:
-        raise HTTPException(status_code=exc.code, detail=_read_voiceclone_error(exc)) from exc
-    except HTTPException:
-        raise
-    except Exception as exc:
-        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "network")
-        raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:500]}) from exc
-    job_status = str(payload.get("status") or "").lower() if isinstance(payload, dict) else ""
-    if job_status in {"ready", "succeeded", "success", "completed", "done"}:
-        _CHANNEL_HEALTH.record_ok(VOICECLONE_CHANNEL_ID)
-    elif job_status in {"failed", "error"}:
-        _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, "job")
-    return JSONResponse(payload)
+async def retired_clone_create(request: Request) -> Response:
+    _require_csrf(request, _auth_row(request))
+    raise HTTPException(410, "IndexTTS 任务已停止创建。请使用 /api/voice-clone/speech。")
 
 
 @app.get("/api/voice-clone/jobs/{job_id}/audio")
-async def voice_clone_get_audio(job_id: str, request: Request) -> Response:
+async def retired_clone_audio(job_id: str, request: Request) -> Response:
     _auth_row(request)
+    # Legacy job IDs are not bound to user accounts. Do not disclose recordings.
+    raise HTTPException(410, "旧版临时音频已停止提供。")
+
+
+def _legacy_clone_job(method: str, job_id: str) -> dict[str, Any]:
+    """Drain pre-existing jobs only. Never relay user data, audio or upstream errors."""
+    if method not in {"GET", "DELETE"} or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", job_id):
+        raise HTTPException(400, "无效的旧任务。")
+    if not VOICECLONE_API_URL:
+        raise HTTPException(410, "旧版声音克隆服务已下线。")
+    request = urllib.request.Request(f"{VOICECLONE_API_URL}/v1/jobs/{job_id}", method=method)
     try:
-        audio, media_type = await asyncio.to_thread(_voiceclone_get_audio, f"/v1/jobs/{job_id}/audio")
+        with urllib.request.urlopen(request, timeout=VOICECLONE_API_TIMEOUT_SECONDS) as response:
+            if method == "DELETE":
+                return {"job_id": job_id, "deleted": True}
+            status = json.loads(response.read(65536)).get("status")
+            if not isinstance(status, str) or not re.fullmatch(r"[a-zA-Z_-]{1,32}", status):
+                raise ValueError
+            return {"job_id": job_id, "status": status}
     except urllib.error.HTTPError as exc:
-        raise HTTPException(status_code=exc.code, detail=_read_voiceclone_error(exc)) from exc
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:500]}) from exc
-    return Response(content=audio, media_type=media_type, headers={"Content-Disposition": f'inline; filename="voiceclone-{job_id}.wav"'})
+        if exc.code == 404:
+            raise HTTPException(404, "未找到旧任务。") from None
+        raise HTTPException(502, "旧版服务请求失败。") from None
+    except (OSError, ValueError, AttributeError):
+        raise HTTPException(502, "旧版服务请求失败。") from None
 
 
+@app.get("/api/voice-clone/jobs/{job_id}")
 @app.delete("/api/voice-clone/jobs/{job_id}")
-async def voice_clone_delete_job(job_id: str, request: Request) -> JSONResponse:
-    auth = _auth_row(request)
-    _require_csrf(request, auth)
-    try:
-        payload = await asyncio.to_thread(_voiceclone_request_json, "DELETE", f"/v1/jobs/{job_id}")
-    except urllib.error.HTTPError as exc:
-        raise HTTPException(status_code=exc.code, detail=_read_voiceclone_error(exc)) from exc
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail={"error_type": type(exc).__name__, "message": str(exc)[:500]}) from exc
-    return JSONResponse(payload)
+async def legacy_clone_cleanup(job_id: str, request: Request) -> JSONResponse:
+    auth, allowed, reason = _clone_lab_access(request)
+    if not allowed:
+        raise HTTPException(401 if reason == "login" else 403, "仅管理员可清理旧任务。")
+    if request.method == "DELETE":
+        _require_csrf(request, auth)
+    result = await asyncio.to_thread(_legacy_clone_job, request.method, job_id)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 def _responses_stream_events(request: urllib.request.Request, timeout: float):
@@ -4372,15 +4345,12 @@ def _text_model_channel(purpose: str) -> Channel:
 
 def _model_channels() -> dict[str, Any]:
     active_asr = str(_ASR_ROUTER.status(DEFAULT_ASR_CHANNEL)["actual"])
-    voiceclone_model = _VOICECLONE_LAST_STATUS.get("engine") or "IndexTTS"
-    if _VOICECLONE_LAST_STATUS.get("model_version"):
-        voiceclone_model = f"{voiceclone_model} {_VOICECLONE_LAST_STATUS['model_version']}"
     channels = _asr_model_channels(active_asr) + _tts_model_channels() + [
         _text_model_channel("notes"),
         _text_model_channel("title"),
         Channel(REALTIME_CHANNEL_ID, "realtime", "api", "阿里云百炼", REALTIME_MODEL, "实时语音", configured=_token_plan_ready(), active=True),
-        Channel(VOICECLONE_CHANNEL_ID, "voice-clone", "local", "自建服务", voiceclone_model, "声音克隆",
-                configured=bool(VOICECLONE_API_URL), active=True),
+        Channel(VOICECLONE_CHANNEL_ID, "voice-clone", "local", "自建服务", VOICECLONE_MODEL, "一次性声音克隆",
+                configured=_clone_configured(), active=True, note="上传授权参考音和对应逐字稿，模型按需启动"),
         Channel(CLONE_LAB_CHANNEL_ID, "voice-clone", "local", "声音克隆区", "云平台与自建模型", "克隆工作台",
                 configured=bool(CLONE_LAB_URL), auto=False, note="在“声音克隆”里选择平台"),
     ]
