@@ -1607,8 +1607,8 @@
 <td><a href="../tts-models/">语音合成</a></td>
 </tr>
 <tr>
-<td>我的复刻声音</td>
-<td>VoiceClone 地址</td>
+<td>一次性声音复刻</td>
+<td>同机克隆实验室地址、HTTPS 来源、Qwen3-TTS 模型</td>
 <td><a href="../voice-cloning/">声音复刻</a></td>
 </tr>
 <tr>
@@ -1836,12 +1836,12 @@
 <tr>
 <td><code>CHATVOICE_VOICECLONE_URL</code></td>
 <td>空</td>
-<td>独立 VoiceClone 服务根地址</td>
+<td>选填，仅用于管理员查看和清理旧 IndexTTS 任务</td>
 </tr>
 <tr>
 <td><code>CHATVOICE_CLONE_LAB_URL</code></td>
 <td>空</td>
-<td>“声音克隆”区背后的克隆实验室服务，只能是回环 http 地址（如 <code>http://127.0.0.1:18189</code>）；留空则该区显示未接入</td>
+<td>一次性 Qwen3-TTS 和管理员工作台共用的实验室回环 HTTP 地址，须带端口，例如 <code>http://127.0.0.1:18189</code>。留空会停用这两个入口</td>
 </tr>
 <tr>
 <td><code>CHATVOICE_CLONE_LAB_ORIGIN</code></td>
@@ -1851,7 +1851,7 @@
 <tr>
 <td><code>CHATVOICE_VOICECLONE_TIMEOUT_SECONDS</code></td>
 <td><code>180</code></td>
-<td>请求超时秒数，可按模型启动耗时调整</td>
+<td>旧任务查询与清理的超时秒数</td>
 </tr>
 <tr>
 <td><code>CHATVOICE_HOME</code></td>

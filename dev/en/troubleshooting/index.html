@@ -1138,7 +1138,7 @@
   <a href="#voiceclone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Clone backend offline
+        Cloning failed
       
     </span>
   </a>
@@ -1466,7 +1466,7 @@
   <a href="#voiceclone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Clone backend offline
+        Cloning failed
       
     </span>
   </a>
@@ -1536,8 +1536,8 @@
 <td><a href="../tts-models/">Speech backends</a></td>
 </tr>
 <tr>
-<td>Clone backend offline</td>
-<td>Configured address, listener and supervisor</td>
+<td>Cloning failed</td>
+<td>Reference audio, lab configuration and model status</td>
 <td><a href="#voiceclone">Clone diagnosis</a></td>
 </tr>
 <tr>
@@ -1569,16 +1569,14 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>journalctl<span class="w"> </span>--user<span class="w"> </span>-u<span class="w"> </span>chatvoice.service<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span><span class="w"> </span>--no-pager
 </code></pre></div>
 <p>Logging depends on the launcher. A <code>logs/</code> directory does not imply complete upstream error-body capture.</p>
-<h2 id="voiceclone">Clone backend offline<a class="headerlink" href="#voiceclone" title="Permanent link">&para;</a></h2>
+<h2 id="voiceclone">Cloning failed<a class="headerlink" href="#voiceclone" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Read <code>CHATVOICE_VOICECLONE_URL</code> to identify the real host and port.</li>
-<li>Request its <code>/health</code> from the main-service host, not only sidecar loopback.</li>
-<li>Check the listener, runtime, complete model directory and existing supervisor.</li>
-<li>If a temporary session disappeared, reuse its environment under durable supervision. Do not reinstall all GPU dependencies or restart the web app unnecessarily.</li>
-<li>Run an authorized test job, confirm <code>model_loaded=true</code>, decode audio and remove the job.</li>
-<li>Read ChatVoice <code>/api/voice-clone/status</code>: expect <code>configured=true</code> and <code>status=ready</code>.</li>
+<li>Use <strong>Speech synthesis → Audio channel</strong> for one-shot cloning. Regular users can do this even when the separate <strong>Voice cloning</strong> workbench shows an administrator prompt.</li>
+<li>Check <code>GET /api/voice-clone/status</code>. For <code>configured=false</code>, verify the loopback host and port in <code>CHATVOICE_CLONE_LAB_URL</code> and the HTTPS origin in <code>CHATVOICE_CLONE_LAB_ORIGIN</code>. For <code>status=configured</code>, check the lab process and model behind <code>qwen3-tts-self</code>. Reading configuration does not run inference.</li>
+<li>For 400 or 413, review the <a href="../voice-cloning/">reference, transcript and consent requirements</a>. For 401 or 403, verify login and CSRF. A 429 may indicate a busy model, a concurrent enrollment or a rate limit. Respect <code>Retry-After</code>. For 503 or 504, check model availability and cold start time.</li>
+<li>Synthesize with an authorized test sample, decode the returned WAV and inspect <code>channels[0].health.state</code>. If a request to save a result was interrupted, refresh <a href="../audio-library/">My works</a> first. Check the account storage quota for 409.</li>
 </ol>
-<p><code>model_loaded=false</code> may mean a cold start rather than an offline service. Inspect state before deciding to restart.</p>
+<p>A 410 from the old job creation endpoint means the client is using a retired interface. Refresh the page or update the integration to use <code>POST /api/voice-clone/speech</code>.</p>
 <h2 id="storage-and-identity">Storage and identity<a class="headerlink" href="#storage-and-identity" title="Permanent link">&para;</a></h2>
 <p>Guest records belong to the current browser and are not uploaded automatically. After refresh, select the appropriate mode if prompted. For accounts, verify the signed-in identity and meeting. A read-only token cannot substitute for Cookie/CSRF when saving.</p>
 <p><a href="../deployment/">Deployment/upgrades</a> · <a href="../testing/">Testing</a></p>

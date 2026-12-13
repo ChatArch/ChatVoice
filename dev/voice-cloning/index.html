@@ -847,7 +847,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        在声音工作室生成
+        生成一段语音
       
     </span>
   </a>
@@ -869,7 +869,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        健康与生成分开验证
+        浏览器会话接口
       
     </span>
   </a>
@@ -877,10 +877,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#indextts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        保留与权限
+        旧 IndexTTS 任务
       
     </span>
   </a>
@@ -1444,7 +1444,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        在声音工作室生成
+        生成一段语音
       
     </span>
   </a>
@@ -1466,7 +1466,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        健康与生成分开验证
+        浏览器会话接口
       
     </span>
   </a>
@@ -1474,10 +1474,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#indextts" class="md-nav__link">
     <span class="md-ellipsis">
       
-        保留与权限
+        旧 IndexTTS 任务
       
     </span>
   </a>
@@ -1510,86 +1510,58 @@
 
 
 <h1 id="_1">声音复刻<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<p>网页的一次性声音复刻使用已获授权的参考音频，为输入文字生成新音频，不创建永久音色档案。需要保存参考并在其他应用里按固定 ID 调用时，使用<a href="../speech-api/">语音 API 与自有音色</a>中的注册流程；该流程有独立 Token 权限与账号所有权检查。</p>
+<p>登录受邀账号即可在 <strong>语音合成</strong> 页用自己的参考音生成一段 WAV。ChatVoice 把参考音和逐字稿交给自建 Qwen3-TTS 处理，不会登记音色。管理员可在 <strong>声音克隆</strong> 区使用独立工作台和个人素材。需要在其他应用中按固定 ID 复用声音时，请查看<a href="../speech-api/">语音 API 与自有音色</a>。</p>
+<h2 id="_2">生成一段语音<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<ol>
+<li>在 <strong>语音合成 → 音频渠道</strong> 选择 <strong>一次性声音克隆 · Qwen3-TTS</strong>。</li>
+<li>上传或录制 3–30 秒清晰人声，建议 10–20 秒。仅使用本人或已取得明确授权的声音。浏览器接收不超过 8 MiB 的文件，解码后转换为单声道 PCM16 WAV 再上传。</li>
+<li>在 <strong>参考音逐字稿</strong> 填写原音频里说的话，最多 500 字。在下方文字框输入希望生成的新内容，网页最多 800 字。更换参考音后重新填写逐字稿并确认授权。</li>
+<li>若希望以后从同一账号查看成品，勾选 <strong>将这次生成的音频保存到我的作品</strong>。默认只返回这次生成的音频。</li>
+<li>点击 <strong>用克隆声音生成</strong>，等待合成完成后试听或下载。模型冷启动可能需要更长时间。若已选择保存且请求中断，先刷新 <strong>我的作品</strong>，避免重复生成。</li>
+</ol>
+<p><a href="../audio-library/">我的作品</a>只保存成品和元数据，每条保留 30 天。保存成品不会登记参考音。下载到其他设备的副本需自行管理。</p>
+<h2 id="_3">服务端接入<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p>独立克隆实验室应与 ChatVoice 运行在同一主机。设置回环 HTTP 地址及明确端口，并填写实验室登记的 HTTPS 来源。后者默认取 <code>CHATVOICE_PUBLIC_ORIGIN</code>。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>CHATVOICE_CLONE_LAB_URL=http://127.0.0.1:18189
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>CHATVOICE_CLONE_LAB_ORIGIN=https://speakr.example.com
+</code></pre></div>
+<p>实验室的 <code>/api/catalog</code> 应列出已连接的 <code>qwen3-tts-self</code> 和模型 <code>Qwen3-TTS-12Hz-1.7B-Base</code>。ChatVoice 通过 <code>/api/action</code> 同步获取音频。模型未启动或不可用时会返回错误，不会改用平台付费音色。实验室原始接口仅限回环访问。管理员工作台由 ChatVoice 在 <code>/clone</code> 下代理。</p>
+<h2 id="_4">浏览器会话接口<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<p><code>POST /api/voice-clone/speech</code> 需要登录 Cookie、当前会话的 <code>X-CSRF-Token</code> 和 <code>multipart/form-data</code>。每个字段只能提交一次。</p>
 <table>
 <thead>
 <tr>
-<th>准备事项</th>
+<th>字段</th>
 <th>要求</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>账号</td>
-<td>登录受邀账号；访客不能提交复刻任务</td>
+<td><code>reference_audio</code></td>
+<td>非静音 PCM16 WAV，3–30 秒，单声道或双声道，16–48 kHz，最大 4 MiB</td>
 </tr>
 <tr>
-<td>参考音频</td>
-<td>本人或已明确授权、清晰可辨的人声</td>
+<td><code>prompt_text</code></td>
+<td>参考音逐字稿，1–500 字</td>
 </tr>
 <tr>
-<td>授权确认</td>
-<td>在页面确认对参考声音有使用权限</td>
+<td><code>text</code></td>
+<td>目标文字，接口允许 1–1000 字</td>
 </tr>
 <tr>
-<td>后端</td>
-<td>ChatVoice 能访问兼容的 VoiceClone sidecar</td>
+<td><code>consent</code></td>
+<td>必须明确传入 <code>true</code></td>
 </tr>
 <tr>
-<td>输入</td>
-<td>要生成的文字、语言和语速控制</td>
+<td><code>save</code></td>
+<td>可选，<code>true</code> 或 <code>false</code>，默认 <code>false</code></td>
 </tr>
 </tbody>
 </table>
-<h2 id="_2">在声音工作室生成<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<ol>
-<li>进入语音合成页，在“音频渠道”下拉框选择“本地声音克隆”。</li>
-<li>上传参考音频，或使用页面提供的录制参考功能。</li>
-<li>确认声音使用授权，在共用文字框填写目标文字。</li>
-<li>按需选择语言和语速，点击生成。</li>
-<li>等待模型加载与合成完成，试听结果，再下载音频。</li>
-</ol>
-<p>参考音频在当前会话内可复用。模型冷启动时等待较长；不要连续点击创建重复任务。缺少登录、参考、授权、文字或在线后端时，应查看页面给出的原因。</p>
-<p>直接调用 <code>POST /api/voice-clone/jobs</code> 也必须提交表单 <code>consent=true</code>；缺失或拒绝授权返回 400，参考音不会转发给合成后端。</p>
-<h2 id="_3">服务端接入<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
-<p>ChatVoice 不负责安装模型或 GPU 环境。先准备已验证的独立 sidecar，再配置：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>CHATVOICE_VOICECLONE_URL=http://127.0.0.1:18187
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>CHATVOICE_VOICECLONE_TIMEOUT_SECONDS=600
-</code></pre></div>
-<p>同机使用回环地址；跨主机使用受控内网地址，sidecar 必须监听可达接口。无需把 IndexTTS 安装进 ChatVoice 的 Web 虚拟环境。IndexTTS 2.5 使用独立 Python 3.11 环境和完整模型目录，只有辅助模型并不足够。</p>
-<p>兼容 sidecar 提供 <code>/health</code>、创建/查询/删除 <code>/v1/jobs</code> 和任务音频接口。ChatVoice 通过代理增加账号所有权和 CSRF 边界；不要绕过代理把无鉴权 sidecar 暴露给不受控公网。</p>
-<h2 id="_4">健康与生成分开验证<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>状态</th>
-<th>含义</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>configured=false</code></td>
-<td>尚未配置服务地址</td>
-</tr>
-<tr>
-<td><code>status=offline</code></td>
-<td>当前无法访问后端</td>
-</tr>
-<tr>
-<td><code>status=ready</code>、<code>model_loaded=false</code></td>
-<td>服务可达，但模型尚未实际加载</td>
-</tr>
-<tr>
-<td><code>status=ready</code>、<code>model_loaded=true</code></td>
-<td>已加载；仍需实际生成验证</td>
-</tr>
-</tbody>
-</table>
-<p><code>/api/voice-clone/status</code> 是扁平 JSON。上线验收应使用授权测试参考创建真实任务，下载并解码音频；可通过 ASR 复核生成内容，再删除测试任务并确认不可继续读取。</p>
-<p>长期服务使用监督器与正常停止策略，检查启用状态、进程和日志。临时会话退出后进程消失，不是重启主网页服务就能修复的。</p>
-<h2 id="_5">保留与权限<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
-<p>任务结果仅用于当次试听/下载，不保存生成历史或永久声音库。页面离开和任务过期按生命周期清理；外部下载副本需自行管理。只有任务所属账号能通过 ChatVoice 读取或删除它。</p>
-<p><a href="../api-access/">HTTP 接口</a> · <a href="../recording-storage/">数据保留</a> · <a href="../troubleshooting/#voiceclone">离线排查</a></p>
+<p>成功时直接返回 <code>audio/wav</code>，响应带 <code>Cache-Control: no-store</code>。成功保存时另带 <code>X-Audio-Id</code>。此接口与该账号的语音 API 共享每分钟 6 次合成额度，同一账号同时只能有一个合成或注册操作。限流按工作进程计算。</p>
+<p><code>GET /api/voice-clone/status</code> 的 <code>configured=true</code>、<code>ok=true</code> 和 <code>status=configured</code> 表示已配置。最近调用结果见 <code>channels[0].health.state</code>。上线时使用授权测试样本完成一次合成，解码并试听 WAV，核对文本和音色。详见<a href="../troubleshooting/#voiceclone">复刻排查</a>。</p>
+<h2 id="indextts">旧 IndexTTS 任务<a class="headerlink" href="#indextts" title="Permanent link">&para;</a></h2>
+<p>旧版创建入口 <code>POST /api/voice-clone/jobs</code> 在登录和 CSRF 检查后返回 410。旧音频下载入口对登录用户返回 410。配置 <code>CHATVOICE_VOICECLONE_URL</code> 后，只有管理员可对已知任务调用 <code>GET /api/voice-clone/jobs/{id}</code> 查询状态，或携带 CSRF 令牌调用 <code>DELETE</code> 清理。新合成不会创建这类任务。已有未知 ID 的临时文件需在旧服务端按其保留策略核查。</p>
 
 
 

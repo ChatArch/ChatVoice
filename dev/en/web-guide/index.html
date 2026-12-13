@@ -1695,14 +1695,14 @@
 <td>Markdown Todo and its conversation</td>
 </tr>
 <tr>
-<td>Synthesize speech</td>
+<td>Synthesize speech or use one-shot cloning</td>
 <td>Speech synthesis</td>
-<td>Temporary preview/download, not generation history</td>
+<td>Preview and download by default. Signed-in users can save results for 30 days.</td>
 </tr>
 <tr>
-<td>Clone a voice, compare platforms</td>
+<td>Use private samples or compare platforms</td>
 <td>Voice cloning</td>
-<td>Administrators only; platform credentials stay in page memory</td>
+<td>Administrators only. Platform credentials stay in page memory.</td>
 </tr>
 <tr>
 <td>Choose a voice</td>
@@ -1759,10 +1759,10 @@
 <ol>
 <li>Choose a provider/model in the native <strong>Audio channel</strong> dropdown, then choose one of that channel's voices in <strong>Voice</strong>. Changing the channel updates its voice list and default; generation sends the selected channel/voice pair.</li>
 <li>The current Volcengine channel offers 12 voices and defaults to Yunzhou 2.0. The legacy Bailian Token Plan channel can also be selected explicitly when configured. Missing or unintegrated channels remain visible with a reason and generation is disabled; no other channel is silently substituted.</li>
-<li>Enter text, choose MP3/WAV, then generate, play or download. Results are temporary rather than generation history.</li>
+<li>Enter text, choose MP3/WAV, then generate, play or download. When signed in, check the save option before generating to keep the output for 30 days. Open <a href="../audio-library/">My works</a> to play, download or delete it. Saving is off by default.</li>
 </ol>
 <p><strong>Compare voices</strong> uses only voices from the current channel. Select up to 6 and press <strong>Generate comparison</strong>; the same text is synthesized in turn, with playback and download side by side. Switching channels clears previous comparison selections and results.</p>
-<p><strong>Local voice cloning</strong> remains a separate audio-channel option. Sign in, upload or record a reference, confirm the speaker's permission, and generate from the shared text box. The page shows local-service status and disables generation while offline. This change does not integrate a new cloud-cloning provider. System TTS and local cloning have separate availability checks and never silently fall back to each other. See <a href="../voice-cloning/">voice cloning</a>.</p>
+<p><strong>One-shot cloning with Qwen3-TTS</strong> is available to all signed-in accounts. Choose it under <strong>Audio channel</strong>, upload or record a 3–30 second reference and enter its exact transcript. Add the new text, confirm permission and generate a WAV. Changing the reference resets the transcript and consent. Saving the result does not enroll a personal voice. See <a href="../voice-cloning/">voice cloning</a>.</p>
 <h2 id="voice-clone">Voice cloning<a class="headerlink" href="#voice-clone" title="Permanent link">&para;</a></h2>
 <p>The voice cloning area is the former clone lab, now one area of voice with the same login and look. It is open to administrator accounts only (it holds the owner's own voice samples): guests see a sign-in prompt and ordinary accounts see an "administrators only" note. Its second-level navigation:</p>
 <ul>

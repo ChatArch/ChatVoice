@@ -1138,7 +1138,7 @@
   <a href="#voiceclone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        声音复刻离线
+        声音复刻失败
       
     </span>
   </a>
@@ -1466,7 +1466,7 @@
   <a href="#voiceclone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        声音复刻离线
+        声音复刻失败
       
     </span>
   </a>
@@ -1536,8 +1536,8 @@
 <td><a href="../tts-models/">语音后端</a></td>
 </tr>
 <tr>
-<td>复刻服务离线</td>
-<td>当前配置地址、sidecar 监听与监督器</td>
+<td>复刻失败</td>
+<td>参考音、实验室配置及模型状态</td>
 <td><a href="#voiceclone">复刻排查</a></td>
 </tr>
 <tr>
@@ -1569,16 +1569,14 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>journalctl<span class="w"> </span>--user<span class="w"> </span>-u<span class="w"> </span>chatvoice.service<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span><span class="w"> </span>--no-pager
 </code></pre></div>
 <p>日志位置由启动方式决定；存在 <code>logs/</code> 目录不表示已经记录全部上游错误正文。</p>
-<h2 id="voiceclone">声音复刻离线<a class="headerlink" href="#voiceclone" title="Permanent link">&para;</a></h2>
+<h2 id="voiceclone">声音复刻失败<a class="headerlink" href="#voiceclone" title="Permanent link">&para;</a></h2>
 <ol>
-<li>读取 <code>CHATVOICE_VOICECLONE_URL</code>，确认主服务实际访问哪台机器、哪个端口。</li>
-<li>从主服务主机检查该地址的 <code>/health</code>，不要只在 sidecar 自己的回环地址验证。</li>
-<li>检查 sidecar 的监听进程、运行环境、完整模型目录和已有监督器。</li>
-<li>如果原临时会话已消失，复用原环境建立持久监督器，正常启动；不要重装全部 GPU 依赖或顺手重启主网页服务。</li>
-<li>服务可达后执行授权测试任务，确认 <code>model_loaded=true</code>、生成音频可解码并清理任务。</li>
-<li>最后读回 ChatVoice 的 <code>/api/voice-clone/status</code>，应为 <code>configured=true</code>、<code>status=ready</code>。</li>
+<li>通过 <strong>语音合成 → 音频渠道</strong> 使用一次性克隆。普通账号看到 <strong>声音克隆</strong> 工作台仅限管理员的提示时，仍可使用一次性克隆。</li>
+<li>查看 <code>GET /api/voice-clone/status</code>。若 <code>configured=false</code>，核对 <code>CHATVOICE_CLONE_LAB_URL</code> 的回环地址、端口和 <code>CHATVOICE_CLONE_LAB_ORIGIN</code> 的 HTTPS 来源。若 <code>status=configured</code>，继续检查实验室进程及 <code>qwen3-tts-self</code> 对应的模型。配置状态不会触发推理。</li>
+<li>收到 400 或 413 时核对<a href="../voice-cloning/">参考音、逐字稿和授权</a>。401 或 403 需检查登录与 CSRF。429 表示正在合成、注册或已触发限流，可按 <code>Retry-After</code> 等待。503 或 504 时检查模型服务和启动耗时。</li>
+<li>使用已授权的测试样本完成一次合成，核对 <code>channels[0].health.state</code> 及返回的 WAV。若勾选保存后请求中断，先刷新<a href="../audio-library/">我的作品</a>。收到 409 时检查账号存储额度。</li>
 </ol>
-<p><code>model_loaded=false</code> 可能只是冷启动，不等于离线。先确认状态，再决定是否需要重启。</p>
+<p>旧版创建任务接口已停用。看到 410 时请刷新页面，直接调用接口的客户端请改用 <code>POST /api/voice-clone/speech</code>。</p>
 <h2 id="_3">保存与身份<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
 <p>访客数据属于当前浏览器，不会自动上传到账号。刷新后如出现入口选择框，重新选择对应模式；账号模式同时确认登录的账号和会议。只读 Token 无权代替网页 Cookie/CSRF 保存记录。</p>
 <p><a href="../deployment/">部署与升级</a> · <a href="../testing/">测试方法</a></p>

@@ -844,10 +844,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#generate-in-voice-studio" class="md-nav__link">
+  <a href="#generate-speech" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Generate in voice studio
+        Generate speech
       
     </span>
   </a>
@@ -855,10 +855,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#connect-the-sidecar" class="md-nav__link">
+  <a href="#connect-the-service" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Connect the sidecar
+        Connect the service
       
     </span>
   </a>
@@ -866,10 +866,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#health-is-not-generation" class="md-nav__link">
+  <a href="#browser-session-api" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Health is not generation
+        Browser session API
       
     </span>
   </a>
@@ -877,10 +877,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#retention-and-access" class="md-nav__link">
+  <a href="#legacy-indextts-jobs" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Retention and access
+        Legacy IndexTTS jobs
       
     </span>
   </a>
@@ -1441,10 +1441,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#generate-in-voice-studio" class="md-nav__link">
+  <a href="#generate-speech" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Generate in voice studio
+        Generate speech
       
     </span>
   </a>
@@ -1452,10 +1452,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#connect-the-sidecar" class="md-nav__link">
+  <a href="#connect-the-service" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Connect the sidecar
+        Connect the service
       
     </span>
   </a>
@@ -1463,10 +1463,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#health-is-not-generation" class="md-nav__link">
+  <a href="#browser-session-api" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Health is not generation
+        Browser session API
       
     </span>
   </a>
@@ -1474,10 +1474,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#retention-and-access" class="md-nav__link">
+  <a href="#legacy-indextts-jobs" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Retention and access
+        Legacy IndexTTS jobs
       
     </span>
   </a>
@@ -1510,86 +1510,58 @@
 
 
 <h1 id="voice-cloning">Voice Cloning<a class="headerlink" href="#voice-cloning" title="Permanent link">&para;</a></h1>
-<p>The one-shot cloning workflow generates new speech using an authorized reference without creating a permanent profile. For references saved under a stable ID and reused from other applications, see <a href="../speech-api/">Speech API and saved voices</a>; that workflow has separate token scopes and account ownership checks.</p>
+<p>Any invited user can sign in and generate a WAV in <strong>Speech synthesis</strong>. ChatVoice sends the reference and transcript to self-hosted Qwen3-TTS for that request without enrolling a voice. The <strong>Voice cloning</strong> workbench and its private samples remain restricted to administrators. For reuse under a stable ID in other applications, see <a href="../speech-api/">Speech API and saved voices</a>.</p>
+<h2 id="generate-speech">Generate speech<a class="headerlink" href="#generate-speech" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open <strong>Speech synthesis → Audio channel</strong> and select <strong>一次性声音克隆 · Qwen3-TTS</strong>.</li>
+<li>Upload or record 3–30 seconds of clear speech, ideally 10–20 seconds. Use your own voice or obtain explicit permission. The browser accepts files up to 8 MiB and converts them to mono PCM16 WAV before uploading.</li>
+<li>Enter the words spoken in the reference in <strong>参考音逐字稿</strong> (up to 500 characters). Enter the new speech in the shared text box (up to 800 characters in the browser). Changing the reference clears its transcript and consent.</li>
+<li>To keep the output on your account, check <strong>Save this result to My works</strong>. By default, the server returns audio without adding it to the library.</li>
+<li>Confirm permission and press <strong>用克隆声音生成</strong>. Wait for synthesis to finish, then listen or download. Cold starts can take longer. If you requested saving and the response was lost, refresh <strong>My works</strong> before trying again.</li>
+</ol>
+<p><a href="../audio-library/">My works</a> keeps the generated file and metadata for 30 days. Saving a result does not enroll a voice. You manage any copies you download.</p>
+<h2 id="connect-the-service">Connect the service<a class="headerlink" href="#connect-the-service" title="Permanent link">&para;</a></h2>
+<p>Run the independent clone lab on the same host as ChatVoice. Supply a loopback HTTP origin with an explicit port. The HTTPS origin must match the one registered in the lab and defaults to <code>CHATVOICE_PUBLIC_ORIGIN</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>CHATVOICE_CLONE_LAB_URL=http://127.0.0.1:18189
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>CHATVOICE_CLONE_LAB_ORIGIN=https://speakr.example.com
+</code></pre></div>
+<p>The lab's <code>/api/catalog</code> must show an active managed connection for <code>qwen3-tts-self</code> with model <code>Qwen3-TTS-12Hz-1.7B-Base</code>. ChatVoice receives audio synchronously from <code>/api/action</code>. If the model is unavailable, generation fails without switching to a paid cloud provider. Keep the lab on loopback. ChatVoice proxies the administrator workbench under <code>/clone</code>.</p>
+<h2 id="browser-session-api">Browser session API<a class="headerlink" href="#browser-session-api" title="Permanent link">&para;</a></h2>
+<p><code>POST /api/voice-clone/speech</code> requires a login cookie, the current session's <code>X-CSRF-Token</code> and <code>multipart/form-data</code>. Send each field at most once.</p>
 <table>
 <thead>
 <tr>
-<th>Prerequisite</th>
+<th>Field</th>
 <th>Requirement</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Account</td>
-<td>Invited account login; guests cannot submit clone jobs</td>
+<td><code>reference_audio</code></td>
+<td>Non-silent PCM16 WAV, 3–30 seconds, mono or stereo, 16–48 kHz, at most 4 MiB</td>
 </tr>
 <tr>
-<td>Reference</td>
-<td>Clear speech from yourself or an explicitly authorized source</td>
+<td><code>prompt_text</code></td>
+<td>Exact reference transcript, 1–500 characters</td>
 </tr>
 <tr>
-<td>Consent</td>
-<td>Confirm voice-use permission in the page</td>
+<td><code>text</code></td>
+<td>New speech, 1–1000 characters at the API</td>
 </tr>
 <tr>
-<td>Backend</td>
-<td>Reachable compatible VoiceClone sidecar</td>
+<td><code>consent</code></td>
+<td>Explicit <code>true</code> required</td>
 </tr>
 <tr>
-<td>Input</td>
-<td>Target text, language and speed control</td>
+<td><code>save</code></td>
+<td>Optional <code>true</code> or <code>false</code>, defaults to <code>false</code></td>
 </tr>
 </tbody>
 </table>
-<h2 id="generate-in-voice-studio">Generate in voice studio<a class="headerlink" href="#generate-in-voice-studio" title="Permanent link">&para;</a></h2>
-<ol>
-<li>Open Speech synthesis and choose Local voice cloning in the Audio channel dropdown.</li>
-<li>Upload a reference or use the reference-recording control.</li>
-<li>Confirm permission and enter target text in the shared composer.</li>
-<li>Adjust language/speed if needed and generate.</li>
-<li>Wait for model loading and synthesis, preview the result, then download.</li>
-</ol>
-<p>The reference is reusable within the current session. Cold starts take longer; do not submit duplicate jobs. Read the visible explanation when account, reference, permission, text or backend readiness is missing.</p>
-<p>Direct <code>POST /api/voice-clone/jobs</code> callers must also send the form field <code>consent=true</code>. Missing or refused consent returns 400 without forwarding the reference to the synthesis backend.</p>
-<h2 id="connect-the-sidecar">Connect the sidecar<a class="headerlink" href="#connect-the-sidecar" title="Permanent link">&para;</a></h2>
-<p>ChatVoice does not install the model or GPU runtime. Prepare a verified independent sidecar first:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>CHATVOICE_VOICECLONE_URL=http://127.0.0.1:18187
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>CHATVOICE_VOICECLONE_TIMEOUT_SECONDS=600
-</code></pre></div>
-<p>Use loopback when co-located, or a reachable controlled LAN address across hosts. Keep IndexTTS outside the ChatVoice web environment. IndexTTS 2.5 requires its own Python 3.11 environment and complete model directory; auxiliary models alone are insufficient.</p>
-<p>A compatible sidecar provides <code>/health</code>, job creation/query/deletion under <code>/v1/jobs</code>, and job audio. ChatVoice adds account ownership and CSRF at its proxy. Do not expose the unauthenticated sidecar to an uncontrolled public network.</p>
-<h2 id="health-is-not-generation">Health is not generation<a class="headerlink" href="#health-is-not-generation" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>State</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>configured=false</code></td>
-<td>No configured endpoint</td>
-</tr>
-<tr>
-<td><code>status=offline</code></td>
-<td>Backend currently unreachable</td>
-</tr>
-<tr>
-<td><code>status=ready</code>, <code>model_loaded=false</code></td>
-<td>Reachable service, model not yet loaded</td>
-</tr>
-<tr>
-<td><code>status=ready</code>, <code>model_loaded=true</code></td>
-<td>Loaded; real generation still needs verification</td>
-</tr>
-</tbody>
-</table>
-<p><code>/api/voice-clone/status</code> returns flat JSON. Acceptance should create a real job with an authorized reference, download/decode the audio, optionally compare it through ASR, then delete the test job and confirm it is unavailable.</p>
-<p>Use durable supervision and graceful shutdown for persistent services. Verify enabled state, process and logs. Restarting the web app cannot restore a sidecar lost with a temporary session.</p>
-<h2 id="retention-and-access">Retention and access<a class="headerlink" href="#retention-and-access" title="Permanent link">&para;</a></h2>
-<p>Results serve the current preview/download, not a generation history or permanent voice library. Page departure and expiry participate in cleanup; downloaded copies have their own lifecycle. Only the owning account can read or delete the job through ChatVoice.</p>
-<p><a href="../api-access/">HTTP API</a> · <a href="../recording-storage/">Retention</a> · <a href="../troubleshooting/#voiceclone">Offline diagnosis</a></p>
+<p>Success returns <code>audio/wav</code> directly with <code>Cache-Control: no-store</code>. A saved result also carries <code>X-Audio-Id</code>. This endpoint and the speech API share a limit of six synthesis requests per account per minute. Only one synthesis or enrollment may be in progress per account. Limits apply per worker.</p>
+<p>On <code>GET /api/voice-clone/status</code>, <code>configured=true</code>, <code>ok=true</code> and <code>status=configured</code> indicate configuration. Read <code>channels[0].health.state</code> for recent call results. To validate a deployment, synthesize with an authorized sample, decode the WAV and listen for the intended words and voice. See <a href="../troubleshooting/#voiceclone">clone troubleshooting</a>.</p>
+<h2 id="legacy-indextts-jobs">Legacy IndexTTS jobs<a class="headerlink" href="#legacy-indextts-jobs" title="Permanent link">&para;</a></h2>
+<p>The retired <code>POST /api/voice-clone/jobs</code> endpoint returns 410 after login and CSRF checks. The old audio endpoint returns 410 to signed-in users. When <code>CHATVOICE_VOICECLONE_URL</code> is configured, administrators can inspect known jobs with <code>GET /api/voice-clone/jobs/{id}</code> and remove them with a CSRF-protected <code>DELETE</code>. New requests create no such jobs. Check the old service's retention policy for temporary files whose IDs are unknown.</p>
 
 
 
