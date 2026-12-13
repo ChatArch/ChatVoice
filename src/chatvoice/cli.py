@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import json as jsonlib
 import os
+import shlex
+import sqlite3
+import tarfile
+import zlib
 
 import click
 from chatstyle import add_tree_option
@@ -24,6 +28,7 @@ from chatvoice.client import (
 )
 from chatvoice.doctor import run_doctor
 from chatvoice.health import get_status
+from chatvoice.migration import MigrationError, dump_runtime, load_runtime
 from chatvoice.paths import ensure_runtime_dirs, state_paths
 from chatvoice.service import render_service_plan, serve_app
 
@@ -222,6 +227,45 @@ def token_revoke_command(token_id: str, url: str, account: str, password_env: st
     password = _env_value(password_env, label="account password")
     payload = _api_call(revoke_remote_token, url, account, password, token_id, timeout=timeout)
     _emit(payload, as_json=as_json)
+
+
+def _migration_call(operation, archive: str, as_json: bool, **options) -> None:
+    try:
+        result = operation(archive, **options)
+    except MigrationError as exc:
+        raise click.ClickException(str(exc)) from exc
+    except (sqlite3.Error, OSError, EOFError, ValueError, RecursionError, tarfile.TarError, zlib.error) as exc:
+        # Archive contents and database exceptions can contain private data.
+        raise click.ClickException("Migration failed. Check the archive, database schema and path permissions.") from exc
+    if not as_json and "next_start" in result:
+        result["next_start"] = shlex.join(result["next_start"])
+    _emit(result, as_json=as_json)
+
+
+@main.command("dump")
+@click.argument("archive", type=click.Path(dir_okay=False))
+@click.option("--home", type=click.Path(file_okay=False), help="Source runtime root. Overrides database path variables.")
+@click.option("--json", "as_json", is_flag=True, help="Print JSON output.")
+def dump_command(archive: str, home: str | None, as_json: bool) -> None:
+    """Export text and account metadata to a new .tar.gz or .tar.zst archive."""
+
+    _migration_call(dump_runtime, archive, as_json, home=home)
+
+
+@main.command("load")
+@click.argument("archive", type=click.Path(exists=True, dir_okay=False))
+@click.option("--home", type=click.Path(file_okay=False), help="Target runtime root. Overrides database path variables.")
+@click.option("--dry-run", is_flag=True, help="Validate without changing the destination.")
+@click.option("--force", "--backup-existing", "replace", is_flag=True, help="Back up and replace an existing database.")
+@click.option("--password-env", type=(str, str), multiple=True, metavar="ACCOUNT ENV",
+              help="Read a new password from ENV for ACCOUNT. Repeat for multiple accounts.")
+@click.option("--json", "as_json", is_flag=True, help="Print JSON output.")
+def load_command(archive: str, home: str | None, dry_run: bool, replace: bool,
+                 password_env: tuple[tuple[str, str], ...], as_json: bool) -> None:
+    """Validate or restore a portable archive. Stop the target service before restoring."""
+
+    _migration_call(load_runtime, archive, as_json, home=home, dry_run=dry_run,
+                    replace=replace, password_env=password_env)
 
 
 @main.group("data")
