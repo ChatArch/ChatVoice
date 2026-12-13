@@ -12,6 +12,8 @@ ChatVoice 是 ChatArch 的录音转写与会议工作区 Python 包，包含 Spe
 | 录音、整理摘要和继续完善纪要 | [网页使用](https://arch.gh.wzhecnu.cn/ChatVoice/web-guide/) |
 | 将摘要转为待办，继续对话修改并导出 | [Markdown Todo](https://arch.gh.wzhecnu.cn/ChatVoice/markdown-todo/) |
 | 配置 ASR、文本模型、语音合成或声音复刻 | [配置参考](https://arch.gh.wzhecnu.cn/ChatVoice/configuration/) |
+| 注册个人音色、保存和下载合成结果 | [语音 API](https://arch.gh.wzhecnu.cn/ChatVoice/speech-api/) · [我的作品](https://arch.gh.wzhecnu.cn/ChatVoice/audio-library/) |
+| 跨机迁移账号和业务文本 | [dump 和 load](https://arch.gh.wzhecnu.cn/ChatVoice/migration/) |
 | 部署服务、邀请账号、备份数据 | [部署与启动](https://arch.gh.wzhecnu.cn/ChatVoice/deployment/) |
 | 管理受邀账号和本人资料 | [用户管理](https://arch.gh.wzhecnu.cn/ChatVoice/user-management/) |
 | 查看命令或接入自己的程序 | [CLI 树](https://arch.gh.wzhecnu.cn/ChatVoice/cli-tree/) · [HTTP 接口](https://arch.gh.wzhecnu.cn/ChatVoice/api-access/) · [Python 接口树](https://arch.gh.wzhecnu.cn/ChatVoice/interface-tree/) |
@@ -37,7 +39,7 @@ chatvoice serve app --dry-run --json
 - **录音导入**：登录后导入不超过 128 MiB 的已有音频；导入固定属于“录音+识别”，保留原文件并支持回放。超过 12 MiB 时顺序解码为 30 秒语音块复用当前 ASR 通道。
 - **摘要与纪要**：生成摘要，手动编辑纪要，或通过对话修改并撤销。
 - **Markdown Todo**：由用户点击“转为 Todo”，在独立页面继续编辑、对话完善、复制或下载 `.md`；不会自动转换或执行任务。
-- **声音工作室**：配置系统音色与输出格式；通过独立声音复刻服务，以授权参考音频生成临时试听结果。
+- **声音工作室**：配置系统音色与输出格式；登录后用授权参考音和逐字稿生成 Qwen3-TTS 试听结果。仅勾选保存时写入我的作品。
 - **实时对话**：对接当前支持的 Qwen 实时语音模型，需服务端配置和有效使用权限。
 - **会中助手（内部 beta）**：暂不提供网页导航或 `/copilot` 页面，后续按需求再开发；后端与算法保留，内部实验 API 默认关闭，材料数据不删除。
 - **程序化访问**：命令行、Python 客户端、受限 API Token，以及单文件数据库备份与恢复。

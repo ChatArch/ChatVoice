@@ -48,6 +48,9 @@ plugins:
             Markdown 待办: Markdown Todo
             语音合成后端: Speech Backends
             声音复刻: Voice Cloning
+            语音 API 与自有音色: Speech API and Saved Voices
+            我的作品: Audio Library
+            跨机迁移: Migration
             配置与运维: Configuration and Operations
             配置参考: Configuration
             部署与启动: Deployment
@@ -95,9 +98,11 @@ nav:
       - 语音合成后端: tts-models.md
       - 语音 API 与自有音色: speech-api.md
       - 声音复刻: voice-cloning.md
+      - 我的作品: audio-library.md
   - 配置与运维:
       - 配置参考: configuration.md
       - 部署与启动: deployment.md
+      - 跨机迁移: migration.md
       - 运行目录与数据结构: runtime-layout.md
       - 数据保留边界: recording-storage.md
       - 故障排查: troubleshooting.md
