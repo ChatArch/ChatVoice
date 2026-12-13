@@ -7,7 +7,7 @@
 | 页面或麦克风不可用 | 实际网址、HTTPS、浏览器权限 | [网页使用](web-guide.md) |
 | 摘要/Todo 失败 | 对应文本配置、502/503、额度 | [文本模型](text-models.md) |
 | TTS 没有可用音色或生成失败 | 独立 TTS 配置与返回格式 | [语音后端](tts-models.md) |
-| 复刻服务离线 | 当前配置地址、sidecar 监听与监督器 | [复刻排查](#voiceclone) |
+| 复刻失败 | 参考音、实验室配置及模型状态 | [复刻排查](#voiceclone) |
 | 刷新后记录不见 | 账号/访客模式、浏览器来源与保存状态 | [保留边界](recording-storage.md) |
 | 只读 API 拒绝 | Token scope、过期、撤销、对象所有权 | [HTTP 接口](api-access.md) |
 
@@ -37,16 +37,14 @@ journalctl --user -u chatvoice.service -n 100 --no-pager
 
 日志位置由启动方式决定；存在 `logs/` 目录不表示已经记录全部上游错误正文。
 
-## 声音复刻离线 {#voiceclone}
+## 声音复刻失败 {#voiceclone}
 
-1. 读取 `CHATVOICE_VOICECLONE_URL`，确认主服务实际访问哪台机器、哪个端口。
-2. 从主服务主机检查该地址的 `/health`，不要只在 sidecar 自己的回环地址验证。
-3. 检查 sidecar 的监听进程、运行环境、完整模型目录和已有监督器。
-4. 如果原临时会话已消失，复用原环境建立持久监督器，正常启动；不要重装全部 GPU 依赖或顺手重启主网页服务。
-5. 服务可达后执行授权测试任务，确认 `model_loaded=true`、生成音频可解码并清理任务。
-6. 最后读回 ChatVoice 的 `/api/voice-clone/status`，应为 `configured=true`、`status=ready`。
+1. 通过 **语音合成 → 音频渠道** 使用一次性克隆。普通账号看到 **声音克隆** 工作台仅限管理员的提示时，仍可使用一次性克隆。
+2. 查看 `GET /api/voice-clone/status`。若 `configured=false`，核对 `CHATVOICE_CLONE_LAB_URL` 的回环地址、端口和 `CHATVOICE_CLONE_LAB_ORIGIN` 的 HTTPS 来源。若 `status=configured`，继续检查实验室进程及 `qwen3-tts-self` 对应的模型。配置状态不会触发推理。
+3. 收到 400 或 413 时核对[参考音、逐字稿和授权](voice-cloning.md)。401 或 403 需检查登录与 CSRF。429 表示正在合成、注册或已触发限流，可按 `Retry-After` 等待。503 或 504 时检查模型服务和启动耗时。
+4. 使用已授权的测试样本完成一次合成，核对 `channels[0].health.state` 及返回的 WAV。若勾选保存后请求中断，先刷新[我的作品](audio-library.md)。收到 409 时检查账号存储额度。
 
-`model_loaded=false` 可能只是冷启动，不等于离线。先确认状态，再决定是否需要重启。
+旧版创建任务接口已停用。看到 410 时请刷新页面，直接调用接口的客户端请改用 `POST /api/voice-clone/speech`。
 
 ## 保存与身份
 

@@ -1,55 +1,44 @@
 # 声音复刻
 
-网页的一次性声音复刻使用已获授权的参考音频，为输入文字生成新音频，不创建永久音色档案。需要保存参考并在其他应用里按固定 ID 调用时，使用[语音 API 与自有音色](speech-api.md)中的注册流程；该流程有独立 Token 权限与账号所有权检查。
+登录受邀账号即可在 **语音合成** 页用自己的参考音生成一段 WAV。ChatVoice 把参考音和逐字稿交给自建 Qwen3-TTS 处理，不会登记音色。管理员可在 **声音克隆** 区使用独立工作台和个人素材。需要在其他应用中按固定 ID 复用声音时，请查看[语音 API 与自有音色](speech-api.md)。
 
-| 准备事项 | 要求 |
-| --- | --- |
-| 账号 | 登录受邀账号；访客不能提交复刻任务 |
-| 参考音频 | 本人或已明确授权、清晰可辨的人声 |
-| 授权确认 | 在页面确认对参考声音有使用权限 |
-| 后端 | ChatVoice 能访问兼容的 VoiceClone sidecar |
-| 输入 | 要生成的文字、语言和语速控制 |
+## 生成一段语音
 
-## 在声音工作室生成
+1. 在 **语音合成 → 音频渠道** 选择 **一次性声音克隆 · Qwen3-TTS**。
+2. 上传或录制 3–30 秒清晰人声，建议 10–20 秒。仅使用本人或已取得明确授权的声音。浏览器接收不超过 8 MiB 的文件，解码后转换为单声道 PCM16 WAV 再上传。
+3. 在 **参考音逐字稿** 填写原音频里说的话，最多 500 字。在下方文字框输入希望生成的新内容，网页最多 800 字。更换参考音后重新填写逐字稿并确认授权。
+4. 若希望以后从同一账号查看成品，勾选 **将这次生成的音频保存到我的作品**。默认只返回这次生成的音频。
+5. 点击 **用克隆声音生成**，等待合成完成后试听或下载。模型冷启动可能需要更长时间。若已选择保存且请求中断，先刷新 **我的作品**，避免重复生成。
 
-1. 进入语音合成页，在“音频渠道”下拉框选择“本地声音克隆”。
-2. 上传参考音频，或使用页面提供的录制参考功能。
-3. 确认声音使用授权，在共用文字框填写目标文字。
-4. 按需选择语言和语速，点击生成。
-5. 等待模型加载与合成完成，试听结果，再下载音频。
-
-参考音频在当前会话内可复用。模型冷启动时等待较长；不要连续点击创建重复任务。缺少登录、参考、授权、文字或在线后端时，应查看页面给出的原因。
-
-直接调用 `POST /api/voice-clone/jobs` 也必须提交表单 `consent=true`；缺失或拒绝授权返回 400，参考音不会转发给合成后端。
+[我的作品](audio-library.md)只保存成品和元数据，每条保留 30 天。保存成品不会登记参考音。下载到其他设备的副本需自行管理。
 
 ## 服务端接入
 
-ChatVoice 不负责安装模型或 GPU 环境。先准备已验证的独立 sidecar，再配置：
+独立克隆实验室应与 ChatVoice 运行在同一主机。设置回环 HTTP 地址及明确端口，并填写实验室登记的 HTTPS 来源。后者默认取 `CHATVOICE_PUBLIC_ORIGIN`。
 
 ```dotenv
-CHATVOICE_VOICECLONE_URL=http://127.0.0.1:18187
-CHATVOICE_VOICECLONE_TIMEOUT_SECONDS=600
+CHATVOICE_CLONE_LAB_URL=http://127.0.0.1:18189
+CHATVOICE_CLONE_LAB_ORIGIN=https://speakr.example.com
 ```
 
-同机使用回环地址；跨主机使用受控内网地址，sidecar 必须监听可达接口。无需把 IndexTTS 安装进 ChatVoice 的 Web 虚拟环境。IndexTTS 2.5 使用独立 Python 3.11 环境和完整模型目录，只有辅助模型并不足够。
+实验室的 `/api/catalog` 应列出已连接的 `qwen3-tts-self` 和模型 `Qwen3-TTS-12Hz-1.7B-Base`。ChatVoice 通过 `/api/action` 同步获取音频。模型未启动或不可用时会返回错误，不会改用平台付费音色。实验室原始接口仅限回环访问。管理员工作台由 ChatVoice 在 `/clone` 下代理。
 
-兼容 sidecar 提供 `/health`、创建/查询/删除 `/v1/jobs` 和任务音频接口。ChatVoice 通过代理增加账号所有权和 CSRF 边界；不要绕过代理把无鉴权 sidecar 暴露给不受控公网。
+## 浏览器会话接口
 
-## 健康与生成分开验证
+`POST /api/voice-clone/speech` 需要登录 Cookie、当前会话的 `X-CSRF-Token` 和 `multipart/form-data`。每个字段只能提交一次。
 
-| 状态 | 含义 |
+| 字段 | 要求 |
 | --- | --- |
-| `configured=false` | 尚未配置服务地址 |
-| `status=offline` | 当前无法访问后端 |
-| `status=ready`、`model_loaded=false` | 服务可达，但模型尚未实际加载 |
-| `status=ready`、`model_loaded=true` | 已加载；仍需实际生成验证 |
+| `reference_audio` | 非静音 PCM16 WAV，3–30 秒，单声道或双声道，16–48 kHz，最大 4 MiB |
+| `prompt_text` | 参考音逐字稿，1–500 字 |
+| `text` | 目标文字，接口允许 1–1000 字 |
+| `consent` | 必须明确传入 `true` |
+| `save` | 可选，`true` 或 `false`，默认 `false` |
 
-`/api/voice-clone/status` 是扁平 JSON。上线验收应使用授权测试参考创建真实任务，下载并解码音频；可通过 ASR 复核生成内容，再删除测试任务并确认不可继续读取。
+成功时直接返回 `audio/wav`，响应带 `Cache-Control: no-store`。成功保存时另带 `X-Audio-Id`。此接口与该账号的语音 API 共享每分钟 6 次合成额度，同一账号同时只能有一个合成或注册操作。限流按工作进程计算。
 
-长期服务使用监督器与正常停止策略，检查启用状态、进程和日志。临时会话退出后进程消失，不是重启主网页服务就能修复的。
+`GET /api/voice-clone/status` 的 `configured=true`、`ok=true` 和 `status=configured` 表示已配置。最近调用结果见 `channels[0].health.state`。上线时使用授权测试样本完成一次合成，解码并试听 WAV，核对文本和音色。详见[复刻排查](troubleshooting.md#voiceclone)。
 
-## 保留与权限
+## 旧 IndexTTS 任务
 
-任务结果仅用于当次试听/下载，不保存生成历史或永久声音库。页面离开和任务过期按生命周期清理；外部下载副本需自行管理。只有任务所属账号能通过 ChatVoice 读取或删除它。
-
-[HTTP 接口](api-access.md) · [数据保留](recording-storage.md) · [离线排查](troubleshooting.md#voiceclone)
+旧版创建入口 `POST /api/voice-clone/jobs` 在登录和 CSRF 检查后返回 410。旧音频下载入口对登录用户返回 410。配置 `CHATVOICE_VOICECLONE_URL` 后，只有管理员可对已知任务调用 `GET /api/voice-clone/jobs/{id}` 查询状态，或携带 CSRF 令牌调用 `DELETE` 清理。新合成不会创建这类任务。已有未知 ID 的临时文件需在旧服务端按其保留策略核查。
