@@ -205,7 +205,8 @@ test('saving is opt-in, scoped to one generation, and allows playback and deleti
   await app.run('loadWorks()');
   const [,player,link,remove]=app.element('works-list').children[0].children;
   assert.equal(player.src,'/api/audio-library/'+id);assert.equal(link.download,id+'.wav');
-  await remove.click();assert.equal(app.requests[2].method,'DELETE');assert.equal(app.requests[2].headers['X-CSRF-Token'],'csrf');
+  let paused=false;player.pause=()=>{paused=true};
+  await remove.click();assert.ok(paused);assert.equal(app.requests[2].method,'DELETE');assert.equal(app.requests[2].headers['X-CSRF-Token'],'csrf');
   app.run("storageMode='guest';authUser=null;updateAccountUi()");
   assert.ok(app.element('my-works').hidden);assert.equal(app.run('ttsAudioUrl'),null);
 });

@@ -4337,11 +4337,23 @@
       if (save && $('my-works').open) loadWorks();
     }
 
+    function releasePlayer(player) {
+      player.pause?.();
+      player.removeAttribute('src');
+      player.load?.();
+    }
+
+    function clearWorks() {
+      const list = $('works-list');
+      list.querySelectorAll('audio').forEach(releasePlayer);
+      list.textContent = '';
+    }
+
     async function loadWorks() {
       if (storageMode !== 'account' || !authUser) return;
       const epoch = ++worksEpoch;
       const list = $('works-list');
-      list.textContent = '';
+      clearWorks();
       $('works-status').textContent = '正在读取…';
       try {
         const response = await fetch('/api/audio-library', { cache: 'no-store' });
@@ -4389,16 +4401,17 @@
         invalidateAudioSelection();
         setCloneReference(null);
         $('clone-reference-file').value = '';
-        $('clone-reference-preview').removeAttribute('src');
+        releasePlayer($('clone-reference-preview'));
         if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
         ttsAudioUrl = null;
-        $('tts-audio').removeAttribute('src');
+        releasePlayer($('tts-audio'));
         $('result-player').hidden = true;
         $('studio-result').classList.remove('ready');
         $('result-empty').textContent = '生成后在这里试听';
         worksEpoch++;
         $('my-works').open = false;
-        $('works-list').textContent = $('works-status').textContent = '';
+        clearWorks();
+        $('works-status').textContent = '';
       }
       $('account-avatar').textContent = loggedIn ? String(authUser.display_name || authUser.account || '账').slice(0, 1).toUpperCase() : '访';
       $('account-name').textContent = loggedIn ? (authUser.display_name || authUser.account) : storageMode === 'guest' ? '访客' : '未进入';
