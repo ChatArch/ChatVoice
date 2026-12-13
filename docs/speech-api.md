@@ -129,6 +129,8 @@ with urlopen(request, timeout=30) as response:
 
 ## 部署者接入
 
+本页介绍的新语音 API 目前需要从[包含该功能的源码](https://github.com/ChatArch/ChatVoice/tree/1a6a729234e614bfe032a6baa06e9061afc3f92f)构建安装。PyPI 已发布的 `ChatVoice 0.5.3` 尚不包含这些接口；只安装该旧发行包不会获得 `/v1/voices` 或 `/v1/audio/speech`。源码分支与后续发行版本的可用状态请以仓库说明为准。
+
 网页登录和 API Token 使用同一账号库；`/v1/*` 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 `CHATVOICE_CLONE_LAB_URL` 指定的回环实验室服务，沿用 `CHATVOICE_CLONE_LAB_ORIGIN` 与受管模型配置。模型服务和它们的内部 Token 不对外开放。
 
 系统音色复用已有的独立 TTS 配置，只有明确选择系统音色时才调用相应服务。音色列表包含已配置的能力，并不等于所有模型刚刚通过真实合成探测；上线仍要真实生成、核对模型/音色响应头并完整解码音频。
