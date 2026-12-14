@@ -116,6 +116,21 @@ class ChatVoiceConfig(BaseEnvConfig):
         default="180",
         desc="Legacy job cleanup request timeout in seconds.",
     )
+    CHATVOICE_SPEECH_CONCURRENCY = EnvField(
+        "CHATVOICE_SPEECH_CONCURRENCY",
+        default="1",
+        desc="Speech requests one account may run at the same time (1-16).",
+    )
+    CHATVOICE_SPEECH_PER_MINUTE = EnvField(
+        "CHATVOICE_SPEECH_PER_MINUTE",
+        default="6",
+        desc="Speech requests one account may start per minute (1-600).",
+    )
+    CHATVOICE_SPEECH_ACCOUNT_LIMITS = EnvField(
+        "CHATVOICE_SPEECH_ACCOUNT_LIMITS",
+        default="",
+        desc='Optional JSON object of per-account speech limits, e.g. {"alice": {"concurrency": 4, "per_minute": 30}}.',
+    )
     CHATVOICE_MEETING_NOTES_PROVIDER = EnvField(
         "CHATVOICE_MEETING_NOTES_PROVIDER",
         default="token-plan-chat-completions",

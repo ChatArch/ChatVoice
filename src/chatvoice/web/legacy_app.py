@@ -43,7 +43,7 @@ from chatvoice import clone_lab, text_api, tts_api, voice_library
 from chatvoice.speech_service import MODELS as SPEECH_MODELS, SpeechAudio, SpeechError, SpeechService
 from chatvoice.web.clone_upload import read_reference_form
 from chatvoice.audio_library import AudioLibrary
-from chatvoice.web.speech_routes import install_speech_routes
+from chatvoice.web.speech_routes import install_speech_routes, parse_speech_limits
 import dataclasses
 from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
 from chatvoice.model_channels import CAPABILITIES, Channel, HealthBook, order_api_first, provider_from_host
@@ -132,6 +132,13 @@ ASR_API_KEY = _env_value("CHATVOICE_ASR_API_KEY", "ASR_API_KEY").strip()
 ASR_API_TIMEOUT_SECONDS = float(_env_value("CHATVOICE_ASR_API_TIMEOUT_SECONDS", default="120"))
 VOICECLONE_API_URL = _env_value("CHATVOICE_VOICECLONE_URL", "VOICECLONE_API_URL").strip().rstrip("/")
 VOICECLONE_API_TIMEOUT_SECONDS = float(_env_value("CHATVOICE_VOICECLONE_TIMEOUT_SECONDS", default="180"))
+# Per-account speech limits; an invalid value stops startup instead of silently
+# falling back. Account overrides are keyed by account name.
+SPEECH_LIMITS = parse_speech_limits(
+    _env_value("CHATVOICE_SPEECH_CONCURRENCY", default="1"),
+    _env_value("CHATVOICE_SPEECH_PER_MINUTE", default="6"),
+    _env_value("CHATVOICE_SPEECH_ACCOUNT_LIMITS", default=""),
+)
 # The clone lab (platforms, workbench, personal samples) runs beside voice on loopback; voice fronts it at /clone.
 CLONE_LAB_URL = clone_lab.parse_upstream(_env_value("CHATVOICE_CLONE_LAB_URL"))
 PUBLIC_ORIGIN = _env_value("CHATVOICE_PUBLIC_ORIGIN", default="http://127.0.0.1:18087").rstrip("/")
@@ -1730,7 +1737,7 @@ def _audio_library() -> AudioLibrary:
 
 install_speech_routes(app, authenticate=lambda request, **kw: _api_token_auth_row(request, **kw),
                       service_factory=lambda: _speech_service(), library_factory=lambda: _audio_library(),
-                      session_auth=_auth_row, require_csrf=_require_csrf)
+                      session_auth=_auth_row, require_csrf=_require_csrf, **SPEECH_LIMITS)
 
 
 def _ensure_private_directory(path: Path) -> Path:

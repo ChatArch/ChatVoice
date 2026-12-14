@@ -112,6 +112,9 @@ Any nonempty independent field enables completeness checks. The resource ID is n
 | `CHATVOICE_CLONE_LAB_URL` | Empty | Shared lab for one-shot Qwen3-TTS and the administrator workbench. Use loopback HTTP with a port such as `http://127.0.0.1:18189`. Leaving it empty disables both. |
 | `CHATVOICE_CLONE_LAB_ORIGIN` | Same as `CHATVOICE_PUBLIC_ORIGIN` | The site origin registered in the lab (it accepts exact https origins only) |
 | `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | Legacy job status and cleanup timeout in seconds |
+| `CHATVOICE_SPEECH_CONCURRENCY` | `1` | Syntheses one account may run at the same time, 1–16 |
+| `CHATVOICE_SPEECH_PER_MINUTE` | `6` | Syntheses one account may start per minute, 1–600 |
+| `CHATVOICE_SPEECH_ACCOUNT_LIMITS` | Empty | JSON object that raises the speech limits for named accounts, such as `{"alice": {"concurrency": 4, "per_minute": 30}}`; a missing key keeps the setting above. An invalid value stops the service from starting |
 | `CHATVOICE_HOME` | `$CHATARCH_HOME/chatvoice` or `~/.chatarch/chatvoice` | Runtime root; provide a process override consistently for CLI and service launcher |
 | `CHATVOICE_SQLITE_PATH` | `data/meetings.sqlite3` under runtime root | Explicit database path supplied through the process environment |
 | `CHATVOICE_REALTIME_MODELS` | Empty | Comma-separated allowlist, subject to backend support and entitlement |
