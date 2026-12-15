@@ -690,6 +690,9 @@
     .api-key-status-list small { color: var(--text-3); }
     .api-key-status-list b { font-weight: 600; color: var(--danger); }
     .api-key-status-list b.ready { color: var(--ok); }
+    .api-key-status-list b.pending { color: var(--text-3); }
+    .resource-guide a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+    .resource-guide strong { color: var(--text-2); }
     .asr-health-message { margin: 0 0 8px; color: var(--text-2); font-size: 12.5px; }
     .token-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .token-panel-header p { margin: 0; color: var(--text-3); font-size: 12.5px; }
@@ -886,6 +889,10 @@
         </div>
         <p id="asr-channel-hint">录音和导入都用这里的选择。</p>
         <p id="asr-route-status" role="status">读取中…</p>
+        <div id="asr-selection-notice" hidden>
+          <p id="asr-selection-note" role="alert">原识别渠道已停用。请确认预选渠道或重新选择，再录音或导入。自动模式可能将音频发送到收费 API。</p>
+          <button class="token-button secondary" type="button" id="confirm-asr-selection">确认使用所选渠道</button>
+        </div>
       </section>
       <section class="meeting-home" id="meeting-home" aria-labelledby="meeting-home-title">
         <div class="meeting-home-inner">
@@ -1338,6 +1345,14 @@
           </div>
         </section>
 
+        <section class="settings-section resource-guide" aria-labelledby="resource-guide-title">
+          <h3 id="resource-guide-title">资源与依赖</h3>
+          <p><strong>浏览与回放</strong>　查看记录、回放已保存的音频，无需启动推理模型。</p>
+          <p><strong>录音与导入</strong>　转写需要识别渠道。本地识别无需 Key，云端识别会发送音频，可能计费。</p>
+          <p><strong>纪要与合成</strong>　云端模型使用服务端配置的 Key。本地声音克隆依赖独立工作台和推理服务，停用时不影响网页。</p>
+          <p><a href="https://arch.gh.wzhecnu.cn/ChatVoice/resources/" target="_blank" rel="noopener noreferrer">查看各功能的资源需求与配置说明 ↗</a></p>
+        </section>
+
         <section class="settings-section" id="model-channels-section" aria-labelledby="model-channels-title">
           <h3 id="model-channels-title">模型渠道</h3>
           <div class="channel-legend" aria-label="状态说明">
@@ -1348,7 +1363,7 @@
             <span><i class="health unintegrated"></i>未接入</span>
           </div>
           <div class="model-channels" id="model-channels" aria-live="polite"><p class="settings-note">读取中…</p></div>
-          <p class="settings-note">自动时先用 API，再用本地模型。只有最近 5 分钟内真实调用成功才显示“可用”。</p>
+          <p class="settings-note">自动模式下，如两类渠道均已启用，先用 API，再用本地模型。只有最近 5 分钟内真实调用成功才显示“可用”。</p>
         </section>
 
         <section class="settings-section" aria-labelledby="asr-health-title">
@@ -1695,6 +1710,7 @@
       if (!file.size) { status.textContent = '音频文件为空，未建立会议。'; return; }
       if (file.size > 128 * 1024 * 1024) { status.textContent = '音频超过 128 MiB，未建立会议；请先压缩或截取音频。'; return; }
       if (!/\.(wav|mp3|webm|ogg|m4a|mp4|flac)$/i.test(file.name || '') && !/^audio\//.test(file.type || '')) { status.textContent = '请选择支持的音频文件，未建立会议。'; return; }
+      if (!canUseAsrSelection()) return;
       const epoch = ++meetingImportEpoch;
       const context = { epoch, mode: storageMode, csrf: csrfToken, channel: $('asr-channel').value || 'auto', token: createRecordId(), id: createRecordId(), controller: new AbortController(), timeout: null };
       meetingImportContext = context; meetingImportRunning = true;
@@ -2937,6 +2953,25 @@
     }
     let modelChannelsPayload = null;
     let selectedAsrRoute = null;
+    let offeredAsrChannels = null;
+    let asrSelectionPending = false;
+
+    function canUseAsrSelection() {
+      const channel = $('asr-channel').value;
+      if (offeredAsrChannels && !offeredAsrChannels.has(channel)) {
+        showToast('尚未读取到识别渠道，请稍后刷新页面');
+        return false;
+      }
+      if (asrSelectionPending) {
+        showToast('请先在录音转写页确认识别渠道');
+        return false;
+      }
+      if (selectedAsrRoute?.selected === channel && selectedAsrRoute.actual === null) {
+        showToast('当前识别渠道不可用，请更换渠道');
+        return false;
+      }
+      return true;
+    }
 
     function channelAgo(seconds) {
       if (!seconds) return '';
@@ -2956,9 +2991,11 @@
         return;
       }
       // The ASR row that is in effect follows this browser's choice, not only the server default.
-      const activeAsr = selectedAsrRoute?.actual || payload.routing?.asr?.active;
+      const activeAsr = asrSelectionPending || selectedAsrRoute?.actual === null
+        ? null : selectedAsrRoute?.actual || payload.routing?.asr?.active;
       container.innerHTML = (payload.capabilities || []).map((capability) => {
-        const rows = payload.channels.filter((channel) => channel.capability === capability.id);
+        const rows = payload.channels.filter((channel) => channel.capability === capability.id &&
+          (capability.id !== 'asr' || !offeredAsrChannels || offeredAsrChannels.has(channel.id)));
         if (!rows.length) return '';
         return `
           <section class="channel-group" data-capability="${escapeHtml(capability.id)}">
@@ -3012,20 +3049,24 @@
       const recent = asr.recent || {};
       const serviceOk = heartbeat.ok !== false;
       const processing = asr.status === 'processing' || Number(recent.inflight || 0) > 0;
+      const unavailable = asr.status === 'unavailable';
       const degraded = asr.status === 'degraded';
+      const local = asr.local_devices?.length === 0 ? '本地识别未启用'
+        : asr.prewarm_status === 'failed' ? '本地模型预加载失败'
+        : asr.funasr_model_warm ? '本地模型已加载' : '本地模型未加载';
       const rows = [
-        ['网站', serviceOk, serviceOk ? '运行中' : '无响应'],
-        ['语音识别', !degraded, asr.funasr_model_warm ? '本地模型已加载' : '本地模型未加载'],
-        ['最近识别', !degraded, processing ? '处理中' : recent.last_success_at ? `${((recent.last_elapsed_ms || 0) / 1000).toFixed(1)} 秒 · ${recent.last_text_chars || 0} 字` : '暂无'],
+        ['网站', serviceOk ? '运行中' : '无响应', serviceOk ? '正常' : '异常'],
+        ['语音识别', local, processing ? '处理中' : unavailable ? '不可用' : degraded ? '异常' : '按渠道查看'],
+        ['最近识别', recent.last_success_at ? `上次成功 ${((recent.last_elapsed_ms || 0) / 1000).toFixed(1)} 秒 · ${recent.last_text_chars || 0} 字` : '暂无成功记录', ''],
       ];
-      $('asr-health-status-list').innerHTML = rows.map(([label, ready, note]) => `
-        <li><span>${escapeHtml(label)}<small> · ${escapeHtml(String(note || ''))}</small></span><b class="${ready ? 'ready' : ''}">${ready ? '正常' : '异常'}</b></li>
+      $('asr-health-status-list').innerHTML = rows.map(([label, note, state]) => `
+        <li><span>${escapeHtml(label)}<small> · ${escapeHtml(note)}</small></span><b class="${state === '正常' ? 'ready' : ['异常', '不可用'].includes(state) ? '' : 'pending'}">${state}</b></li>
       `).join('');
-      $('asr-health-message').textContent = degraded
-        ? '最近一次识别失败，请重试或换一种识别方式。'
-        : processing
-        ? '正在识别，首次加载模型可能要一分钟。'
-        : '一切正常。';
+      $('asr-health-message').textContent = !serviceOk ? '暂时无法确认网站状态。'
+        : processing ? '正在识别，首次加载模型可能要一分钟。'
+        : unavailable ? '默认识别渠道不可用，可手动选择其他渠道。'
+        : degraded ? '最近一次识别失败，请重试或换一种识别方式。'
+        : '网站与模型分别检查，识别状态以所选渠道为准。';
     }
 
     async function refreshHeartbeat({ quiet = true } = {}) {
@@ -3033,6 +3074,10 @@
         const response = await fetch('/api/heartbeat', { cache: 'no-store' });
         const heartbeat = await response.json();
         renderAsrHealthStatus(heartbeat);
+        if (heartbeat.ok && !asrSelectionPending && selectedAsrRoute?.actual === null &&
+            selectedAsrRoute.selected === $('asr-channel').value) {
+          await refreshAsrRouteStatus();
+        }
         if (!heartbeat.ok && !quiet) showToast('识别服务 heartbeat 异常，请稍后重试');
         return heartbeat;
       } catch (error) {
@@ -3200,6 +3245,7 @@
     async function startCopilotAudio(mode = 'mic') {
       if (!copilotEnabled && activeProductView === 'copilot') await refreshCopilotStatus();
       if (!copilotEnabled) { copilotSetAudioState('error', '会中助手未启用'); return; }
+      if (!canUseAsrSelection()) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { copilotSetAudioState('error', '浏览器不支持麦克风'); return; }
       stopCopilotAudio();
       const epoch = copilotAudioEpoch;
@@ -4905,7 +4951,7 @@
       } else if (payload.demo_event === 'asr.stream.backpressure') {
         $('latency-label').textContent = '识别服务正在追赶';
       } else if (payload.demo_event === 'asr.stream.error') {
-        if (payload.asr_health) renderAsrHealthStatus({ ok: false, asr: payload.asr_health });
+        if (payload.asr_health) renderAsrHealthStatus({ ok: true, asr: payload.asr_health });
         failRecordingConnection(payload.message || '实时转写失败');
       } else if (payload.demo_event === 'asr.stream.done') {
         if (payload.final === false) {
@@ -5085,6 +5131,7 @@
       if (recorderState === 'error' && ((activeMeetingId && retainedCaptureRetryBlockedFor === activeMeetingId) || (audioRetentionMode === 'retain' && meetingAudioAssets.length))) {
         showToast('本会议录音已开始或保存异常，请核对后新建会议继续'); return;
       }
+      if (!canUseAsrSelection()) return;
       const requestedAsrChannel = $('asr-channel').value || 'auto';
       const retryCapture = recorderState === 'error' && meetingCaptureState !== 'finished' && Boolean(meetingCaptureToken && activeMeetingId);
       if (meetingCaptureState !== 'blank' && !retryCapture) { showToast('此会议已经开始或结束，请新建会议后再录音'); return; }
@@ -5471,9 +5518,14 @@
 
     function renderAsrRouteStatus(route) {
       const selected = $('asr-channel').value || 'auto';
-      const actual = route.actual || selected;
+      const actual = route.actual === undefined ? selected : route.actual;
       selectedAsrRoute = { selected, actual };
       renderModelChannels();
+      if (!actual) {
+        $('asr-route-status').textContent = '当前识别渠道不可用，请手动选择其他渠道。';
+        $('channel-label').textContent = '识别不可用';
+        return;
+      }
       if (selected === 'doubao-web') {
         $('asr-route-status').textContent = `当前：${asrChannelName(actual)}。音频会发到豆包，不需要 Key；实验功能，可能失效。`;
         if (!['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) $('channel-label').textContent = asrChannelName(actual);
@@ -5820,14 +5872,30 @@
     }
 
     async function refreshStatus() {
+      offeredAsrChannels = new Set();
+      let status;
       try {
         const response = await fetch('/api/status?models=0');
-        const status = await response.json();
+        if (!response.ok) throw new Error('status unavailable');
+        status = await response.json();
         configureVoiceCloning(status);
         loadModelChannels();
         renderAsrHealthStatus({ ok: true, asr: status.asr_health || {} });
         refreshHeartbeat();
-        const channelsResponse = await fetch('/api/asr/channels');
+        $('service-state').className = 'service-state ready';
+        $('service-state').querySelector('span').textContent = '网站在线';
+      } catch (_) {
+        configureVoiceCloning({});
+        renderModelChannels(null);
+        renderAsrHealthStatus({ ok: false });
+        $('service-state').className = 'service-state error';
+        $('service-state').querySelector('span').textContent = '网站无响应';
+        $('asr-route-status').textContent = '暂时无法读取识别渠道。';
+        return;
+      }
+      try {
+        const channelsResponse = await fetch('/api/asr/channels', { cache: 'no-store' });
+        if (!channelsResponse.ok) throw new Error('channels unavailable');
         const channelsData = await channelsResponse.json();
         if (storageMode === 'guest' && Number(channelsData.stream_policy && channelsData.stream_policy.max_connection_seconds) > 0) {
           asrPassLimitSeconds = Number(channelsData.stream_policy.max_connection_seconds);
@@ -5835,29 +5903,29 @@
         }
         const select = $('asr-channel');
         select.innerHTML = '';
-        Object.entries(channelsData.channels || {}).forEach(([id, channel]) => {
+        Object.keys(channelsData.channels || {}).forEach((id) => {
           // The no-model test channel is only offered when the server runs on it.
           if (id === 'stub-local' && channelsData.default !== 'stub-local') return;
           const option = document.createElement('option');
           option.value = id;
-          option.textContent = id === 'auto' ? '自动（API 优先，本地兜底）' : asrChannelName(id);
+          option.textContent = id === 'auto' ? '自动（API 优先）' : asrChannelName(id);
+          offeredAsrChannels.add(id);
           select.appendChild(option);
         });
         let saved = null;
         try { saved = localStorage.getItem(asrPreferenceKey); } catch (_) {}
-        const available = new Set([...select.options].map(option => option.value));
-        select.value = saved && available.has(saved) ? saved : (channelsData.default || status.asr_default_channel || 'auto');
+        const preferred = saved || channelsData.default || status.asr_default_channel || 'auto';
+        const selectedId = [preferred, channelsData.default, 'auto', ...offeredAsrChannels].find(id => offeredAsrChannels.has(id));
+        if (!selectedId) throw new Error('no channels');
+        select.value = selectedId;
+        asrSelectionPending = selectedId !== preferred;
+        $('asr-selection-notice').hidden = !asrSelectionPending;
+        renderModelChannels();
         const selected = select.options[select.selectedIndex];
         $('channel-label').textContent = selected ? selected.textContent.replace(/（.*?）/g, '').trim() : '自动识别';
         await refreshAsrRouteStatus();
-        $('service-state').className = 'service-state ready';
-        $('service-state').querySelector('span').textContent = '服务正常';
       } catch (_) {
-        configureVoiceCloning({});
-        renderModelChannels(null);
-        renderAsrHealthStatus({ ok: false, asr: { status: 'degraded', recent: { last_error_type: 'StatusError', last_error_message: '服务没有响应' } } });
-        $('service-state').className = 'service-state error';
-        $('service-state').querySelector('span').textContent = '服务异常';
+        $('asr-route-status').textContent = '暂时无法获取识别渠道，请稍后刷新页面。';
       }
     }
 
@@ -6028,12 +6096,16 @@
       const button = event.target.closest('[data-revoke-token]');
       if (button) revokeApiToken(button.dataset.revokeToken);
     });
-    $('asr-channel').addEventListener('change', () => {
+    function confirmAsrSelection() {
+      asrSelectionPending = false;
+      $('asr-selection-notice').hidden = true;
       try { localStorage.setItem(asrPreferenceKey, $('asr-channel').value); } catch (_) {}
       const option = $('asr-channel').options[$('asr-channel').selectedIndex];
       $('channel-label').textContent = option ? option.textContent.replace(/（.*?）/g, '').trim() : '自动识别';
       refreshAsrRouteStatus();
-    });
+    }
+    $('asr-channel').addEventListener('change', confirmAsrSelection);
+    $('confirm-asr-selection').addEventListener('click', confirmAsrSelection);
     $('open-recorder-channel').addEventListener('click', openRecorderChannels);
     $('probe-asr-plan').addEventListener('click', probeAsrPlan);
     $('library-filters').addEventListener('click', (event) => {

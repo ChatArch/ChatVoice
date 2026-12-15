@@ -8,6 +8,7 @@ ChatVoice is the ChatArch Python package behind the Speakr recording and meeting
 
 | Goal | Start here |
 | --- | --- |
+| Choose CPU, API and GPU resources | [Resource guide](https://arch.gh.wzhecnu.cn/ChatVoice/en/resources/) |
 | Install and open the app | [Quick start](https://arch.gh.wzhecnu.cn/ChatVoice/en/quickstart/) |
 | Record, summarize and refine notes | [Web guide](https://arch.gh.wzhecnu.cn/ChatVoice/en/web-guide/) |
 | Convert a summary into an action plan | [Markdown Todo](https://arch.gh.wzhecnu.cn/ChatVoice/en/markdown-todo/) |
@@ -23,7 +24,7 @@ ChatVoice is the ChatArch Python package behind the Speakr recording and meeting
 Python 3.10+ is required. Use a dedicated virtual environment.
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.0"
+python -m pip install "ChatVoice[web]==0.6.1"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
@@ -33,7 +34,7 @@ Installation neither starts a service nor downloads GPU models. The quick start 
 
 ## Capabilities
 
-The development branch adds **Settings → speech recognition backend** for comparing local FunASR, Volcengine Agent Plan and experimental Doubao web ASR in the same recorder/import workflow. Auto tries Volcengine Plan, a configured HTTP ASR API, FunASR GPU, then FunASR CPU; only channel failures trigger fallback, never bad input. Doubao remains manual-only, needs no account API key, sends audio to Doubao and relies on an unofficial protocol that may change. See the [web guide](docs/web-guide.en.md). This is available in a subsequent release containing this change.
+Use **Settings → speech recognition backend** to compare local FunASR, Volcengine Agent Plan and experimental Doubao web ASR in the same recorder/import workflow. Auto skips disabled devices and tries Volcengine Plan, a configured HTTP ASR API, FunASR GPU, then FunASR CPU; only channel failures trigger fallback, never bad input. Doubao remains manual-only, needs no account API key, sends audio to Doubao and relies on an unofficial protocol that may change. See the [web guide](docs/web-guide.en.md). This is available in a subsequent release containing this change.
 
 - Meeting recording, live transcription, pause/resume, titles, tags and history. Audio is discarded by default; account users may explicitly retain recordings for owner-protected playback and download.
 - A blank meeting has exactly two routes: recognition-only discards source audio with no replay; signed-in users may choose recording + recognition to retain and replay this meeting. First start locks the route permanently. Import requires login, always retains the source for replay, and supports files up to 128 MiB (over 12 MiB uses sequential 30-second ASR windows).

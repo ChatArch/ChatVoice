@@ -1,12 +1,12 @@
 # 语音合成后端
 
-系统 TTS 与“我的复刻声音”共用声音工作室的文字输入，但使用不同后端。TTS 音色由服务端配置，网页动态展示，不要求用户手填音色 ID。
+系统 TTS 通过服务端配置的接口朗读文字。网页根据渠道列出可用音色。使用参考音的一次性声音复刻另走自建 Qwen3-TTS，详见[资源与依赖](resources.md)。
 
 | 协议 | `CHATVOICE_TTS_API_TYPE` | 额外要求 |
 | --- | --- | --- |
 | OpenAI 兼容语音 | `openai` | 支持 `/audio/speech` 的服务 |
 | 火山引擎单向流 | `volcengine` | 资源 ID 与后端支持的音色 |
-| Qwen WebSocket | `qwen-ws` | 兼容后端、模型权限与对应 Plan 凭据 |
+| Qwen WebSocket | `qwen` | 兼容后端、模型权限与对应 Plan 凭据 |
 
 ## OpenAI 兼容示例
 
@@ -18,15 +18,15 @@ CHATVOICE_TTS_MODEL=your-tts-model
 CHATVOICE_TTS_VOICES='[{"id":"voice-id","label":"默认音色"}]'
 ```
 
-替换全部占位值。音色目录是 JSON 数组，首项为默认；标签用于页面，`id` 发送给提供者。
+替换全部占位值。音色目录是 JSON 数组，`label` 用于页面，`id` 发送给提供者。网页会合并同渠道、同模型支持的音色库条目。库中的默认音色可用时优先使用，否则使用配置首项。
 
 ## 其他协议
 
-火山引擎需要 `CHATVOICE_TTS_RESOURCE_ID`。`API_BASE` 可为包含 `/api/v3/tts/unidirectional` 的完整地址，也可由适配器补齐该路径。`MODEL` 与资源 ID 是不同字段。
+火山引擎需要独立的 `CHATVOICE_TTS_RESOURCE_ID` 和 `CHATVOICE_TTS_MODEL`。将 `CHATVOICE_TTS_API_BASE` 设为包含 API 版本的根地址，例如 `https://speech.example.com/api/v3`。适配器追加 `/tts/unidirectional`。OpenAI 兼容协议在根地址后追加 `/audio/speech`。
 
-Qwen WebSocket 使用其对应模型接口和凭据策略；不能把其他协议的普通密钥按该供应商的规则校验，也不能仅因模型列表可见就断言有调用权限。
+Qwen WebSocket 需要完整的 `ws` 或 `wss` 地址、`sk-sp` 类型的凭据和对应模型权限。其他协议按各自供应商的要求配置。
 
-任一独立 TTS 字段非空即启用显式配置，缺项报错。只有全部独立字段为空才选择遗留兼容路径；不会借用文本模型密钥。
+任一独立 TTS 字段非空即启用完整性校验，缺项会报错。独立字段全部留空时，默认使用旧百炼 Token Plan 渠道及其 `CHATVOICE_OPENAI_API_KEY`。若已配置百炼渠道，也可以在网页上主动选择。独立纪要和标题接口密钥不用于语音合成。
 
 ## 页面使用与验收
 

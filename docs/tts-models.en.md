@@ -1,12 +1,12 @@
 # Speech Synthesis Backends
 
-System TTS and the cloned voice share the voice-studio text composer but use separate backends. The server supplies the voice catalog; users select labels rather than entering IDs.
+System TTS reads text through a server-configured endpoint. The web app lists voices by channel. One-shot cloning from a reference uses self-hosted Qwen3-TTS. See [Resources and dependencies](resources.md).
 
 | Protocol | `CHATVOICE_TTS_API_TYPE` | Requirement |
 | --- | --- | --- |
 | OpenAI-compatible speech | `openai` | Provider supporting `/audio/speech` |
 | Volcengine unidirectional streaming | `volcengine` | Resource ID and supported voices |
-| Qwen WebSocket | `qwen-ws` | Compatible endpoint, model entitlement and Plan credentials |
+| Qwen WebSocket | `qwen` | Compatible endpoint, model entitlement and Plan credentials |
 
 ## OpenAI-compatible example
 
@@ -18,15 +18,15 @@ CHATVOICE_TTS_MODEL=your-tts-model
 CHATVOICE_TTS_VOICES='[{"id":"voice-id","label":"Default voice"}]'
 ```
 
-Replace every placeholder. The voice catalog is a JSON array; its first entry is the default. Labels are displayed and IDs are sent to the provider.
+Replace every placeholder. The JSON voice catalog uses `label` for display and sends `id` to the provider. The web app merges compatible library voices for the channel and model. It chooses the library default when available or the first configured entry otherwise.
 
 ## Other protocols
 
-Volcengine also requires `CHATVOICE_TTS_RESOURCE_ID`. `API_BASE` may contain the full `/api/v3/tts/unidirectional` path, or the adapter appends it. Model and resource ID are different settings.
+Volcengine requires both `CHATVOICE_TTS_RESOURCE_ID` and `CHATVOICE_TTS_MODEL`. Set `CHATVOICE_TTS_API_BASE` to a versioned base such as `https://speech.example.com/api/v3`. The adapter appends `/tts/unidirectional`. The OpenAI-compatible adapter appends `/audio/speech` to its base.
 
-Qwen WebSocket uses its own compatible endpoint and credential policy. Do not apply that provider's key rules to unrelated protocols, or infer entitlement from model-list visibility.
+Qwen WebSocket needs the full `ws` or `wss` endpoint, an `sk-sp` credential and model entitlement. Other protocols use their own providers’ credential policies.
 
-Any nonempty independent TTS setting enables explicit configuration; partial settings fail. Legacy compatibility is selected only when all independent fields are empty. Text-model credentials are never borrowed.
+Any nonempty independent TTS field enables completeness checks. Partial settings fail. With all independent fields empty, the default is the legacy Bailian Token Plan channel with `CHATVOICE_OPENAI_API_KEY`. Users can also select this channel explicitly when configured. Speech synthesis does not use independent notes or title credentials.
 
 ## Use and verify
 

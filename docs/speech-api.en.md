@@ -135,7 +135,7 @@ A timeout may not cancel GPU inference already in progress. Do not automatically
 
 ## Deployment
 
-Install `ChatVoice[web]==0.6.0` or a newer release to use `/v1/voices`, `/v1/audio/speech` and the audio library. PyPI version 0.5.3 lacks these routes.
+Install `ChatVoice[web]==0.6.1` or a newer release to use `/v1/voices`, `/v1/audio/speech` and the audio library. PyPI version 0.5.3 lacks these routes.
 
 The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by `CHATVOICE_CLONE_LAB_URL`, using `CHATVOICE_CLONE_LAB_ORIGIN` and its managed models. Do not expose model ports or their internal credentials publicly.
 

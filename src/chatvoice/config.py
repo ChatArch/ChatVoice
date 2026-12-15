@@ -1,6 +1,8 @@
 "Typed ChatEnv configuration for ChatVoice."
 
-from chatenv import BaseEnvConfig, EnvField
+import os
+
+from chatenv import BaseEnvConfig, EnvField, EnvStore, get_paths
 
 
 class ChatVoiceConfig(BaseEnvConfig):
@@ -71,6 +73,11 @@ class ChatVoiceConfig(BaseEnvConfig):
         "CHATVOICE_ASR_API_KEY",
         desc="Optional ASR API bearer token",
         is_sensitive=True,
+    )
+    CHATVOICE_LOCAL_ASR_DEVICES = EnvField(
+        "CHATVOICE_LOCAL_ASR_DEVICES",
+        default="cpu,gpu",
+        desc="Local FunASR devices allowed in the web process: cpu,gpu (default), cpu, gpu or none.",
     )
     CHATVOICE_ASR_PREWARM = EnvField(
         "CHATVOICE_ASR_PREWARM",
@@ -208,6 +215,33 @@ class ChatVoiceConfig(BaseEnvConfig):
         "CHATVOICE_COPILOT_THINKING_MODE",
         desc="Copilot-only thinking policy: provider-default or ark-disabled (sends thinking.type=disabled). Unknown modes fail closed.",
     )
+
+
+def load_chatvoice_env_values() -> dict[str, str]:
+    """Load the active ChatVoice ChatEnv profile plus process-env overrides."""
+
+    explicit_profile = "CHATVOICE_ENV_PROFILE" in os.environ
+    profile_name = os.getenv("CHATVOICE_ENV_PROFILE", "").strip()
+    if explicit_profile and not profile_name:
+        raise RuntimeError("CHATVOICE_ENV_PROFILE must name a nonempty profile")
+    try:
+        store = EnvStore(get_paths().envs_dir)
+        profile_values = store.load_profile(ChatVoiceConfig, profile_name) if profile_name else store.load_active(ChatVoiceConfig)
+        if explicit_profile and not profile_values:
+            raise ValueError("Profile is missing or empty")
+    except Exception:
+        if explicit_profile:
+            raise RuntimeError("CHATVOICE_ENV_PROFILE could not be loaded; refusing fallback") from None
+        profile_values = {}
+    ChatVoiceConfig.load_from_sources(env_values=profile_values)
+    loaded: dict[str, str] = {}
+    for field in ChatVoiceConfig.get_fields().values():
+        value = field.value
+        if value is not None:
+            value = str(value) if field.env_key.startswith('CHATVOICE_TTS_') else str(value).strip()
+            if value:
+                loaded[field.env_key] = value
+    return loaded
 
 
 # Backwards-compatible class name for imports/tests from earlier releases.

@@ -1,6 +1,6 @@
 # 配置参考
 
-配置按能力选择，不必把所有功能都启用。以下字段以当前发布包的 `ChatVoiceConfig` 为准；密钥只保存在服务端 ChatEnv，页面只显示脱敏状态。
+先看[资源与依赖](resources.md)，选择 CPU 转写、独立推理服务或只使用网页。以下字段以 `ChatVoiceConfig` 为准。请在服务端 ChatEnv 保存密钥，页面仅显示脱敏状态。
 
 | 要启用的能力 | 主要设置 | 详细说明 |
 | --- | --- | --- |
@@ -76,6 +76,7 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | 字段 | 默认值 | 用途 |
 | --- | --- | --- |
 | `CHATVOICE_ASR_CHANNEL` | `auto` | 服务端初始偏好；可选 `auto`、`volcengine-plan`、`doubao-web`（实验）、`api-server`、`funasr-gpu`、`funasr-cpu`、`stub-local` |
+| `CHATVOICE_LOCAL_ASR_DEVICES` | `cpu,gpu` | Web 允许的本地 FunASR 设备，可选 `cpu,gpu`、`cpu`、`gpu`、`none`。禁用的设备不参与手动或自动识别。外部渠道独立配置 |
 | `CHATVOICE_ASR_PLAN_TRANSPORT` | `volcengine-ws` | Agent Plan 原生双向 WebSocket 协议；仅允许此值 |
 | `CHATVOICE_ASR_PLAN_BASE` | 官方 Agent Plan ASR WS 地址 | 仅允许官方 `/api/v3/plan/sauc/bigmodel_async` 入口，不跟随重定向 |
 | `CHATVOICE_ASR_PLAN_API_KEY` | 空 | 独立的 Agent Plan ASR 密钥，不借用 TTS、文本或 HTTP ASR 密钥 |
@@ -84,12 +85,14 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | `CHATVOICE_ASR_PLAN_USER_AUDIO_ALLOWED` | `0` | 确认当前套餐有效、已开启 ASR 套餐抵扣、允许此服务处理用户音频且未开启超额后付费后，才设为 `1` |
 | `CHATVOICE_ASR_API_URL` | 空 | `api-server` 的完整转写地址 |
 | `CHATVOICE_ASR_API_KEY` | 空 | 可选 Bearer 密钥，敏感；按 ASR 服务要求配置 |
-| `CHATVOICE_ASR_PREWARM` | `1` | 启动时预热当前本地 FunASR 通道 |
+| `CHATVOICE_ASR_PREWARM` | `1` | 启动时预热选中的本地 FunASR 渠道。`0` 表示按需加载。预热失败时网页仍可启动 |
 | `CHATVOICE_FUNASR_ALLOW_SUBPROCESS_WORKER` | `0` | 调试兼容开关；允许短命子进程反复加载模型，不建议生产启用 |
 
 本地 FunASR 还读取进程变量 `FUNASR_MODEL`（默认 `iic/SenseVoiceSmall`）和 `FUNASR_GPU_DEVICE`（默认 `cuda:0`）。它们不是当前 ChatEnv 类型中的字段。CPU 通道使用 CPU；GPU 通道需要匹配的 PyTorch/CUDA/FunASR 环境。`stub-local` 不是真实识别。
 
-自动模式仅在 Agent Plan 配置完整、用户音频许可开关已启用且健康缓存未处于失败退避时尝试云端；缺配置、未许可或最近失败时使用持久 FunASR GPU，不使用 stub 或按量入口。固定通道失败会直接报错。公开 `GET /api/asr/health` 只读缓存与配置；登录、带 CSRF 且许可开关已启用的 `POST /api/asr/health/probe` 有每账号限频和 8 秒截止时间，会发送合成静音。有效终止推理回执只证明功能/权益，不能证明真实语音识别质量；真实识别成功才会标记语音已验证。状态区分未知、健康、不可用与过期。生产使用前还需单独确认个人套餐在多用户服务中的供应商许可。
+自动模式依次尝试火山 Agent Plan、已配置的 HTTP ASR、已启用的 FunASR GPU 和 CPU。Agent Plan 需配置完整、允许处理用户音频且未处于失败退避期。自动模式跳过不可用渠道，也不会选用豆包网页或测试通道。无可用渠道时，自动转写返回 HTTP 503。固定渠道失败会直接报错。
+
+公开 `GET /api/asr/health` 只读缓存与配置；登录、带 CSRF 且许可开关已启用的 `POST /api/asr/health/probe` 有每账号限频和 8 秒截止时间，会发送合成静音。有效终止推理回执只证明功能/权益，不能证明真实语音识别质量；真实识别成功才会标记语音已验证。状态区分未知、健康、不可用与过期。生产使用前还需单独确认个人套餐在多用户服务中的供应商许可。
 
 ## 系统语音合成 {#tts}
 
@@ -100,7 +103,7 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | `CHATVOICE_TTS_API_KEY` | 独立 TTS 密钥，敏感 |
 | `CHATVOICE_TTS_MODEL` | 模型标识 |
 | `CHATVOICE_TTS_RESOURCE_ID` | Volcengine 所需资源标识；不等同于模型名 |
-| `CHATVOICE_TTS_VOICES` | JSON 音色列表，每项为 `id`、`label`；第一项为默认音色 |
+| `CHATVOICE_TTS_VOICES` | JSON 音色列表，每项含 `id`、`label`。网页合并同一渠道和模型可用的音色库条目，优先用库中可用的默认音色，否则用配置首项 |
 
 任何独立 TTS 字段非空都会启用完整性校验。`openai` / `qwen` 不要求资源标识，其他必要字段不能缺。Qwen 保留 `sk-sp` 密钥限制；这个限制不应用于其他协议。[查看配置示例与协议路径](tts-models.md)。
 

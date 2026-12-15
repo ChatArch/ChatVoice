@@ -1,6 +1,6 @@
 # Configuration Reference
 
-Enable only the capabilities you need. This reference follows the released `ChatVoiceConfig` schema. Keep credentials in server-side ChatEnv; the browser receives sanitized readiness only.
+See [Resources and dependencies](resources.md) to choose CPU transcription, dedicated inference or web-only operation. This reference follows `ChatVoiceConfig`. Keep credentials in server-side ChatEnv. The browser receives sanitized readiness only.
 
 | Capability | Primary settings | Guide |
 | --- | --- | --- |
@@ -76,6 +76,7 @@ Copilot explicitly requests `max_tokens=384` and checks SSE line/event/aggregate
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `CHATVOICE_ASR_CHANNEL` | `auto` | Initial server preference: `auto`, `volcengine-plan`, experimental `doubao-web`, `api-server`, `funasr-gpu`, `funasr-cpu` or `stub-local` |
+| `CHATVOICE_LOCAL_ASR_DEVICES` | `cpu,gpu` | Local FunASR devices allowed in the web process. Choose `cpu,gpu`, `cpu`, `gpu` or `none`. Disabled devices are unavailable for manual and automatic recognition. External channels have separate settings |
 | `CHATVOICE_ASR_PLAN_TRANSPORT` | `volcengine-ws` | Native bidirectional Agent Plan WebSocket transport; only this value is accepted |
 | `CHATVOICE_ASR_PLAN_BASE` | Official Agent Plan ASR WS endpoint | Only the official `/api/v3/plan/sauc/bigmodel_async` path is accepted; redirects are disabled |
 | `CHATVOICE_ASR_PLAN_API_KEY` | Empty | Dedicated Agent Plan ASR key; no borrowing from TTS, text or HTTP ASR |
@@ -84,12 +85,14 @@ Copilot explicitly requests `max_tokens=384` and checks SSE line/event/aggregate
 | `CHATVOICE_ASR_PLAN_USER_AUDIO_ALLOWED` | `0` | Set to `1` only after confirming entitlement, ASR package deduction is enabled, permission for this service's user audio, and that paid overage is disabled |
 | `CHATVOICE_ASR_API_URL` | Empty | Complete transcription endpoint |
 | `CHATVOICE_ASR_API_KEY` | Empty | Optional sensitive Bearer credential |
-| `CHATVOICE_ASR_PREWARM` | `1` | Prewarm the selected persistent local FunASR channel |
+| `CHATVOICE_ASR_PREWARM` | `1` | Prewarm the selected local FunASR channel at startup. Use `0` to load on demand. The web app can start even if prewarming fails |
 | `CHATVOICE_FUNASR_ALLOW_SUBPROCESS_WORKER` | `0` | Debug compatibility only; short-lived workers reload models per request |
 
 Local FunASR also reads process variables `FUNASR_MODEL` (default `iic/SenseVoiceSmall`) and `FUNASR_GPU_DEVICE` (default `cuda:0`). They are not fields in the current typed ChatEnv schema. CPU uses the CPU; GPU requires compatible PyTorch/CUDA/FunASR dependencies. The stub channel is not real recognition.
 
-Auto tries Agent Plan only when its configuration is complete, user-audio permission is enabled, and cached health is outside failure backoff. Otherwise it uses the persistent FunASR GPU, never a stub or usage-billed endpoint. A fixed channel reports its own failure. Public `GET /api/asr/health` reads cached/configuration state only. Signed-in, CSRF-protected `POST /api/asr/health/probe` also requires the permission switch, is rate limited and has an 8-second deadline; it sends synthetic silence. A valid terminal inference response verifies function/entitlement only, while successful real recognition separately verifies speech. Status distinguishes unknown, healthy, unavailable and stale. Confirm provider permission for using a personal Plan in a multi-user service before production use.
+Auto tries Volcengine Agent Plan, configured HTTP ASR, enabled FunASR GPU and enabled FunASR CPU in order. Agent Plan needs complete configuration, user-audio permission and no active failure backoff. Auto skips unavailable channels and excludes Doubao web and the test stub. Automatic transcription returns HTTP 503 if no channel is available. A fixed channel reports its own failure.
+
+Public `GET /api/asr/health` reads cached/configuration state only. Signed-in, CSRF-protected `POST /api/asr/health/probe` also requires the permission switch, is rate limited and has an 8-second deadline; it sends synthetic silence. A valid terminal inference response verifies function/entitlement only, while successful real recognition separately verifies speech. Status distinguishes unknown, healthy, unavailable and stale. Confirm provider permission for using a personal Plan in a multi-user service before production use.
 
 ## System TTS {#tts}
 
@@ -100,7 +103,7 @@ Auto tries Agent Plan only when its configuration is complete, user-audio permis
 | `CHATVOICE_TTS_API_KEY` | Sensitive independent TTS credential |
 | `CHATVOICE_TTS_MODEL` | Model identifier |
 | `CHATVOICE_TTS_RESOURCE_ID` | Volcengine resource ID, separate from model |
-| `CHATVOICE_TTS_VOICES` | JSON list of `id`/`label`; first voice is default |
+| `CHATVOICE_TTS_VOICES` | JSON list of `id` and `label` entries. The web app merges compatible library voices for the channel and model, then uses the available library default or the first configured entry |
 
 Any nonempty independent field enables completeness checks. The resource ID is not required for `openai` or `qwen`; other required fields cannot be omitted. The Qwen path retains its `sk-sp` guard, which is not applied to other protocols. See [TTS examples and endpoint paths](tts-models.md).
 
