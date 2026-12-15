@@ -8,6 +8,7 @@ ChatVoice 是 ChatArch 的录音转写与会议工作区 Python 包，包含 Spe
 
 | 你要做什么 | 阅读入口 |
 | --- | --- |
+| 看哪些功能需要 GPU 或 API Key | [资源与依赖](https://arch.gh.wzhecnu.cn/ChatVoice/resources/) |
 | 安装并打开网页 | [快速上手](https://arch.gh.wzhecnu.cn/ChatVoice/quickstart/) |
 | 录音、整理摘要和继续完善纪要 | [网页使用](https://arch.gh.wzhecnu.cn/ChatVoice/web-guide/) |
 | 将摘要转为待办，继续对话修改并导出 | [Markdown Todo](https://arch.gh.wzhecnu.cn/ChatVoice/markdown-todo/) |
@@ -23,7 +24,7 @@ ChatVoice 是 ChatArch 的录音转写与会议工作区 Python 包，包含 Spe
 要求 Python 3.10 或更高版本，建议安装到独立虚拟环境。
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.0"
+python -m pip install "ChatVoice[web]==0.6.1"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
@@ -33,7 +34,7 @@ chatvoice serve app --dry-run --json
 
 ## 当前能力
 
-开发分支新增 **设置 → 语音识别后端**：同一网页可手动比较本地 FunASR、火山 Agent Plan 和豆包网页 ASR（实验），录音和导入共用选择。自动顺序为火山 Plan → 已配置的 HTTP ASR API → FunASR GPU → FunASR CPU，仅渠道级故障触发回退，坏输入不换渠道。豆包只供手动选择，无需账号 API Key，音频发送到豆包服务端，非官方协议可能失效。详见[网页使用](docs/web-guide.md)。该项随包含此改动的后续版本提供。
+在 **设置 → 语音识别后端** 中，同一网页可手动比较本地 FunASR、火山 Agent Plan 和豆包网页 ASR（实验），录音和导入共用选择。自动模式跳过已禁用的设备，其余通道依次为火山 Plan → 已配置的 HTTP ASR API → FunASR GPU → FunASR CPU，仅渠道级故障触发回退，坏输入不换渠道。豆包只供手动选择，无需账号 API Key，音频发送到豆包服务端，非官方协议可能失效。详见[网页使用](docs/web-guide.md)。该项随包含此改动的后续版本提供。
 
 - **会议记录**：空白会议开始前用按钮二选一：“纯识别”用后即弃原始音频且无回放；登录账号可选“录音+识别”，私有保留本次会议录音并回放。首次开始即永久锁定，结束后追加音频必须新建会议。
 - **录音导入**：登录后导入不超过 128 MiB 的已有音频；导入固定属于“录音+识别”，保留原文件并支持回放。超过 12 MiB 时顺序解码为 30 秒语音块复用当前 ASR 通道。

@@ -30,7 +30,7 @@ Move from speech to a clear next step. ChatVoice provides the Speakr web app, CL
     ---
     Separate ASR, text, TTS, realtime and voice-cloning requirements.
 
-    [Configuration](configuration.md) · [Deployment](deployment.md)
+    [Resources](resources.md) · [Configuration](configuration.md) · [Deployment](deployment.md)
 
 - :material-console: **Integrate applications**
 

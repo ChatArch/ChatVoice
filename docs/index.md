@@ -30,7 +30,7 @@
     ---
     分清 ASR、文本、TTS、实时语音和声音复刻的设置。
 
-    [配置参考](configuration.md) · [部署](deployment.md)
+    [资源与依赖](resources.md) · [配置参考](configuration.md) · [部署](deployment.md)
 
 - :material-console: **接入脚本或其他应用**
 

@@ -9,10 +9,24 @@
 | 自托管 ASR HTTP 服务 | GPU 与网页服务分离 | `CHATVOICE_ASR_API_URL` 指向实际转写接口 |
 | 同进程 FunASR | 已准备好本地模型环境 | 匹配 CUDA/PyTorch，启动预热，避免每请求重载 |
 
+## 让网页独立常驻
+
+先看[资源与依赖](resources.md)选择需要的功能。以下配置只作用于网页进程。登录、管理会议和播放已保存音频都无需 GPU。若要本机转写，另备适配 CPU 的 PyTorch、FunASR 及模型文件，第一次转写时再加载。
+
+
+```bash
+export CUDA_VISIBLE_DEVICES=-1
+export CHATVOICE_LOCAL_ASR_DEVICES=cpu
+export CHATVOICE_ASR_CHANNEL=funasr-cpu
+export CHATVOICE_ASR_PREWARM=0
+```
+
+转写若交给独立服务，可将上述设备与通道分别改为 `none` 和 `api-server`，在 ChatEnv 填写 `CHATVOICE_ASR_API_URL` 和按需设置的密钥。分别管理网页、转写服务、克隆工作台和合成引擎的进程。检查网页可用性后，再独立测试需要的推理通道。
+
 ## 安装和预检
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.0"
+python -m pip install "ChatVoice[web]==0.6.1"
 chatvoice paths --json
 chatvoice doctor --json
 chatvoice service plan --ensure-dirs --json

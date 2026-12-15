@@ -9,10 +9,24 @@ Choose a service shape first. ChatVoice ships a web server, not a system-service
 | Separate ASR HTTP service | Separate GPU and web runtime | Real endpoint in `CHATVOICE_ASR_API_URL` |
 | In-process FunASR | Prepared local model environment | Compatible CUDA/PyTorch, prewarm, no per-request reload |
 
+## Keep the web service running independently
+
+See [Resources](resources.md) for per-feature requirements. To keep meetings and audio accessible without a GPU, set the following in the web process only. Install CPU-compatible PyTorch, FunASR and the model files separately if you need local transcription. The first request loads the model.
+
+
+```bash
+export CUDA_VISIBLE_DEVICES=-1
+export CHATVOICE_LOCAL_ASR_DEVICES=cpu
+export CHATVOICE_ASR_CHANNEL=funasr-cpu
+export CHATVOICE_ASR_PREWARM=0
+```
+
+For a separate inference service, choose `none` and `api-server` instead, then configure `CHATVOICE_ASR_API_URL` and any required key in ChatEnv. Keep the ASR worker, clone workbench and TTS engines on separate service lifecycles. Check web availability and each inference path independently.
+
 ## Install and inspect
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.0"
+python -m pip install "ChatVoice[web]==0.6.1"
 chatvoice paths --json
 chatvoice doctor --json
 chatvoice service plan --ensure-dirs --json
