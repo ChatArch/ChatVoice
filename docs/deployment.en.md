@@ -7,7 +7,7 @@ Choose a service shape first. ChatVoice ships a web server, not a system-service
 | Foreground single process | Development and controlled trials | Stops when the terminal exits |
 | User-level systemd | Persistent Linux service | Durable virtual environment, data root and graceful shutdown |
 | Separate ASR HTTP service | Separate GPU and web runtime | Real endpoint in `CHATVOICE_ASR_API_URL` |
-| In-process FunASR | Prepared local model environment | Compatible CUDA/PyTorch, prewarm, no per-request reload |
+| In-process FunASR | Prepared local model environment | Install compatible PyTorch and FunASR builds. Only GPU mode needs CUDA. Prewarming is optional. |
 
 ## Keep the web service running independently
 

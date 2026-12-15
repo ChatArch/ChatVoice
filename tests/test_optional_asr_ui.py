@@ -62,6 +62,12 @@ async function page({saved, defaultId, actual, devices}) {
   assert.match(off.element('asr-route-status').textContent, /不可用/);
   assert.match(off.element('asr-health-status-list').innerHTML, /本地识别未启用/);
   assert.equal(off.run('canUseAsrSelection()'), false);
+  const respond = off.respond;
+  off.respond = async url => url.startsWith('/api/asr/health?')
+    ? json({actual:'volcengine-plan'}) : respond(url);
+  await off.run('refreshHeartbeat()');
+  assert.equal(off.run('canUseAsrSelection()'), true);
+  assert.ok(!off.requests.some(r => r.method === 'POST'));
   console.log('PASS');
 })().catch(e => {console.error(e); process.exitCode = 1});
 """

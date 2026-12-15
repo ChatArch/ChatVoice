@@ -7,7 +7,7 @@
 | 前台单进程 | 开发、受控体验 | 退出终端会停止服务 |
 | 用户级 systemd | Linux 长期运行 | 持久虚拟环境、明确数据目录、正常停止策略 |
 | 自托管 ASR HTTP 服务 | GPU 与网页服务分离 | `CHATVOICE_ASR_API_URL` 指向实际转写接口 |
-| 同进程 FunASR | 已准备好本地模型环境 | 匹配 CUDA/PyTorch，启动预热，避免每请求重载 |
+| 同进程 FunASR | 已准备好本地模型环境 | 安装匹配的 PyTorch 和 FunASR。仅 GPU 模式需要 CUDA，预热可选 |
 
 ## 让网页独立常驻
 

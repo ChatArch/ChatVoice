@@ -3074,6 +3074,10 @@
         const response = await fetch('/api/heartbeat', { cache: 'no-store' });
         const heartbeat = await response.json();
         renderAsrHealthStatus(heartbeat);
+        if (heartbeat.ok && !asrSelectionPending && selectedAsrRoute?.actual === null &&
+            selectedAsrRoute.selected === $('asr-channel').value) {
+          await refreshAsrRouteStatus();
+        }
         if (!heartbeat.ok && !quiet) showToast('识别服务 heartbeat 异常，请稍后重试');
         return heartbeat;
       } catch (error) {
