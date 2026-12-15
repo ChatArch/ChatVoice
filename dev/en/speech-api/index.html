@@ -430,6 +430,8 @@
       
         
       
+        
+      
     
     
     
@@ -490,6 +492,34 @@
     
   
     Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and Dependencies
   
 
     
@@ -1750,7 +1780,7 @@
 </table>
 <p>A timeout may not cancel GPU inference already in progress. Do not automatically retry in parallel or switch to another voice or paid provider.</p>
 <h2 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h2>
-<p>Install <code>ChatVoice[web]==0.6.0</code> or a newer release to use <code>/v1/voices</code>, <code>/v1/audio/speech</code> and the audio library. PyPI version 0.5.3 lacks these routes.</p>
+<p>Install <code>ChatVoice[web]==0.6.1</code> or a newer release to use <code>/v1/voices</code>, <code>/v1/audio/speech</code> and the audio library. PyPI version 0.5.3 lacks these routes.</p>
 <p>The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by <code>CHATVOICE_CLONE_LAB_URL</code>, using <code>CHATVOICE_CLONE_LAB_ORIGIN</code> and its managed models. Do not expose model ports or their internal credentials publicly.</p>
 <p>System voices reuse the independent TTS configuration and run only when selected explicitly. Configured capabilities in the catalog are not proof of a recent successful synthesis. Verify a real generation, returned voice/model metadata and complete audio decoding before declaring a backend ready.</p>
 <p>By default one worker enforces a shared per-account limit of 60 voice or clip reads per minute, six syntheses per minute, six registrations per hour and 30 deletions per hour. Each account may run only one synthesis or registration at a time. <code>CHATVOICE_SPEECH_CONCURRENCY</code> and <code>CHATVOICE_SPEECH_PER_MINUTE</code> change the speech limits, and <code>CHATVOICE_SPEECH_ACCOUNT_LIMITS</code> raises them for named accounts only (see <a href="../configuration/#runtime">configuration</a>); a registration still runs alone, never beside a synthesis of the same account. These limits also cover browser one-shot cloning and saved clip operations. Use a shared limiter before adding workers.</p>

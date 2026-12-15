@@ -85,6 +85,13 @@
         <xhtml:link rel="alternate" hreflang="en" href="https://arch.gh.wzhecnu.cn/ChatVoice/deven/recording-storage/"/>
     </url>
     <url>
+        <loc>https://arch.gh.wzhecnu.cn/ChatVoice/dev/resources/</loc>
+        <lastmod>2026-12-15</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh" href="https://arch.gh.wzhecnu.cn/ChatVoice/dev/resources/"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://arch.gh.wzhecnu.cn/ChatVoice/deven/resources/"/>
+    </url>
+    <url>
         <loc>https://arch.gh.wzhecnu.cn/ChatVoice/dev/runtime-layout/</loc>
         <lastmod>2026-12-15</lastmod>
         <changefreq>daily</changefreq>
@@ -230,6 +237,13 @@
         <changefreq>daily</changefreq>
         <xhtml:link rel="alternate" hreflang="en" href="https://arch.gh.wzhecnu.cn/ChatVoice/dev/en/recording-storage/"/>
         <xhtml:link rel="alternate" hreflang="zh" href="https://arch.gh.wzhecnu.cn/ChatVoice/devrecording-storage/"/>
+    </url>
+    <url>
+        <loc>https://arch.gh.wzhecnu.cn/ChatVoice/dev/en/resources/</loc>
+        <lastmod>2026-12-15</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://arch.gh.wzhecnu.cn/ChatVoice/dev/en/resources/"/>
+        <xhtml:link rel="alternate" hreflang="zh" href="https://arch.gh.wzhecnu.cn/ChatVoice/devresources/"/>
     </url>
     <url>
         <loc>https://arch.gh.wzhecnu.cn/ChatVoice/dev/en/runtime-layout/</loc>

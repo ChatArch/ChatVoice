@@ -430,6 +430,8 @@
       
         
       
+        
+      
     
     
     
@@ -490,6 +492,34 @@
     
   
     快速上手
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    资源与依赖
   
 
     
@@ -1576,7 +1606,7 @@
 
 
 <h1 id="_1">配置参考<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h1>
-<p>配置按能力选择，不必把所有功能都启用。以下字段以当前发布包的 <code>ChatVoiceConfig</code> 为准；密钥只保存在服务端 ChatEnv，页面只显示脱敏状态。</p>
+<p>先看<a href="../resources/">资源与依赖</a>，选择 CPU 转写、独立推理服务或只使用网页。以下字段以 <code>ChatVoiceConfig</code> 为准。请在服务端 ChatEnv 保存密钥，页面仅显示脱敏状态。</p>
 <table>
 <thead>
 <tr>
@@ -1734,6 +1764,11 @@
 <td>服务端初始偏好；可选 <code>auto</code>、<code>volcengine-plan</code>、<code>doubao-web</code>（实验）、<code>api-server</code>、<code>funasr-gpu</code>、<code>funasr-cpu</code>、<code>stub-local</code></td>
 </tr>
 <tr>
+<td><code>CHATVOICE_LOCAL_ASR_DEVICES</code></td>
+<td><code>cpu,gpu</code></td>
+<td>Web 允许的本地 FunASR 设备，可选 <code>cpu,gpu</code>、<code>cpu</code>、<code>gpu</code>、<code>none</code>。禁用的设备不参与手动或自动识别。外部渠道独立配置</td>
+</tr>
+<tr>
 <td><code>CHATVOICE_ASR_PLAN_TRANSPORT</code></td>
 <td><code>volcengine-ws</code></td>
 <td>Agent Plan 原生双向 WebSocket 协议；仅允许此值</td>
@@ -1776,7 +1811,7 @@
 <tr>
 <td><code>CHATVOICE_ASR_PREWARM</code></td>
 <td><code>1</code></td>
-<td>启动时预热当前本地 FunASR 通道</td>
+<td>启动时预热选中的本地 FunASR 渠道。<code>0</code> 表示按需加载。预热失败时网页仍可启动</td>
 </tr>
 <tr>
 <td><code>CHATVOICE_FUNASR_ALLOW_SUBPROCESS_WORKER</code></td>
@@ -1786,7 +1821,8 @@
 </tbody>
 </table>
 <p>本地 FunASR 还读取进程变量 <code>FUNASR_MODEL</code>（默认 <code>iic/SenseVoiceSmall</code>）和 <code>FUNASR_GPU_DEVICE</code>（默认 <code>cuda:0</code>）。它们不是当前 ChatEnv 类型中的字段。CPU 通道使用 CPU；GPU 通道需要匹配的 PyTorch/CUDA/FunASR 环境。<code>stub-local</code> 不是真实识别。</p>
-<p>自动模式仅在 Agent Plan 配置完整、用户音频许可开关已启用且健康缓存未处于失败退避时尝试云端；缺配置、未许可或最近失败时使用持久 FunASR GPU，不使用 stub 或按量入口。固定通道失败会直接报错。公开 <code>GET /api/asr/health</code> 只读缓存与配置；登录、带 CSRF 且许可开关已启用的 <code>POST /api/asr/health/probe</code> 有每账号限频和 8 秒截止时间，会发送合成静音。有效终止推理回执只证明功能/权益，不能证明真实语音识别质量；真实识别成功才会标记语音已验证。状态区分未知、健康、不可用与过期。生产使用前还需单独确认个人套餐在多用户服务中的供应商许可。</p>
+<p>自动模式依次尝试火山 Agent Plan、已配置的 HTTP ASR、已启用的 FunASR GPU 和 CPU。Agent Plan 需配置完整、允许处理用户音频且未处于失败退避期。自动模式跳过不可用渠道，也不会选用豆包网页或测试通道。无可用渠道时，自动转写返回 HTTP 503。固定渠道失败会直接报错。</p>
+<p>公开 <code>GET /api/asr/health</code> 只读缓存与配置；登录、带 CSRF 且许可开关已启用的 <code>POST /api/asr/health/probe</code> 有每账号限频和 8 秒截止时间，会发送合成静音。有效终止推理回执只证明功能/权益，不能证明真实语音识别质量；真实识别成功才会标记语音已验证。状态区分未知、健康、不可用与过期。生产使用前还需单独确认个人套餐在多用户服务中的供应商许可。</p>
 <h2 id="tts">系统语音合成<a class="headerlink" href="#tts" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1818,7 +1854,7 @@
 </tr>
 <tr>
 <td><code>CHATVOICE_TTS_VOICES</code></td>
-<td>JSON 音色列表，每项为 <code>id</code>、<code>label</code>；第一项为默认音色</td>
+<td>JSON 音色列表，每项含 <code>id</code>、<code>label</code>。网页合并同一渠道和模型可用的音色库条目，优先用库中可用的默认音色，否则用配置首项</td>
 </tr>
 </tbody>
 </table>

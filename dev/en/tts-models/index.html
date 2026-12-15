@@ -430,6 +430,8 @@
       
         
       
+        
+      
     
     
     
@@ -490,6 +492,34 @@
     
   
     Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and Dependencies
   
 
     
@@ -1488,7 +1518,7 @@
 
 
 <h1 id="speech-synthesis-backends">Speech Synthesis Backends<a class="headerlink" href="#speech-synthesis-backends" title="Permanent link">&para;</a></h1>
-<p>System TTS and the cloned voice share the voice-studio text composer but use separate backends. The server supplies the voice catalog; users select labels rather than entering IDs.</p>
+<p>System TTS reads text through a server-configured endpoint. The web app lists voices by channel. One-shot cloning from a reference uses self-hosted Qwen3-TTS. See <a href="../resources/">Resources and dependencies</a>.</p>
 <table>
 <thead>
 <tr>
@@ -1510,7 +1540,7 @@
 </tr>
 <tr>
 <td>Qwen WebSocket</td>
-<td><code>qwen-ws</code></td>
+<td><code>qwen</code></td>
 <td>Compatible endpoint, model entitlement and Plan credentials</td>
 </tr>
 </tbody>
@@ -1522,11 +1552,11 @@
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>CHATVOICE_TTS_MODEL=your-tts-model
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>CHATVOICE_TTS_VOICES='[{"id":"voice-id","label":"Default voice"}]'
 </code></pre></div>
-<p>Replace every placeholder. The voice catalog is a JSON array; its first entry is the default. Labels are displayed and IDs are sent to the provider.</p>
+<p>Replace every placeholder. The JSON voice catalog uses <code>label</code> for display and sends <code>id</code> to the provider. The web app merges compatible library voices for the channel and model. It chooses the library default when available or the first configured entry otherwise.</p>
 <h2 id="other-protocols">Other protocols<a class="headerlink" href="#other-protocols" title="Permanent link">&para;</a></h2>
-<p>Volcengine also requires <code>CHATVOICE_TTS_RESOURCE_ID</code>. <code>API_BASE</code> may contain the full <code>/api/v3/tts/unidirectional</code> path, or the adapter appends it. Model and resource ID are different settings.</p>
-<p>Qwen WebSocket uses its own compatible endpoint and credential policy. Do not apply that provider's key rules to unrelated protocols, or infer entitlement from model-list visibility.</p>
-<p>Any nonempty independent TTS setting enables explicit configuration; partial settings fail. Legacy compatibility is selected only when all independent fields are empty. Text-model credentials are never borrowed.</p>
+<p>Volcengine requires both <code>CHATVOICE_TTS_RESOURCE_ID</code> and <code>CHATVOICE_TTS_MODEL</code>. Set <code>CHATVOICE_TTS_API_BASE</code> to a versioned base such as <code>https://speech.example.com/api/v3</code>. The adapter appends <code>/tts/unidirectional</code>. The OpenAI-compatible adapter appends <code>/audio/speech</code> to its base.</p>
+<p>Qwen WebSocket needs the full <code>ws</code> or <code>wss</code> endpoint, an <code>sk-sp</code> credential and model entitlement. Other protocols use their own providers’ credential policies.</p>
+<p>Any nonempty independent TTS field enables completeness checks. Partial settings fail. With all independent fields empty, the default is the legacy Bailian Token Plan channel with <code>CHATVOICE_OPENAI_API_KEY</code>. Users can also select this channel explicitly when configured. Speech synthesis does not use independent notes or title credentials.</p>
 <h2 id="use-and-verify">Use and verify<a class="headerlink" href="#use-and-verify" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Open voice studio and select a configured system voice.</li>
