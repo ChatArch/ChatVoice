@@ -16,7 +16,23 @@ CHANNELS = {"auto", PLAN_CHANNEL, "doubao-web", "funasr-gpu", "funasr-cpu", "api
 # Automatic routing: API channels first, local models as the fallback.
 # Doubao web is experimental and manual-only; stub-local is a test channel.
 AUTO_ORDER = (PLAN_CHANNEL, "api-server", "funasr-gpu", "funasr-cpu")
+LOCAL_DEVICES = {"funasr-cpu": "cpu", "funasr-gpu": "gpu"}
 FAILURE_REASONS = {"configuration", "permission", "entitlement", "authentication", "quota", "network", "timeout", "protocol"}
+
+
+class AsrUnavailable(ValueError):
+    """No automatic channel is configured, permitted and out of backoff."""
+
+
+def local_asr_devices(raw: str | None) -> tuple[str, ...]:
+    """Fail closed on typos. An omitted setting retains both legacy devices."""
+    value = (raw or "cpu,gpu").strip().lower()
+    if value == "none":
+        return ()
+    devices = tuple(part.strip() for part in value.split(","))
+    if not set(devices) <= {"cpu", "gpu"} or len(set(devices)) != len(devices):
+        raise ValueError("CHATVOICE_LOCAL_ASR_DEVICES must be cpu,gpu, cpu, gpu or none")
+    return devices
 
 
 @dataclass(frozen=True)
@@ -55,7 +71,10 @@ class Route:
 
 class AsrRouter:
     def __init__(self, settings: PlanSettings, *, clock: Callable[[], float] = time.time,
-                 api_server_configured: bool = False, health: HealthBook | None = None) -> None:
+                 api_server_configured: bool = False, health: HealthBook | None = None,
+                 local_devices: tuple[str, ...] = ("cpu", "gpu"), default_channel: str = "auto") -> None:
+        self.default_channel = default_channel
+        self.local_devices = local_devices
         self.settings = settings
         self.clock = clock
         self.api_server_configured = api_server_configured
@@ -99,8 +118,17 @@ class AsrRouter:
         self.speech_verified = self.speech_verified or speech_verified
         self.health.record_ok(PLAN_CHANNEL)
 
+    def enabled(self, channel: str) -> bool:
+        return channel not in LOCAL_DEVICES or LOCAL_DEVICES[channel] in self.local_devices
+
+    def validate_channel(self, channel: str) -> None:
+        if channel not in CHANNELS:
+            raise ValueError("unknown ASR channel")
+        if not self.enabled(channel):
+            raise ValueError("当前服务未启用此本地识别通道，请重新选择")
+
     def auto_order(self) -> list[str]:
-        return list(AUTO_ORDER)
+        return [channel for channel in AUTO_ORDER if self.enabled(channel)]
 
     def _plan_skip_reason(self) -> str | None:
         if not self.settings.configured:
@@ -124,8 +152,7 @@ class AsrRouter:
 
     def resolve(self, preference: str | None) -> Route:
         selected = preference or "auto"
-        if selected not in CHANNELS:
-            raise ValueError("unknown ASR channel")
+        self.validate_channel(selected)
         if selected != "auto" and selected != PLAN_CHANNEL:
             return Route(selected, selected)
         plan_reason = self._plan_skip_reason()
@@ -135,11 +162,10 @@ class AsrRouter:
             return Route(selected, PLAN_CHANNEL)
         if not plan_reason:
             return Route("auto", PLAN_CHANNEL)
-        # The last local channel is always tried: there is nothing after it.
-        for channel in AUTO_ORDER[1:-1]:
+        for channel in self.auto_order()[1:]:
             if self._skip_reason(channel) is None:
                 return Route("auto", channel, plan_reason)
-        return Route("auto", AUTO_ORDER[-1], plan_reason)
+        raise AsrUnavailable("暂无可用的自动识别通道，请检查识别服务或在设置中选择通道")
 
     def channel_health(self, channel: str) -> dict[str, object]:
         """Display health: only a fresh real call counts as available."""
@@ -158,11 +184,14 @@ class AsrRouter:
         try:
             route = self.resolve(selected)
             actual, fallback = route.actual, route.fallback_reason
+        except AsrUnavailable:
+            actual, fallback = None, "unavailable"
         except ValueError:
-            actual, fallback = selected, self.reason or ("configuration" if not self.settings.configured else "permission")
+            actual, fallback = None, self._plan_skip_reason() if selected == PLAN_CHANNEL else "disabled"
         return {
+            "local_devices": list(self.local_devices),
             "selected": selected,
-            "default": "auto",
+            "default": self.default_channel,
             "actual": actual,
             "fallback_reason": fallback,
             "plan": {

@@ -45,13 +45,13 @@ from chatvoice.web.clone_upload import read_reference_form
 from chatvoice.audio_library import AudioLibrary
 from chatvoice.web.speech_routes import install_speech_routes, parse_speech_limits
 import dataclasses
-from chatvoice.asr_routing import AsrRouter, PlanSettings, PLAN_CHANNEL
+from chatvoice.asr_routing import AsrRouter, AsrUnavailable, PlanSettings, PLAN_CHANNEL, local_asr_devices
 from chatvoice.model_channels import CAPABILITIES, Channel, HealthBook, order_api_first, provider_from_host
 from chatvoice.volc_plan_asr import PlanError, PlanStream
 from chatvoice.doubao_web_asr import DOUBAO_CHANNEL, DoubaoError, DoubaoStream
 from chatvoice.copilot import context as copilot_context
 from chatvoice.copilot.materials import MaterialParseError, parse_material_bytes
-from chatvoice.config import ChatVoiceConfig
+from chatvoice.config import load_chatvoice_env_values as _load_chatvoice_env_values
 from chatvoice.paths import state_paths
 from chatlogin import AccessDenied, StoreFull
 from chatvoice.web.auth_adapter import AuthAdapter, initialize_chatvoice_managed_schema
@@ -67,33 +67,6 @@ except Exception:  # pragma: no cover
     websockets = None
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _load_chatvoice_env_values() -> dict[str, str]:
-    """Load the active ChatVoice ChatEnv profile plus process-env overrides."""
-
-    explicit_profile = "CHATVOICE_ENV_PROFILE" in os.environ
-    profile_name = os.getenv("CHATVOICE_ENV_PROFILE", "").strip()
-    if explicit_profile and not profile_name:
-        raise RuntimeError("CHATVOICE_ENV_PROFILE must name a nonempty profile")
-    try:
-        store = EnvStore(get_paths().envs_dir)
-        profile_values = store.load_profile(ChatVoiceConfig, profile_name) if profile_name else store.load_active(ChatVoiceConfig)
-        if explicit_profile and not profile_values:
-            raise ValueError("Profile is missing or empty")
-    except Exception:
-        if explicit_profile:
-            raise RuntimeError("CHATVOICE_ENV_PROFILE could not be loaded; refusing fallback") from None
-        profile_values = {}
-    ChatVoiceConfig.load_from_sources(env_values=profile_values)
-    loaded: dict[str, str] = {}
-    for field in ChatVoiceConfig.get_fields().values():
-        value = field.value
-        if value is not None:
-            value = str(value) if field.env_key.startswith('CHATVOICE_TTS_') else str(value).strip()
-            if value:
-                loaded[field.env_key] = value
-    return loaded
 
 
 _CHATVOICE_ENV = _load_chatvoice_env_values()
@@ -152,7 +125,8 @@ _ASR_ROUTER = AsrRouter(PlanSettings.from_mapping({
         "CHATVOICE_ASR_PLAN_TRANSPORT", "CHATVOICE_ASR_PLAN_BASE", "CHATVOICE_ASR_PLAN_API_KEY",
         "CHATVOICE_ASR_PLAN_MODEL", "CHATVOICE_ASR_PLAN_RESOURCE_ID", "CHATVOICE_ASR_PLAN_USER_AUDIO_ALLOWED",
     )
-}), api_server_configured=bool(ASR_API_URL), health=_CHANNEL_HEALTH)
+}), api_server_configured=bool(ASR_API_URL), health=_CHANNEL_HEALTH,
+    default_channel=DEFAULT_ASR_CHANNEL, local_devices=local_asr_devices(_env_value("CHATVOICE_LOCAL_ASR_DEVICES")))
 _ASR_PROBE_LOCK = threading.Lock()
 _ASR_PROBE_LAST: dict[str, float] = {}
 MEETING_NOTES_MODEL = _env_value("CHATVOICE_MEETING_NOTES_MODEL", "CHATVOICE_OPENAI_API_MODEL", default="qwen3.7-plus")
@@ -178,6 +152,14 @@ REALTIME_CHANNEL_ID = "realtime-token-plan"
 VOICECLONE_CHANNEL_ID = "voice-clone-qwen3"
 VOICECLONE_PROVIDER, VOICECLONE_MODEL = SPEECH_MODELS["qwen3-tts"]
 CLONE_LAB_CHANNEL_ID = "clone-lab"
+
+def _prewarm_channel() -> str | None:
+    for channel in ("funasr-gpu", "funasr-cpu"):
+        if DEFAULT_ASR_CHANNEL in {"auto", channel} and _ASR_ROUTER.enabled(channel):
+            return channel
+    return None
+
+
 ASR_CHANNELS: dict[str, dict[str, Any]] = {
     "auto": {"label": "自动（优先 Agent Plan）", "engine": "router", "status": "ready"},
     PLAN_CHANNEL: {"label": "火山 Agent Plan", "engine": "volcengine-ws", "status": "configured" if _ASR_ROUTER.settings.configured else "needs-config", "api_key_configured": bool(_ASR_ROUTER.settings.key), "user_audio_allowed": _ASR_ROUTER.settings.user_audio_allowed},
@@ -199,15 +181,15 @@ ASR_CHANNELS: dict[str, dict[str, Any]] = {
         "label": "FunASR GPU（CUDA PyTorch + SenseVoiceSmall）",
         "engine": "funasr",
         "device": FUNASR_GPU_DEVICE,
-        "status": "persistent-prewarm" if DEFAULT_ASR_CHANNEL in {"auto", "funasr-gpu"} and ASR_PREWARM else "persistent-required",
-        "notes": "真实 ASR 通道；生产要求 FunASR 在 ChatVoice 主服务进程内持久加载并启动预热。短命 subprocess worker 默认禁用。",
+        "status": "persistent-prewarm" if ASR_PREWARM and _prewarm_channel() == "funasr-gpu" else "on-demand",
+        "notes": "在本地 GPU 运行。可选择预热或首次识别时加载。",
     },
     "funasr-cpu": {
-        "label": "FunASR CPU（fallback / debug）",
+        "label": "FunASR CPU",
         "engine": "funasr",
         "device": "cpu",
-        "status": "fallback",
-        "notes": "仅作为 GPU 不可用时的显式 fallback，不再是默认通道。",
+        "status": "persistent-prewarm" if ASR_PREWARM and _prewarm_channel() == "funasr-cpu" else "on-demand",
+        "notes": "可独立用于本地 CPU 转写，也可用于自动回退。",
     },
     "stub-local": {
         "label": "本地合同通道（无模型，用于体验/回归）",
@@ -220,6 +202,8 @@ ASR_CHANNELS: dict[str, dict[str, Any]] = {
 
 app = FastAPI(title="ChatVoice", version=__version__)
 logger = logging.getLogger("chatvoice")
+ASR_CHANNELS = {key: value for key, value in ASR_CHANNELS.items() if _ASR_ROUTER.enabled(key)}
+_ASR_PREWARM_STATUS = "pending" if ASR_PREWARM else "disabled"
 _FUNASR_MODELS: dict[tuple[str, str], Any] = {}
 _FUNASR_MODEL_LOCKS: dict[tuple[str, str], threading.Lock] = {}
 _FUNASR_CACHE_LOCK = threading.Lock()
@@ -567,27 +551,43 @@ def _asr_health_summary() -> dict[str, Any]:
         recent = dict(_ASR_HEALTH)
     last_error_at = recent.get("last_error_at")
     last_success_at = recent.get("last_success_at")
+    routing = _ASR_ROUTER.status(DEFAULT_ASR_CHANNEL)
+    actual = routing["actual"]
+    device = {"funasr-cpu": "cpu", "funasr-gpu": FUNASR_GPU_DEVICE}.get(actual)
     if recent.get("inflight"):
         status = "processing"
+    elif actual is None or (actual == "api-server" and not ASR_API_URL):
+        status = "unavailable"
+    elif _ASR_PREWARM_STATUS == "failed" and not last_success_at:
+        status = "degraded"
     elif last_error_at and (not last_success_at or str(last_error_at) > str(last_success_at)):
         status = "degraded"
+    elif (actual != "stub-local" and f"{FUNASR_MODEL}@{device}" not in warm_models
+          and _ASR_ROUTER.channel_health(actual)["state"] != "available"):
+        status = "unverified"
     else:
         status = "ready"
     return {
         "status": status,
         "default_channel": DEFAULT_ASR_CHANNEL,
         "model": FUNASR_MODEL,
-        "device": FUNASR_GPU_DEVICE,
-        "funasr_model_warm": any(item.endswith("@" + FUNASR_GPU_DEVICE) for item in warm_models),
+        "local_devices": list(_ASR_ROUTER.local_devices),
+        "prewarm_status": _ASR_PREWARM_STATUS,
+        "device": device,
+        "funasr_model_warm": bool(warm_models),
         "warm_models": warm_models,
         "recent": recent,
         "channels": ASR_CHANNELS,
-        "routing": _ASR_ROUTER.status(DEFAULT_ASR_CHANNEL),
+        "routing": routing,
         "user_message": (
-            "ASR is currently processing audio. First GPU model warm-up can take about a minute."
+            "No eligible ASR channel. Check your selection or server configuration."
+            if status == "unavailable"
+            else "ASR is currently processing audio. The first model load can take about a minute."
             if status == "processing"
             else "ASR recently failed; check last_error_type/message."
             if status == "degraded"
+            else "An ASR route is configured but inference is not verified."
+            if status == "unverified"
             else "ASR is ready."
         ),
     }
@@ -851,7 +851,9 @@ def status(models: bool = True) -> JSONResponse:
 def heartbeat() -> JSONResponse:
     database = _database_health_summary()
     asr = _asr_health_summary()
-    ok = bool(database.get("ok")) and asr.get("status") in {"ready", "processing"}
+    # Optional inference channels have separate health. A provider outage must
+    # never take a healthy web process out of rotation.
+    ok = bool(database.get("ok"))
     return JSONResponse(
         {
             "ok": ok,
@@ -3198,15 +3200,20 @@ def _get_cached_funasr_model(model_name: str, device: str) -> tuple[Any, threadi
     """Load one in-process model per device and serialize inference on it."""
     key = (model_name, device)
     with _FUNASR_CACHE_LOCK:
-        model = _FUNASR_MODELS.get(key)
         model_lock = _FUNASR_MODEL_LOCKS.setdefault(key, threading.Lock())
+    # A cold model load can take minutes. Keep the global health/discovery
+    # lock free and serialize initialization and inference per model instead.
+    with model_lock:
+        with _FUNASR_CACHE_LOCK:
+            model = _FUNASR_MODELS.get(key)
         if model is None:
             from funasr import AutoModel  # type: ignore
 
             started = time.monotonic()
             logger.info("FunASR model loading model=%s device=%s", model_name, device)
             model = AutoModel(model=model_name, device=device, disable_update=True)
-            _FUNASR_MODELS[key] = model
+            with _FUNASR_CACHE_LOCK:
+                _FUNASR_MODELS[key] = model
             logger.info(
                 "FunASR model ready model=%s device=%s elapsed_ms=%d",
                 model_name,
@@ -3221,9 +3228,10 @@ def _prewarm_asr_if_configured() -> dict[str, Any]:
 
     if not ASR_PREWARM:
         return {"prewarmed": False, "reason": "CHATVOICE_ASR_PREWARM disabled"}
-    if DEFAULT_ASR_CHANNEL not in {"auto", "funasr-gpu", "funasr-cpu"}:
-        return {"prewarmed": False, "reason": f"channel={DEFAULT_ASR_CHANNEL}"}
-    device = FUNASR_GPU_DEVICE if DEFAULT_ASR_CHANNEL in {"auto", "funasr-gpu"} else "cpu"
+    channel = _prewarm_channel()
+    if channel is None:
+        return {"prewarmed": False, "reason": "no local channel selected"}
+    device = FUNASR_GPU_DEVICE if channel == "funasr-gpu" else "cpu"
     started = time.monotonic()
     _get_cached_funasr_model(FUNASR_MODEL, device)
     elapsed_ms = round((time.monotonic() - started) * 1000)
@@ -3233,17 +3241,23 @@ def _prewarm_asr_if_configured() -> dict[str, Any]:
 
 @app.on_event("startup")
 def _startup_prewarm_asr() -> None:
+    global _ASR_PREWARM_STATUS
     try:
         result = _prewarm_asr_if_configured()
+        _ASR_PREWARM_STATUS = "skipped" if ASR_PREWARM else "disabled"
         if result.get("prewarmed"):
+            _ASR_PREWARM_STATUS = "ready"
             logger.info("ASR persistent model prewarmed: %s", result)
     except Exception as exc:
-        logger.exception("ASR persistent model prewarm failed: %s", type(exc).__name__)
-        if DEFAULT_ASR_CHANNEL in {"auto", "funasr-gpu", "funasr-cpu"} and not ALLOW_FUNASR_SUBPROCESS_WORKER:
-            raise
+        _ASR_PREWARM_STATUS = "failed"
+        channel = _prewarm_channel()
+        if channel:
+            _ASR_ROUTER.mark_failure("unavailable", channel=channel)
+        logger.warning("Optional ASR prewarm failed: %s", type(exc).__name__)
 
 
 def _funasr_asr(audio_bytes: bytes, filename: str, channel: str, device: str) -> dict[str, Any]:
+    _ASR_ROUTER.validate_channel(channel)
     source_path = _write_upload_to_temp(audio_bytes, filename)
     try:
         wav_path = _convert_to_wav_if_needed(source_path)
@@ -3555,11 +3569,9 @@ def transcribe_audio_bytes(channel: str, audio_bytes: bytes, filename: str, corr
         raise ValueError("empty audio upload")
     if len(audio_bytes) > MAX_IMPORTED_AUDIO_BYTES:
         raise ValueError("audio upload exceeds 128 MiB limit")
-    if channel not in ASR_CHANNELS:
-        raise ValueError(f"unknown ASR channel: {channel}")
+    route = _ASR_ROUTER.resolve(channel)
     if len(audio_bytes) > ASR_SINGLE_REQUEST_BYTES:
         return _transcribe_large_audio(channel, audio_bytes, filename, correct)
-    route = _ASR_ROUTER.resolve(channel)
     actual = route.actual
     fallback_reason = route.fallback_reason
     tried: set[str] = set()
@@ -3628,8 +3640,7 @@ class AsrStreamSession:
 
     @staticmethod
     def _validate_channel(channel: str) -> str:
-        if channel not in ASR_CHANNELS:
-            raise ValueError("unknown ASR channel")
+        _ASR_ROUTER.validate_channel(channel)
         return channel
 
     @staticmethod
@@ -3801,7 +3812,7 @@ async def _send_asr_stream_result(client: WebSocket, session: AsrStreamSession, 
                 # Continue only forward: never replay a local revision through a
                 # recovered cloud channel, or retry experimental/manual routes.
                 following = [channel for channel in order[order.index(session.channel) + 1:]
-                             if channel == order[-1] or _ASR_ROUTER._skip_reason(channel) is None]
+                             if _ASR_ROUTER._skip_reason(channel) is None]
                 if not following:
                     raise
                 session.fallback_reason = session.fallback_reason or exc.reason
@@ -4046,7 +4057,11 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
         _record_asr_error(cloud_channel, exc)
         if is_plan and selected == "auto" and not accepted_text:
             # Next channel in the automatic order (API first, then local).
-            next_channel = _ASR_ROUTER.resolve("auto").actual
+            try:
+                next_channel = _ASR_ROUTER.resolve("auto").actual
+            except AsrUnavailable as missing:
+                await client.send_json({"demo_event": "asr.stream.error", "message": str(missing)})
+                return None
             local = AsrStreamSession(channel=next_channel, sample_rate=session.sample_rate,
                                      chunk_seconds=session.chunk_seconds, max_connection_seconds=session.max_connection_seconds)
             local.total_pcm_bytes = session.total_pcm_bytes + len(queued)
@@ -4087,10 +4102,14 @@ async def asr_stream(client: WebSocket) -> None:
     authenticated = _auth_row(client, required=False) is not None
     stream_mode = "account" if authenticated else "guest"
     max_connection_seconds = ACCOUNT_ASR_STREAM_SECONDS if authenticated else GUEST_ASR_STREAM_SECONDS
-    session = AsrStreamSession(max_connection_seconds=max_connection_seconds)
+    # Allow clients to select another enabled channel if the saved server
+    # default was disabled. Do not accept audio until they do so.
+    needs_choice = DEFAULT_ASR_CHANNEL not in ASR_CHANNELS
+    session = AsrStreamSession(channel="auto" if needs_choice else DEFAULT_ASR_CHANNEL,
+                               max_connection_seconds=max_connection_seconds)
     await client.send_json({
         "demo_event": "asr.stream.ready",
-        "channel": session.channel,
+        "channel": None if needs_choice else session.channel,
         "sample_rate": session.sample_rate,
         "chunk_seconds": session.chunk_seconds,
         "stream_mode": stream_mode,
@@ -4103,6 +4122,9 @@ async def asr_stream(client: WebSocket) -> None:
             if message.get("type") == "websocket.disconnect":
                 break
             if message.get("bytes") is not None:
+                if needs_choice:
+                    await _close_asr_stream_policy(client, "请先选择已启用的语音识别通道", 1008)
+                    break
                 try:
                     session.append_pcm16(message["bytes"])
                 except ValueError as exc:
@@ -4132,6 +4154,7 @@ async def asr_stream(client: WebSocket) -> None:
                         )
                         session.selected_channel = route.selected
                         session.fallback_reason = route.fallback_reason
+                        needs_choice = False
                     except (TypeError, ValueError) as exc:
                         await _close_asr_stream_policy(client, str(exc), 1008)
                         break
@@ -4158,6 +4181,9 @@ async def asr_stream(client: WebSocket) -> None:
                             break
                         session = replacement
                     continue
+                if needs_choice:
+                    await _close_asr_stream_policy(client, "请先选择已启用的语音识别通道", 1008)
+                    break
                 if msg_type == "asr.stream.append":
                     try:
                         session.append_base64_pcm16(str(payload.get("audio") or ""))
@@ -4254,7 +4280,7 @@ def _token_plan_ready() -> bool:
     return bool(key) and _is_token_plan_key(key)
 
 
-def _asr_model_channels(active_asr: str) -> list[Channel]:
+def _asr_model_channels(active_asr: str | None) -> list[Channel]:
     plan = _ASR_ROUTER.settings
     funasr_model = FUNASR_MODEL.rsplit("/", 1)[-1]
     with _FUNASR_CACHE_LOCK:
@@ -4273,6 +4299,7 @@ def _asr_model_channels(active_asr: str) -> list[Channel]:
         Channel(DOUBAO_CHANNEL, "asr", "api", "豆包网页", "豆包识别", "豆包网页", configured=True,
                 auto=False, experimental=True),
     ]
+    items = [item for item in items if _ASR_ROUTER.enabled(item.id)]
     for item in items:
         item.health = _ASR_ROUTER.channel_health(item.id)
         item.active = item.id == active_asr
@@ -4351,7 +4378,7 @@ def _text_model_channel(purpose: str) -> Channel:
 
 
 def _model_channels() -> dict[str, Any]:
-    active_asr = str(_ASR_ROUTER.status(DEFAULT_ASR_CHANNEL)["actual"])
+    active_asr = _ASR_ROUTER.status(DEFAULT_ASR_CHANNEL)["actual"]
     channels = _asr_model_channels(active_asr) + _tts_model_channels() + [
         _text_model_channel("notes"),
         _text_model_channel("title"),
@@ -4483,6 +4510,7 @@ def asr_channels(request: Request) -> JSONResponse:
     authenticated = _auth_row(request, required=False) is not None
     return JSONResponse({
         "default": DEFAULT_ASR_CHANNEL,
+        "local_devices": list(_ASR_ROUTER.local_devices),
         "channels": ASR_CHANNELS,
         "routing": _ASR_ROUTER.status(DEFAULT_ASR_CHANNEL),
         "stream_policy": {
@@ -4495,11 +4523,17 @@ def asr_channels(request: Request) -> JSONResponse:
     })
 
 
+def _require_asr_channel(channel: str) -> None:
+    try:
+        _ASR_ROUTER.validate_channel(channel)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
 @app.get("/api/asr/health")
 async def asr_health(selected: str = "auto") -> JSONResponse:
     """Read cached/configured status only; never contacts the upstream service."""
-    if selected not in ASR_CHANNELS:
-        raise HTTPException(status_code=400, detail="请选择有效的语音识别通道")
+    _require_asr_channel(selected)
     return JSONResponse(_ASR_ROUTER.status(selected))
 
 
@@ -4560,8 +4594,7 @@ async def import_meeting_audio(
     owner_id = auth["user_id"]
     record_id = _validated_record_key(meeting_id, "meeting id")
     token = _validated_record_key(import_token, "import token")
-    if channel not in ASR_CHANNELS:
-        raise HTTPException(status_code=400, detail="请选择有效的语音识别通道")
+    _require_asr_channel(channel)
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
         previous = connection.execute(
             "SELECT * FROM meeting_import_requests WHERE owner_id = ? AND import_token = ?",
@@ -4605,6 +4638,9 @@ async def import_meeting_audio(
                 asyncio.to_thread(recognize),
                 MEETING_IMPORT_TIMEOUT_SECONDS,
             )
+        except AsrUnavailable as exc:
+            _record_asr_error(channel, exc)
+            raise HTTPException(status_code=503, detail=str(exc)) from None
         except AudioProcessingCancelled:
             _record_asr_error(channel, RuntimeError("meeting audio import cancelled"))
             raise HTTPException(status_code=409, detail="导入已取消，未建立会议") from None
@@ -4721,11 +4757,15 @@ async def asr_upload(
     channel: str = Form(DEFAULT_ASR_CHANNEL),
     correct: bool = Form(True),
 ) -> JSONResponse:
+    _require_asr_channel(channel)
     started = time.monotonic()
     _record_asr_started(channel)
     try:
         audio_bytes = await file.read(MAX_IMPORTED_AUDIO_BYTES + 1)
         result = await asyncio.to_thread(transcribe_audio_bytes, channel, audio_bytes, file.filename or "audio.wav", correct)
+    except AsrUnavailable as exc:
+        _record_asr_error(channel, exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from None
     except ValueError as exc:
         _record_asr_error(channel, exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
