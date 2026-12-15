@@ -40,6 +40,7 @@ plugins:
             首页: Home
             开始使用: Getting Started
             快速上手: Quick Start
+            资源与依赖: Resources and Dependencies
             网页使用: Web Guide
             用户管理: User Management
             能力地图: Capability Map
@@ -89,6 +90,7 @@ nav:
   - 首页: index.md
   - 开始使用:
       - 快速上手: quickstart.md
+      - 资源与依赖: resources.md
       - 网页使用: web-guide.md
       - 用户管理: user-management.md
       - 能力地图: capability-map.md
