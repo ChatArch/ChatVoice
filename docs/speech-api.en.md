@@ -141,7 +141,7 @@ The API uses the existing Voice origin and account/token store. Self-hosted spee
 
 System voices reuse the independent TTS configuration and run only when selected explicitly. Configured capabilities in the catalog are not proof of a recent successful synthesis. Verify a real generation, returned voice/model metadata and complete audio decoding before declaring a backend ready.
 
-One worker enforces a shared per-account limit of 60 voice or clip reads per minute, six syntheses per minute, six registrations per hour and 30 deletions per hour. Each account may run only one synthesis or registration at a time. These limits also cover browser one-shot cloning and saved clip operations. Use a shared limiter before adding workers.
+By default one worker enforces a shared per-account limit of 60 voice or clip reads per minute, six syntheses per minute, six registrations per hour and 30 deletions per hour. Each account may run only one synthesis or registration at a time. `CHATVOICE_SPEECH_CONCURRENCY` and `CHATVOICE_SPEECH_PER_MINUTE` change the speech limits, and `CHATVOICE_SPEECH_ACCOUNT_LIMITS` raises them for named accounts only (see [configuration](configuration.en.md#runtime)); a registration still runs alone, never beside a synthesis of the same account. These limits also cover browser one-shot cloning and saved clip operations. Use a shared limiter before adding workers.
 
 Follow the [backup guide](runtime-layout.md#backup) to preserve registered references and saved clips with the account database. Code rollback must not overwrite users' saved voices, ratings or tokens. MP3 requires `ffmpeg`. Preserve the deployment's local/public ingress convention and correct public Host/HTTPS origin; do not redirect clients to an internal domain.
 

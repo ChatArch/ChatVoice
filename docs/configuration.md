@@ -112,6 +112,9 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | `CHATVOICE_CLONE_LAB_URL` | 空 | 一次性 Qwen3-TTS 和管理员工作台共用的实验室回环 HTTP 地址，须带端口，例如 `http://127.0.0.1:18189`。留空会停用这两个入口 |
 | `CHATVOICE_CLONE_LAB_ORIGIN` | 同 `CHATVOICE_PUBLIC_ORIGIN` | 实验室配置里登记的站点 origin（它只接受精确的 https origin） |
 | `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | 旧任务查询与清理的超时秒数 |
+| `CHATVOICE_SPEECH_CONCURRENCY` | `1` | 同一账号同时进行的合成数，1–16 |
+| `CHATVOICE_SPEECH_PER_MINUTE` | `6` | 同一账号每分钟可发起的合成数，1–600 |
+| `CHATVOICE_SPEECH_ACCOUNT_LIMITS` | 空 | 按账号名单独放宽合成额度的 JSON 对象，例如 `{"alice": {"concurrency": 4, "per_minute": 30}}`；缺省的键沿用上面两项。值不合法时服务拒绝启动 |
 | `CHATVOICE_HOME` | `$CHATARCH_HOME/chatvoice` 或 `~/.chatarch/chatvoice` | 运行根目录；为 CLI 和服务启动器设置进程环境覆盖 |
 | `CHATVOICE_SQLITE_PATH` | 运行根目录下 `data/meetings.sqlite3` | 显式 SQLite 路径；用进程环境统一账号命令与 Web 服务 |
 | `CHATVOICE_REALTIME_MODELS` | 空 | 逗号分隔的实时模型允许列表；仍须符合后端支持范围和使用权限 |

@@ -20,21 +20,85 @@ logger = logging.getLogger(__name__)
 LIBRARY_SWEEP_SECONDS = 3600
 
 
+SPEECH_LIMIT_KEYS = {"concurrency", "per_minute"}
+MAX_SPEECH_CONCURRENCY = 16
+MAX_SPEECH_PER_MINUTE = 600
+
+
+def _limit_int(value, name: str, maximum: int) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be an integer")
+    if isinstance(value, str):
+        value = value.strip()
+        if not value.isascii() or not value.isdigit():
+            raise ValueError(f"{name} must be an integer")
+        value = int(value)
+    if not isinstance(value, int) or not 1 <= value <= maximum:
+        raise ValueError(f"{name} must be an integer from 1 to {maximum}")
+    return value
+
+
+def parse_speech_limits(concurrency="1", per_minute="6", accounts="") -> dict:
+    """Validate speech limit settings; raise ValueError on any bad value.
+
+    ``accounts`` is empty or a JSON object keyed by account name, for example
+    ``{"alice": {"concurrency": 4, "per_minute": 30}}``. A missing key keeps the
+    default for that account.
+    """
+    default = (_limit_int(concurrency, "speech concurrency", MAX_SPEECH_CONCURRENCY),
+               _limit_int(per_minute, "speech per-minute limit", MAX_SPEECH_PER_MINUTE))
+    overrides = {}
+    raw = accounts.strip() if isinstance(accounts, str) else accounts
+    if raw:
+        try:
+            value = json.loads(raw) if isinstance(raw, str) else raw
+        except ValueError:
+            raise ValueError("speech account limits must be a JSON object") from None
+        if not isinstance(value, dict):
+            raise ValueError("speech account limits must be a JSON object")
+        for account, item in value.items():
+            if not isinstance(account, str) or not account.strip() or not isinstance(item, dict) or not item:
+                raise ValueError("each speech account limit needs an account name and an object")
+            if set(item) - SPEECH_LIMIT_KEYS:
+                raise ValueError(f"unsupported speech limit keys for {account}")
+            overrides[account] = (
+                _limit_int(item.get("concurrency", default[0]), f"{account} concurrency", MAX_SPEECH_CONCURRENCY),
+                _limit_int(item.get("per_minute", default[1]), f"{account} per-minute limit", MAX_SPEECH_PER_MINUTE),
+            )
+    return {"speech_concurrency": default[0], "speech_per_minute": default[1], "account_limits": overrides}
+
+
 class SpeechLimits:
     """Per-account limits shared by all of that account's tokens in this worker.
 
     Production uses one worker. Multiple workers require a shared limiter.
+    Speech defaults to one request in flight and six per minute per account;
+    ``account_limits`` maps an account name to its own ``(concurrency, per_minute)``.
+    A voice registration never overlaps another registration or a synthesis of
+    the same account.
     """
 
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.monotonic, *, speech_concurrency: int = 1, speech_per_minute: int = 6,
+                 account_limits: dict[str, tuple[int, int]] | None = None):
         self.clock = clock
         self.lock = threading.Lock()
         self.events: dict[tuple[str, str], deque] = {}
-        self.active: set[str] = set()
+        self.active: dict[str, int] = {}
+        self.creating: set[str] = set()
+        self.speech_default = (speech_concurrency, speech_per_minute)
+        self.account_limits = dict(account_limits or {})
+
+    def speech_limit(self, account: str | None) -> tuple[int, int]:
+        return self.account_limits.get(account, self.speech_default) if account else self.speech_default
 
     @contextmanager
-    def admit(self, owner: str, action: str):
-        maximum, window = {"read": (60, 60), "speech": (6, 60), "create": (6, 3600), "delete": (30, 3600)}[action]
+    def admit(self, owner: str, action: str, account: str | None = None):
+        concurrency = 1
+        if action == "speech":
+            concurrency, maximum = self.speech_limit(account)
+            window = 60
+        else:
+            maximum, window = {"read": (60, 60), "create": (6, 3600), "delete": (30, 3600)}[action]
         exclusive = action in {"speech", "create"}
         with self.lock:
             now = self.clock()
@@ -44,20 +108,29 @@ class SpeechLimits:
             events = self.events.setdefault((owner, action), deque())
             while events and events[0] <= now - window:
                 events.popleft()
-            if exclusive and owner in self.active:
+            running = self.active.get(owner, 0)
+            if exclusive and (owner in self.creating or running >= concurrency or (action == "create" and running)):
                 raise HTTPException(429, "another voice operation is in progress", headers={"Retry-After": "2"})
             if len(events) >= maximum:
                 retry = max(1, math.ceil(events[0] + window - now))
                 raise HTTPException(429, "voice API rate limit exceeded", headers={"Retry-After": str(retry)})
             events.append(now)
             if exclusive:
-                self.active.add(owner)
+                self.active[owner] = running + 1
+                if action == "create":
+                    self.creating.add(owner)
         try:
             yield
         finally:
             if exclusive:
                 with self.lock:
-                    self.active.discard(owner)
+                    left = self.active.get(owner, 1) - 1
+                    if left > 0:
+                        self.active[owner] = left
+                    else:
+                        self.active.pop(owner, None)
+                    if action == "create":
+                        self.creating.discard(owner)
 
 
 async def _body(request: Request, *, limit: int, allowed: set[str], required: set[str]) -> dict:
@@ -89,13 +162,20 @@ async def _body(request: Request, *, limit: int, allowed: set[str], required: se
     return value
 
 
-def install_speech_routes(app, *, authenticate, service_factory, library_factory, session_auth, require_csrf):
-    limits = SpeechLimits()
+def install_speech_routes(app, *, authenticate, service_factory, library_factory, session_auth, require_csrf,
+                          speech_concurrency: int = 1, speech_per_minute: int = 6,
+                          account_limits: dict[str, tuple[int, int]] | None = None):
+    limits = SpeechLimits(speech_concurrency=speech_concurrency, speech_per_minute=speech_per_minute,
+                          account_limits=account_limits)
     app.state.speech_limits = limits
 
-    def actor(request, scope):
+    def actor_row(request, scope):
         row = authenticate(request, scope=scope)
-        return str(row["owner_id"]), row["account_role"] in {"owner", "admin"}
+        account = row["account"] if "account" in row.keys() else None
+        return str(row["owner_id"]), row["account_role"] in {"owner", "admin"}, account
+
+    def actor(request, scope):
+        return actor_row(request, scope)[:2]
 
     def failure(exc: SpeechError):
         headers = {"Cache-Control": "no-store"}
@@ -207,8 +287,8 @@ def install_speech_routes(app, *, authenticate, service_factory, library_factory
 
     @app.post("/v1/audio/speech")
     async def speech(request: Request):
-        owner, rex_allowed = actor(request, "speech:generate")
-        with limits.admit(owner, "speech"):
+        owner, rex_allowed, account = actor_row(request, "speech:generate")
+        with limits.admit(owner, "speech", account):
             value = await _body(request, limit=32 * 1024, allowed={"input", "voice", "model", "response_format", "save"}, required={"input"})
             save = value.pop("save", False)
             headers = {}
