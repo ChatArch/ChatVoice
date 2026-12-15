@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://arch.gh.wzhecnu.cn/ChatVoice/en/web-guide/">
       
       
-        <link rel="prev" href="../quickstart/">
+        <link rel="prev" href="../resources/">
       
       
         <link rel="next" href="../user-management/">
@@ -432,6 +432,8 @@
       
         
       
+        
+      
     
     
     
@@ -495,6 +497,34 @@
     
   
     Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and Dependencies
   
 
     
@@ -1664,6 +1694,7 @@
 
 
 <h1 id="web-guide">Web Guide<a class="headerlink" href="#web-guide" title="Permanent link">&para;</a></h1>
+<p>When the web app is online, you can read and organize existing meetings. Transcription, AI notes, system voices and cloning each have their own <a href="../resources/">resource requirements</a>.</p>
 <p>voice is the unified speech web page, with four areas in the top bar: <strong>Recording &amp; transcription, Speech synthesis, Voice cloning and Voice library</strong> (录音转写 / 语音合成 / 声音克隆 / 音色库). Recording is a workbench: the meeting list on the left, the current meeting in the middle and the recorder at the bottom. Realtime conversation is under <strong>⋯ → Realtime conversation</strong>. Copilot is parked as an internal beta without a web entry. Transcript, notes, note editing and to-dos are views of the same meeting. Settings open from the right via <strong>⋯ → Settings</strong>; light, dark or system appearance is supported. The page opens on a home screen; a meeting opens only after <strong>New meeting</strong> or a click on a meeting in the list, and deleting the current meeting returns home.</p>
 <table>
 <thead>
@@ -1702,7 +1733,7 @@
 <tr>
 <td>Use private samples or compare platforms</td>
 <td>Voice cloning</td>
-<td>Administrators only. Platform credentials stay in page memory.</td>
+<td>Administrators and owners manage lab samples</td>
 </tr>
 <tr>
 <td>Choose a voice</td>
@@ -1729,19 +1760,19 @@
 <p>Account and guest data do not automatically migrate between modes. Sending audio/text for model processing is not the same as retaining an audio archive. See <a href="../recording-storage/">retention</a>.</p>
 <h2 id="recording">Record and transcribe<a class="headerlink" href="#recording" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Select Auto (API first, local fallback) or a fixed channel directly in <strong>Recording &amp; transcription → Recognition channel</strong>. The same dropdown is visible on the home screen and in meetings, without opening Settings first; choose the channel before starting a recording. A browser with no saved preference uses the server default <code>auto</code>; explicit choices persist in that browser. The page shows the actual recognition channel and any fallback reason. <strong>Settings → Speech recognition</strong> keeps a link back to channel selection and the health check. The Volcengine check requires sign-in and a manual click; refresh does not run one. Opening Settings rereads status every time; "unverified" only means no recent real call, not an expired subscription.</li>
+<li>Before recording, select Auto or a fixed channel in <strong>Recording &amp; transcription → Recognition channel</strong>. A browser without a saved preference uses the server’s initial selection. If the previous channel was disabled, confirm the suggested channel or choose another before recording or importing. The page shows the actual route and any fallback reason. <strong>Settings → Speech recognition</strong> links to the selector and the health check. Testing Volcengine requires sign-in and a manual click. Refreshing only reads status.</li>
 <li>A blank meeting defaults to <strong>transcript-only</strong>, discarding source audio without replay. Signed-in users may switch <strong>Keep recording</strong> (保留录音：开/关) on and off freely before start; when on, this meeting's audio is retained for replay. Starting a capture (or importing) locks the mode and the button shows "locked". Guests are recognition-only. Grant microphone access over HTTPS remotely.</li>
 <li>Pause and let the current recognition window commit; resuming continues the same meeting.</li>
 <li>Starting locks the mode permanently for this meeting. Finish and wait for the last recognition result; in recording-and-transcription, also wait for the audio-save confirmation before replay/download.</li>
 </ol>
-<p>Use the same dropdown on the recording page to select <strong>Volcengine recognition</strong>, <strong>local GPU</strong>, <strong>local CPU</strong> or <strong>Doubao web (experimental)</strong>; <strong>Recognition API</strong> also appears when an HTTP ASR endpoint is configured. Each recording or import uses the channel selected when that operation starts. Selection is locked while connecting, recording, paused, finishing or importing. Switch after completion, before starting another recording or import. The preference is stored only in this browser; it does not change another user's choice or the server default.</p>
+<p>You can select Volcengine recognition, experimental Doubao web, and any local GPU or CPU enabled by the server. <strong>Recognition API</strong> requires the administrator to configure the HTTP ASR endpoint. Channel selection stays locked for the duration of a recording or import. The preference is saved only in this browser.</p>
 <p>Doubao needs no account API key, but sends audio to Doubao's servers. It uses a normal web visitor and an unofficial speech protocol that may change or become unavailable; it does not guarantee low latency, long-term stability, timestamps or diarization. Recording audio is sent once per commit window, with explicit final-result and session-completion checks rather than cumulative replay. Merely opening Settings never probes Doubao or sends audio. Availability is established by the actual recognition request.</p>
-<p>Auto is always API first, local last: Volcengine recognition → Recognition API (when configured) → local FunASR GPU → local FunASR CPU; it never selects Doubao. A channel-level failure (missing configuration, authentication, quota, network, model that cannot load) skips that channel for a while; a bad audio file never triggers a channel switch. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through the next channel in that order. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel displays its failure reason and does not fall back to Auto or another channel. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.</p>
+<p>Auto tries authorized Volcengine recognition, configured Recognition API, enabled local FunASR GPU and enabled local FunASR CPU in order. It skips disabled devices and excludes Doubao web. External channels receive audio and may incur charges. A channel-level failure (missing configuration, authentication, quota, network, model that cannot load) skips that channel for a while; a bad audio file never triggers a channel switch. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through the next channel in that order. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel displays its failure reason and does not fall back to Auto or another channel. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.</p>
 <p>Edit or refresh the title, add tags, and open saved history. Copying a transcript does not export raw audio. Clearing, creating or deleting an active meeting interrupts recording resources; confirm that you intend to discard the active state.</p>
 <p>The mode cannot switch after starting or finishing. Recognition-only cannot gain audio later, and a recording-and-transcription meeting cannot become recognition-only. A further recording requires a new meeting; pause/resume stays in the same capture. Clearing audio does not unlock the mode; deleting a meeting removes its associated files. Only the owner can replay/download audio. Archives are limited to 128 MiB.</p>
 <h2 id="channels">Model channels<a class="headerlink" href="#channels" title="Permanent link">&para;</a></h2>
 <p><strong>Settings → Model channels</strong> lists every model integration: speech recognition, speech synthesis, notes, titles, realtime conversation and voice cloning. Each row shows the kind (API / local), provider and model, health, whether it takes part in automatic routing ("auto #N" or "manual only") and whether it is in effect.</p>
-<p>Health counts real calls only: <strong>available</strong> means a real call succeeded in the last 5 minutes; <strong>failed</strong> shows the last failure reason; older or never-called channels show <strong>unverified</strong>; missing configuration shows <strong>unconfigured</strong>. The list contains no secrets. See <a href="../api-access/#audio"><code>GET /api/channels</code></a>.</p>
+<p>For most channels, <strong>available</strong> means a call succeeded in the last 5 minutes. <strong>Failed</strong> shows the last failure reason, <strong>unconfigured</strong> means settings are missing, and <strong>unverified</strong> indicates no recent success. Volcengine recognition also supports a manual silence probe. Verify transcription quality separately with real speech. The list contains no secrets. See <a href="../api-access/#audio"><code>GET /api/channels</code></a>.</p>
 <h2 id="audio-import">Import existing audio<a class="headerlink" href="#audio-import" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Choose the recognition channel on the recording page, sign in, then use <strong>Import audio</strong> to select a local file. Import uses the channel selected when it starts and locks selection until completion. Guests see a login explanation rather than an import that silently drops the audio.</li>
@@ -1758,22 +1789,22 @@
 <h2 id="studio">Speech synthesis<a class="headerlink" href="#studio" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Choose a provider/model in the native <strong>Audio channel</strong> dropdown, then choose one of that channel's voices in <strong>Voice</strong>. Changing the channel updates its voice list and default; generation sends the selected channel/voice pair.</li>
-<li>The current Volcengine channel offers 12 voices and defaults to Yunzhou 2.0. The legacy Bailian Token Plan channel can also be selected explicitly when configured. Missing or unintegrated channels remain visible with a reason and generation is disabled; no other channel is silently substituted.</li>
+<li>Available voices and defaults depend on server settings and the installed voice library. Select the legacy Bailian Token Plan channel explicitly if configured. Missing or unsupported configurations disable generation and display a reason. Failures do not switch channels.</li>
 <li>Enter text, choose MP3/WAV, then generate, play or download. When signed in, check the save option before generating to keep the output for 30 days. Open <a href="../audio-library/">My works</a> to play, download or delete it. Saving is off by default.</li>
 </ol>
 <p><strong>Compare voices</strong> uses only voices from the current channel. Select up to 6 and press <strong>Generate comparison</strong>; the same text is synthesized in turn, with playback and download side by side. Switching channels clears previous comparison selections and results.</p>
 <p><strong>One-shot cloning with Qwen3-TTS</strong> is available to all signed-in accounts. Choose it under <strong>Audio channel</strong>, upload or record a 3–30 second reference and enter its exact transcript. Add the new text, confirm permission and generate a WAV. Changing the reference resets the transcript and consent. Saving the result does not enroll a personal voice. See <a href="../voice-cloning/">voice cloning</a>.</p>
 <h2 id="voice-clone">Voice cloning<a class="headerlink" href="#voice-clone" title="Permanent link">&para;</a></h2>
-<p>The voice cloning area is the former clone lab, now one area of voice with the same login and look. It is open to administrator accounts only (it holds the owner's own voice samples): guests see a sign-in prompt and ordinary accounts see an "administrators only" note. Its second-level navigation:</p>
+<p>Administrators and owners can use the same login to manage private samples and compare providers in <strong>Voice cloning</strong>. Other signed-in users can use one-shot cloning under <strong>Speech synthesis</strong>. The lab includes the following pages.</p>
 <ul>
-<li><strong>Overview</strong>, <strong>Platforms and models</strong>: 22 domestic cloud, international cloud and self-hosted options, each with overview, pricing, setup guide and integration pages.</li>
-<li><strong>Workbench</strong>: choose a platform, enter credentials, upload a reference, create a cloned voice, synthesize, rate, export records, compare in batch. Credentials stay in page memory, are cleared on reload and are never stored or logged. Every click really calls the chosen platform and may be billed.</li>
+<li><strong>Overview</strong> and <strong>Platforms and models</strong> describe cloud and self-hosted channels, pricing, setup and testing. The catalog depends on the connected lab.</li>
+<li><strong>Workbench</strong> lets you choose a platform, enter credentials, upload a reference, clone a voice, synthesize, rate, export records and compare batches. Calling an external platform sends the required material and may incur charges.</li>
 <li><strong>My voice samples</strong>: the owner's original-voice candidates with playback, keep/undecided/exclude, rating and notes (saved on the server), and "use as reference" into the workbench.</li>
 <li><strong>Comparison</strong>, <strong>Principles and guides</strong>, <strong>Connections and settings</strong>.</li>
 </ul>
 <p>The address bar remembers the current page (<code>/?area=clone&amp;path=/samples</code>); opening <code>/clone/...</code> directly lands inside the voice page. Without <code>CHATVOICE_CLONE_LAB_URL</code> the area says it is not connected.</p>
 <h2 id="voice-library">Voice library<a class="headerlink" href="#voice-library" title="Permanent link">&para;</a></h2>
-<p>The voice library holds the former TTS Lab samples: 4 engines, 32 voices, 3 clips each (poem, speech, story), 96 clips in total. The page keeps the TTS Lab layout: <strong>By source</strong> shows one panel per engine with a voice dropdown and the three clips side by side; <strong>All voices</strong> lines up all 32 voices on one text; <strong>Favorites</strong> shows starred voices (stored in this browser). Switch the text (all three / poem / speech / story); turning <strong>Volume alignment</strong> off plays the original files. Each clip downloads as preview MP3 and original; <strong>Download all samples</strong> is the whole zip. Volcengine voices show <strong>Use this voice</strong>, which opens speech synthesis with that voice selected; Kokoro, the IndexTTS references and Edge are <strong>listen only</strong>. Kokoro and Edge appear as "not integrated" in the model channel list.</p>
+<p>The voice library plays installed sample clips. <strong>By source</strong> lets you select an engine and voice. <strong>All voices</strong> compares readings of the same text. <strong>Favorites</strong> lists voices starred in this browser. Switch texts or turn <strong>Volume alignment</strong> off to hear the originals. Download preview MP3s, original files or a ZIP via <strong>Download all samples</strong>. For supported voices, <strong>Use this voice</strong> opens speech synthesis with the voice selected. <strong>Listen only</strong> samples are for comparison.</p>
 <p>The audio is not in the repository or the wheel. Deployment copies the release into <code>data/voice-library/</code> under the data root (each clip SHA256-checked); the page reads it through read-only routes with Range support.</p>
 <h2 id="realtime">Realtime conversation<a class="headerlink" href="#realtime" title="Permanent link">&para;</a></h2>
 <p>Choose an allowed model and voice, then start the conversation. Saved text can be reviewed and exported. The current realtime proxy targets Qwen audio interfaces, not arbitrary text models.</p>

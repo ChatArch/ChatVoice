@@ -430,6 +430,8 @@
       
         
       
+        
+      
     
     
     
@@ -490,6 +492,34 @@
     
   
     快速上手
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    资源与依赖
   
 
     
@@ -1004,7 +1034,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        安装和预检
+        让网页独立常驻
       
     </span>
   </a>
@@ -1015,7 +1045,7 @@
   <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        创建账号
+        安装和预检
       
     </span>
   </a>
@@ -1024,6 +1054,17 @@
       
         <li class="md-nav__item">
   <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        创建账号
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         前台启动
@@ -1045,7 +1086,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         上线验证与升级
@@ -1455,7 +1496,7 @@
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        安装和预检
+        让网页独立常驻
       
     </span>
   </a>
@@ -1466,7 +1507,7 @@
   <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        创建账号
+        安装和预检
       
     </span>
   </a>
@@ -1475,6 +1516,17 @@
       
         <li class="md-nav__item">
   <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        创建账号
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         前台启动
@@ -1496,7 +1548,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         上线验证与升级
@@ -1560,59 +1612,67 @@
 <tr>
 <td>同进程 FunASR</td>
 <td>已准备好本地模型环境</td>
-<td>匹配 CUDA/PyTorch，启动预热，避免每请求重载</td>
+<td>安装匹配的 PyTorch 和 FunASR。仅 GPU 模式需要 CUDA，预热可选</td>
 </tr>
 </tbody>
 </table>
-<h2 id="_2">安装和预检<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ChatVoice[web]==0.6.0"</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>chatvoice<span class="w"> </span>paths<span class="w"> </span>--json
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>chatvoice<span class="w"> </span>doctor<span class="w"> </span>--json
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>chatvoice<span class="w"> </span>service<span class="w"> </span>plan<span class="w"> </span>--ensure-dirs<span class="w"> </span>--json
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>chatvoice<span class="w"> </span>serve<span class="w"> </span>app<span class="w"> </span>--dry-run<span class="w"> </span>--json
+<h2 id="_2">让网页独立常驻<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<p>先看<a href="../resources/">资源与依赖</a>选择需要的功能。以下配置只作用于网页进程。登录、管理会议和播放已保存音频都无需 GPU。若要本机转写，另备适配 CPU 的 PyTorch、FunASR 及模型文件，第一次转写时再加载。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CUDA_VISIBLE_DEVICES</span><span class="o">=</span>-1
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATVOICE_LOCAL_ASR_DEVICES</span><span class="o">=</span>cpu
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATVOICE_ASR_CHANNEL</span><span class="o">=</span>funasr-cpu
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATVOICE_ASR_PREWARM</span><span class="o">=</span><span class="m">0</span>
+</code></pre></div>
+<p>转写若交给独立服务，可将上述设备与通道分别改为 <code>none</code> 和 <code>api-server</code>，在 ChatEnv 填写 <code>CHATVOICE_ASR_API_URL</code> 和按需设置的密钥。分别管理网页、转写服务、克隆工作台和合成引擎的进程。检查网页可用性后，再独立测试需要的推理通道。</p>
+<h2 id="_3">安装和预检<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ChatVoice[web]==0.6.1"</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chatvoice<span class="w"> </span>paths<span class="w"> </span>--json
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>chatvoice<span class="w"> </span>doctor<span class="w"> </span>--json
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>chatvoice<span class="w"> </span>service<span class="w"> </span>plan<span class="w"> </span>--ensure-dirs<span class="w"> </span>--json
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>chatvoice<span class="w"> </span>serve<span class="w"> </span>app<span class="w"> </span>--dry-run<span class="w"> </span>--json
 </code></pre></div>
 <p>代码安装在 Python 的 <code>site-packages</code>；运行数据默认写入 <code>~/.chatarch/chatvoice</code>。模型与密钥按<a href="../configuration/">配置参考</a>设置在服务端。摘要模型与标题模型使用各自的独立配置，Todo 复用纪要模型。</p>
 <p>如果覆盖路径，为账号管理命令和服务设置相同的进程环境：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATARCH_HOME</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.chatarch"</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATVOICE_HOME</span><span class="o">=</span><span class="s2">"</span><span class="nv">$CHATARCH_HOME</span><span class="s2">/chatvoice"</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATVOICE_SQLITE_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$CHATVOICE_HOME</span><span class="s2">/data/meetings.sqlite3"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATARCH_HOME</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/.chatarch"</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATVOICE_HOME</span><span class="o">=</span><span class="s2">"</span><span class="nv">$CHATARCH_HOME</span><span class="s2">/chatvoice"</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CHATVOICE_SQLITE_PATH</span><span class="o">=</span><span class="s2">"</span><span class="nv">$CHATVOICE_HOME</span><span class="s2">/data/meetings.sqlite3"</span>
 </code></pre></div>
-<h2 id="_3">创建账号<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<h2 id="_4">创建账号<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
 <p>先安全提供 <code>CHATVOICE_ACCOUNT_LOGIN</code>，再执行：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>chatvoice<span class="w"> </span>accounts<span class="w"> </span>add<span class="w"> </span>member@example.com<span class="w"> </span>--display-name<span class="w"> </span>成员<span class="w"> </span>--password-env<span class="w"> </span>CHATVOICE_ACCOUNT_LOGIN
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>chatvoice<span class="w"> </span>accounts<span class="w"> </span>list<span class="w"> </span>--json
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>chatvoice<span class="w"> </span>accounts<span class="w"> </span>add<span class="w"> </span>member@example.com<span class="w"> </span>--display-name<span class="w"> </span>成员<span class="w"> </span>--password-env<span class="w"> </span>CHATVOICE_ACCOUNT_LOGIN
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>chatvoice<span class="w"> </span>accounts<span class="w"> </span>list<span class="w"> </span>--json
 </code></pre></div>
 <p>自助注册关闭。已有账号、密码材料和会话由 ChatLogin 宿主适配层复用，不需要重新建用户库或重置密码。</p>
-<h2 id="_4">前台启动<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>chatvoice<span class="w"> </span>serve<span class="w"> </span>app<span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">18087</span><span class="w"> </span>--workers<span class="w"> </span><span class="m">1</span>
+<h2 id="_5">前台启动<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>chatvoice<span class="w"> </span>serve<span class="w"> </span>app<span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">18087</span><span class="w"> </span>--workers<span class="w"> </span><span class="m">1</span>
 </code></pre></div>
 <p>本机验证可用回环地址；远程用户使用实际部署的 HTTPS 入口。反向代理应转发 WebSocket，并避免缓冲纪要 SSE；不要把原始模型密钥发到网页。</p>
 <h2 id="systemd">用户级 systemd 示例<a class="headerlink" href="#systemd" title="Permanent link">&para;</a></h2>
 <p>先确认虚拟环境与数据目录存在。将以下薄入口保存为 <code>~/.config/systemd/user/chatvoice.service</code>；它不是由 <code>chatvoice service plan</code> 自动安装的。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">[Unit]</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="na">Description</span><span class="o">=</span><span class="s">ChatVoice Speakr</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="na">After</span><span class="o">=</span><span class="s">network-online.target</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">[Service]</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="na">Type</span><span class="o">=</span><span class="s">simple</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="na">WorkingDirectory</span><span class="o">=</span><span class="s">%h/.chatarch/chatvoice</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="na">Environment</span><span class="o">=</span><span class="s">CHATVOICE_HOME=%h/.chatarch/chatvoice</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="na">ExecStart</span><span class="o">=</span><span class="s">%h/.chatarch/chatvoice/.venv/bin/chatvoice serve app --host 127.0.0.1 --port 18087 --workers 1</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="na">Restart</span><span class="o">=</span><span class="s">on-failure</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="na">KillSignal</span><span class="o">=</span><span class="s">SIGINT</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="na">SendSIGKILL</span><span class="o">=</span><span class="s">no</span>
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="na">TimeoutStopSec</span><span class="o">=</span><span class="s">120</span>
-<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>
-<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="k">[Install]</span>
-<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="na">WantedBy</span><span class="o">=</span><span class="s">default.target</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">[Unit]</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="na">Description</span><span class="o">=</span><span class="s">ChatVoice Speakr</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="na">After</span><span class="o">=</span><span class="s">network-online.target</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="k">[Service]</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="na">Type</span><span class="o">=</span><span class="s">simple</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="na">WorkingDirectory</span><span class="o">=</span><span class="s">%h/.chatarch/chatvoice</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="na">Environment</span><span class="o">=</span><span class="s">CHATVOICE_HOME=%h/.chatarch/chatvoice</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="na">ExecStart</span><span class="o">=</span><span class="s">%h/.chatarch/chatvoice/.venv/bin/chatvoice serve app --host 127.0.0.1 --port 18087 --workers 1</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="na">Restart</span><span class="o">=</span><span class="s">on-failure</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="na">KillSignal</span><span class="o">=</span><span class="s">SIGINT</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="na">SendSIGKILL</span><span class="o">=</span><span class="s">no</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="na">TimeoutStopSec</span><span class="o">=</span><span class="s">120</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="k">[Install]</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="na">WantedBy</span><span class="o">=</span><span class="s">default.target</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>systemctl<span class="w"> </span>--user<span class="w"> </span>daemon-reload
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>systemctl<span class="w"> </span>--user<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>chatvoice.service
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>systemctl<span class="w"> </span>--user<span class="w"> </span>status<span class="w"> </span>chatvoice.service
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>journalctl<span class="w"> </span>--user<span class="w"> </span>-u<span class="w"> </span>chatvoice.service<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span><span class="w"> </span>--no-pager
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>systemctl<span class="w"> </span>--user<span class="w"> </span>daemon-reload
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>systemctl<span class="w"> </span>--user<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>chatvoice.service
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>systemctl<span class="w"> </span>--user<span class="w"> </span>status<span class="w"> </span>chatvoice.service
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>journalctl<span class="w"> </span>--user<span class="w"> </span>-u<span class="w"> </span>chatvoice.service<span class="w"> </span>-n<span class="w"> </span><span class="m">100</span><span class="w"> </span>--no-pager
 </code></pre></div>
 <p>按主机政策确认退出登录后的用户服务生命周期。代理、<code>ffmpeg</code> 和模型依赖也必须在服务的实际运行环境可用；交互式终端可用不代表 systemd 自动继承它们。</p>
-<h2 id="_5">上线验证与升级<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<h2 id="_6">上线验证与升级<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
 <ol>
 <li>读取 <code>/api/heartbeat</code> 的版本、<code>database.ok</code> 和 ASR 状态。</li>
 <li>用短合成内容分别验证真实 ASR、摘要、标题、Todo、TTS；未启用的可选能力应明确记录。</li>

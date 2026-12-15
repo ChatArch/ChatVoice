@@ -430,6 +430,8 @@
       
         
       
+        
+      
     
     
     
@@ -490,6 +492,34 @@
     
   
     Quick Start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../resources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resources and Dependencies
   
 
     
@@ -1576,7 +1606,7 @@
 
 
 <h1 id="configuration-reference">Configuration Reference<a class="headerlink" href="#configuration-reference" title="Permanent link">&para;</a></h1>
-<p>Enable only the capabilities you need. This reference follows the released <code>ChatVoiceConfig</code> schema. Keep credentials in server-side ChatEnv; the browser receives sanitized readiness only.</p>
+<p>See <a href="../resources/">Resources and dependencies</a> to choose CPU transcription, dedicated inference or web-only operation. This reference follows <code>ChatVoiceConfig</code>. Keep credentials in server-side ChatEnv. The browser receives sanitized readiness only.</p>
 <table>
 <thead>
 <tr>
@@ -1734,6 +1764,11 @@
 <td>Initial server preference: <code>auto</code>, <code>volcengine-plan</code>, experimental <code>doubao-web</code>, <code>api-server</code>, <code>funasr-gpu</code>, <code>funasr-cpu</code> or <code>stub-local</code></td>
 </tr>
 <tr>
+<td><code>CHATVOICE_LOCAL_ASR_DEVICES</code></td>
+<td><code>cpu,gpu</code></td>
+<td>Local FunASR devices allowed in the web process. Choose <code>cpu,gpu</code>, <code>cpu</code>, <code>gpu</code> or <code>none</code>. Disabled devices are unavailable for manual and automatic recognition. External channels have separate settings</td>
+</tr>
+<tr>
 <td><code>CHATVOICE_ASR_PLAN_TRANSPORT</code></td>
 <td><code>volcengine-ws</code></td>
 <td>Native bidirectional Agent Plan WebSocket transport; only this value is accepted</td>
@@ -1776,7 +1811,7 @@
 <tr>
 <td><code>CHATVOICE_ASR_PREWARM</code></td>
 <td><code>1</code></td>
-<td>Prewarm the selected persistent local FunASR channel</td>
+<td>Prewarm the selected local FunASR channel at startup. Use <code>0</code> to load on demand. The web app can start even if prewarming fails</td>
 </tr>
 <tr>
 <td><code>CHATVOICE_FUNASR_ALLOW_SUBPROCESS_WORKER</code></td>
@@ -1786,7 +1821,8 @@
 </tbody>
 </table>
 <p>Local FunASR also reads process variables <code>FUNASR_MODEL</code> (default <code>iic/SenseVoiceSmall</code>) and <code>FUNASR_GPU_DEVICE</code> (default <code>cuda:0</code>). They are not fields in the current typed ChatEnv schema. CPU uses the CPU; GPU requires compatible PyTorch/CUDA/FunASR dependencies. The stub channel is not real recognition.</p>
-<p>Auto tries Agent Plan only when its configuration is complete, user-audio permission is enabled, and cached health is outside failure backoff. Otherwise it uses the persistent FunASR GPU, never a stub or usage-billed endpoint. A fixed channel reports its own failure. Public <code>GET /api/asr/health</code> reads cached/configuration state only. Signed-in, CSRF-protected <code>POST /api/asr/health/probe</code> also requires the permission switch, is rate limited and has an 8-second deadline; it sends synthetic silence. A valid terminal inference response verifies function/entitlement only, while successful real recognition separately verifies speech. Status distinguishes unknown, healthy, unavailable and stale. Confirm provider permission for using a personal Plan in a multi-user service before production use.</p>
+<p>Auto tries Volcengine Agent Plan, configured HTTP ASR, enabled FunASR GPU and enabled FunASR CPU in order. Agent Plan needs complete configuration, user-audio permission and no active failure backoff. Auto skips unavailable channels and excludes Doubao web and the test stub. Automatic transcription returns HTTP 503 if no channel is available. A fixed channel reports its own failure.</p>
+<p>Public <code>GET /api/asr/health</code> reads cached/configuration state only. Signed-in, CSRF-protected <code>POST /api/asr/health/probe</code> also requires the permission switch, is rate limited and has an 8-second deadline; it sends synthetic silence. A valid terminal inference response verifies function/entitlement only, while successful real recognition separately verifies speech. Status distinguishes unknown, healthy, unavailable and stale. Confirm provider permission for using a personal Plan in a multi-user service before production use.</p>
 <h2 id="tts">System TTS<a class="headerlink" href="#tts" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1818,7 +1854,7 @@
 </tr>
 <tr>
 <td><code>CHATVOICE_TTS_VOICES</code></td>
-<td>JSON list of <code>id</code>/<code>label</code>; first voice is default</td>
+<td>JSON list of <code>id</code> and <code>label</code> entries. The web app merges compatible library voices for the channel and model, then uses the available library default or the first configured entry</td>
 </tr>
 </tbody>
 </table>
