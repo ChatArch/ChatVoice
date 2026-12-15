@@ -1854,6 +1854,21 @@
 <td>Legacy job status and cleanup timeout in seconds</td>
 </tr>
 <tr>
+<td><code>CHATVOICE_SPEECH_CONCURRENCY</code></td>
+<td><code>1</code></td>
+<td>Syntheses one account may run at the same time, 1–16</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_SPEECH_PER_MINUTE</code></td>
+<td><code>6</code></td>
+<td>Syntheses one account may start per minute, 1–600</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_SPEECH_ACCOUNT_LIMITS</code></td>
+<td>Empty</td>
+<td>JSON object that raises the speech limits for named accounts, such as <code>{"alice": {"concurrency": 4, "per_minute": 30}}</code>; a missing key keeps the setting above. An invalid value stops the service from starting</td>
+</tr>
+<tr>
 <td><code>CHATVOICE_HOME</code></td>
 <td><code>$CHATARCH_HOME/chatvoice</code> or <code>~/.chatarch/chatvoice</code></td>
 <td>Runtime root; provide a process override consistently for CLI and service launcher</td>

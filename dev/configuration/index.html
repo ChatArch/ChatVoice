@@ -1854,6 +1854,21 @@
 <td>旧任务查询与清理的超时秒数</td>
 </tr>
 <tr>
+<td><code>CHATVOICE_SPEECH_CONCURRENCY</code></td>
+<td><code>1</code></td>
+<td>同一账号同时进行的合成数，1–16</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_SPEECH_PER_MINUTE</code></td>
+<td><code>6</code></td>
+<td>同一账号每分钟可发起的合成数，1–600</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_SPEECH_ACCOUNT_LIMITS</code></td>
+<td>空</td>
+<td>按账号名单独放宽合成额度的 JSON 对象，例如 <code>{"alice": {"concurrency": 4, "per_minute": 30}}</code>；缺省的键沿用上面两项。值不合法时服务拒绝启动</td>
+</tr>
+<tr>
 <td><code>CHATVOICE_HOME</code></td>
 <td><code>$CHATARCH_HOME/chatvoice</code> 或 <code>~/.chatarch/chatvoice</code></td>
 <td>运行根目录；为 CLI 和服务启动器设置进程环境覆盖</td>
