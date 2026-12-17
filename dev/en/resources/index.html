@@ -648,6 +648,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#optional-teochew-speech" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional Teochew speech
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1570,6 +1581,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#optional-teochew-speech" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional Teochew speech
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1717,6 +1739,10 @@
 <li>To verify CPU recognition, select <strong>local CPU</strong> and test with a short, authorized recording. Confirm <code>funasr-cpu</code> handled it and compare the transcript with the recording. This loads the CPU model.</li>
 <li><code>GET /api/audio/channels</code> lists voices. <code>GET /api/voice-clone/status</code> and <code>GET /api/clone-lab/status</code> only describe configuration or access. Check the chosen backend and, when permitted to use its resources, generate and listen to a short clip.</li>
 </ol>
+<h2 id="optional-teochew-speech">Optional Teochew speech<a class="headerlink" href="#optional-teochew-speech" title="Permanent link">&para;</a></h2>
+<p>Choose literary reading for scripts or colloquial speech for conversation. Try short sentences first. Colloquial mode rewrites a limited vocabulary. Check local names and tone changes by ear. Each request accepts up to 100 characters. Download the WAV or opt in to saving it to your private library.</p>
+<p>Set <code>CHATVOICE_TEOREAD_OWNER_ID</code> to the authorized account ID and <code>CHATVOICE_TEOREAD_SOCKET</code> to the absolute path of a private Unix socket. The mode is hidden for other accounts and when the socket is absent. The separate worker keeps the reference voice. It receives <code>POST /synthesize</code> with JSON fields <code>text</code> and <code>mode</code> (<code>literary</code> or <code>colloquial</code>) and returns PCM16 WAV with Content-Length. No automatic cloud fallback is used.</p>
+<p><a href="https://huggingface.co/Joshlabsapp/TeoRead-TTS">潮读 TeoRead TTS by Joshua</a> · <a href="https://www.askbible.me">www.askbible.me</a> · God is love. Weights and voice samples are separate. See the <a href="https://huggingface.co/Joshlabsapp/TeoRead-TTS/blob/main/LICENSE.md">license</a> for noncommercial use, attribution and religious-use restrictions. Credit published audio with “Voice by TeoRead TTS”.</p>
 
 
 

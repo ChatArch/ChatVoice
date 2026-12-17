@@ -1784,7 +1784,7 @@
 </table>
 <p>超时不一定能撤销已开始的 GPU 推理。客户端不要自动并发重试，不要在失败后悄悄切换音色或收费后端。</p>
 <h2 id="_5">部署者接入<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
-<p>使用 <code>ChatVoice[web]==0.6.1</code> 或更新版本即可使用 <code>/v1/voices</code>、<code>/v1/audio/speech</code> 和成品库。PyPI 的 0.5.3 版本不含这些接口。</p>
+<p>使用 <code>ChatVoice[web]==0.6.2</code> 或更新版本即可使用 <code>/v1/voices</code>、<code>/v1/audio/speech</code> 和成品库。PyPI 的 0.5.3 版本不含这些接口。</p>
 <p>网页登录和 API Token 使用同一账号库；<code>/v1/*</code> 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 <code>CHATVOICE_CLONE_LAB_URL</code> 指定的回环实验室服务，沿用 <code>CHATVOICE_CLONE_LAB_ORIGIN</code> 与受管模型配置。模型服务和它们的内部 Token 不对外开放。</p>
 <p>系统音色复用已有的独立 TTS 配置，只有明确选择系统音色时才调用相应服务。音色列表包含已配置的能力，并不等于所有模型刚刚通过真实合成探测；上线仍要真实生成、核对模型/音色响应头并完整解码音频。</p>
 <p>单进程内按账号共享额度。默认每分钟读取音色或成品合计 60 次、合成 6 次，每小时注册 6 次、删除 30 次。默认同一账号同时只能进行一次合成或注册。合成的并发数和每分钟次数可用 <code>CHATVOICE_SPEECH_CONCURRENCY</code>、<code>CHATVOICE_SPEECH_PER_MINUTE</code> 调整，也可用 <code>CHATVOICE_SPEECH_ACCOUNT_LIMITS</code> 只为指定账号放宽（见<a href="../configuration/#runtime">配置</a>）；注册始终独占，不与同账号的合成并行。网页的一次性克隆和成品读取、删除也计入相应额度。多 worker 部署前须引入共享限流器。</p>

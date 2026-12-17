@@ -648,6 +648,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        潮汕话合成（可选）
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1570,6 +1581,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        潮汕话合成（可选）
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1717,6 +1739,10 @@
 <li>若要验证本地 CPU，固定选择 <strong>本地 CPU</strong>，用一段有权处理的短音频测试。核对实际渠道为 <code>funasr-cpu</code>，并听读比对转写内容。此操作会加载 CPU 模型。</li>
 <li><code>GET /api/audio/channels</code> 可查音色。<code>GET /api/voice-clone/status</code> 和 <code>GET /api/clone-lab/status</code> 只反映接入配置或访问权限。实际合成还要检查所选后端的运行状态，在允许使用相应资源时生成并试听一段短音频。</li>
 </ol>
+<h2 id="_5">潮汕话合成（可选）<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<p>在 <strong>语音合成 → 潮汕话</strong> 中，文读适合照稿朗读，口语适合日常对话。先用一两句短句试听。口语模式只替换部分常见词，地名、多音字和变调仍需听校。每次最多 100 字，可下载 WAV 或选择保存到「我的作品」。</p>
+<p>管理员将 <code>CHATVOICE_TEOREAD_OWNER_ID</code> 设为获授权账号的固定 ID，将 <code>CHATVOICE_TEOREAD_SOCKET</code> 设为同机私有 Unix 套接字的绝对路径。缺少配置、套接字或账号不匹配时不显示入口。Web 只向该套接字发送 <code>POST /synthesize</code>，JSON 字段为 <code>text</code> 和 <code>mode</code>（<code>literary</code> 或 <code>colloquial</code>），要求返回带 Content-Length 的 PCM16 WAV。参考音由独立服务保管。停用后不切换到云端，也不影响转写。</p>
+<p><a href="https://huggingface.co/Joshlabsapp/TeoRead-TTS">潮读 TeoRead TTS by Joshua</a> · <a href="https://www.askbible.me">www.askbible.me</a> · God is love。软件包不附带权重和参考音。请遵守<a href="https://huggingface.co/Joshlabsapp/TeoRead-TTS/blob/main/LICENSE.md">上游许可</a>，限非商业使用，宗教用途仅限基督教会，发布音频时注明「由 TeoRead TTS 合成」。</p>
 
 
 
