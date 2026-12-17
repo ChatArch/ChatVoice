@@ -112,6 +112,8 @@ Any nonempty independent field enables completeness checks. The resource ID is n
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `CHATVOICE_VOICECLONE_URL` | Empty | Optional legacy endpoint for administrators to inspect and remove old IndexTTS jobs |
+| `CHATVOICE_TEOREAD_OWNER_ID` | Empty | Account ID permitted to use the private TeoRead voice. A display name will not work. |
+| `CHATVOICE_TEOREAD_SOCKET` | Empty | Absolute path to the private Unix socket. Requires the owner ID. See [Teochew synthesis](resources.md). |
 | `CHATVOICE_CLONE_LAB_URL` | Empty | Shared lab for one-shot Qwen3-TTS and the administrator workbench. Use loopback HTTP with a port such as `http://127.0.0.1:18189`. Leaving it empty disables both. |
 | `CHATVOICE_CLONE_LAB_ORIGIN` | Same as `CHATVOICE_PUBLIC_ORIGIN` | The site origin registered in the lab (it accepts exact https origins only) |
 | `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | Legacy job status and cleanup timeout in seconds |
