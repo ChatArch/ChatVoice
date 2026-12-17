@@ -449,7 +449,19 @@
     .clone-progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
     .clone-help { margin: 8px 0 0; color: var(--text-3); font-size: 12.5px; }
     .studio-text-wrap { position: relative; margin-top: 14px; }
-    #tts-text { width: 100%; min-height: 150px; padding: 12px 14px 28px; resize: vertical; font-size: 15px; line-height: 1.7; }
+    #tts-text, #teoread-text { width: 100%; min-height: 150px; padding: 12px 14px 28px; resize: vertical; font-size: 15px; line-height: 1.7; }
+    .studio-composer .segmented button { min-height: 34px; }
+    .teoread-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .teoread-options strong { font-size: 14px; }
+    .teoread-options small { margin-left: 8px; color: var(--text-3); }
+    #teoread-hint, .teoread-credit { margin: 8px 0 0; color: var(--text-2); font-size: 12.5px; }
+    #teoread-panel .studio-text-wrap { margin-top: 5px; }
+    #teoread-example { min-height: 32px; }
+    #teoread-panel .studio-label { margin: 8px 0 0; font-weight: 600; }
+    .teoread-credit summary { cursor: pointer; }
+    .teoread-credit summary span { color: var(--accent-text); }
+    .teoread-credit p { margin: 6px 0; }
+    .teoread-credit a { text-underline-offset: 3px; }
     .studio-count { position: absolute; right: 12px; bottom: 8px; color: var(--text-3); font-size: 12px; }
     .studio-footer { display: flex; justify-content: flex-end; margin-top: 12px; }
     .primary-studio-button { height: 40px; padding: 0 20px; border: 0; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-weight: 650; }
@@ -1132,55 +1144,90 @@
         <div>
           <p class="studio-kicker">语音合成</p>
           <h1>语音合成</h1>
-          <p>选渠道和音色，输入文字，生成后试听或下载。</p>
+          <p id="studio-description">选渠道和音色，输入文字，生成后试听或下载。</p>
         </div>
         <span class="studio-model-badge" id="tts-model-badge">TTS</span>
       </header>
 
       <div class="studio-grid">
         <section class="studio-card studio-composer" aria-labelledby="tts-composer-title">
-          <header class="studio-card-header"><h2 id="tts-composer-title">生成</h2><span class="studio-step">01</span></header>
-
-          <div class="studio-selectors">
-            <div class="studio-select-field">
-              <label for="audio-channel">音频渠道</label>
-              <select id="audio-channel" aria-describedby="audio-channel-status"><option value="">正在读取渠道…</option></select>
+          <header class="studio-card-header">
+            <h2 id="tts-composer-title">生成</h2>
+            <div class="segmented" id="studio-modes" role="group" aria-label="合成方式" hidden>
+              <button id="standard-mode" type="button" aria-pressed="true">常规</button>
+              <button id="teoread-mode" type="button" aria-pressed="false">潮汕话</button>
             </div>
-            <div class="studio-select-field">
-              <label for="tts-voice-select">音色</label>
-              <select id="tts-voice-select"><option value="">先选择渠道</option></select>
-            </div>
+          </header>
+          <div id="studio-access" hidden>
+            <p role="status" id="studio-access-message"></p>
+            <button type="button" id="studio-use-standard" class="btn">使用常规合成</button>
           </div>
-          <div class="studio-channel-detail"><p id="audio-channel-status" role="status">正在读取渠道…</p><button class="link-button" id="open-library-from-studio" type="button">去音色库试听</button></div>
-          <p class="voice-note" id="system-key-status" hidden></p>
-
-          <div id="system-format-row">
-            <div class="studio-label"><span>格式</span></div>
-            <div class="format-toggle" aria-label="音频格式">
-              <button class="format-button active" data-format="mp3" type="button">MP3</button>
-              <button class="format-button" data-format="wav" type="button">WAV</button>
+          <div id="teoread-panel" hidden>
+            <div class="teoread-options">
+              <div><strong id="teoread-voice"></strong><small>本地 · WAV</small></div>
+              <div class="segmented" role="group" aria-label="潮汕话读法">
+                <button id="teoread-literary" type="button" aria-pressed="true">文读</button>
+                <button id="teoread-colloquial" type="button" aria-pressed="false">口语</button>
+              </div>
             </div>
-          </div>
-
-          <div id="clone-panel" hidden>
-            <div class="clone-head">
-              <span class="capability-badge" id="clone-capability">检查中…</span>
-              <span class="clone-steps" aria-hidden="true"></span>
+            <p id="teoread-hint"></p>
+            <div class="studio-label">
+              <label for="teoread-text">要朗读的文字</label>
+              <button type="button" id="teoread-example" class="link-button">填入例句</button>
             </div>
-            <div class="clone-form local-clone-form">
-              <div class="clone-field clone-reference-field"><label for="clone-reference-file">参考音（10–20 秒清晰人声）</label><input id="clone-reference-file" type="file" accept="audio/*" /></div>
-              <div class="clone-field"><label for="clone-prompt">参考音逐字稿</label><textarea id="clone-prompt" maxlength="500" rows="2" placeholder="按原话填写，帮助 Qwen3-TTS 还原声音"></textarea></div>
-              <button class="clone-submit secondary" id="record-clone-reference" type="button">录参考音</button>
+            <div class="studio-text-wrap">
+              <textarea id="teoread-text" maxlength="100" aria-describedby="teoread-hint" autocomplete="off" spellcheck="false"></textarea>
+              <span class="studio-count"><b id="teoread-count">0</b> / <span id="teoread-limit">100</span></span>
             </div>
-            <label class="clone-consent-row"><input id="clone-consent" type="checkbox" /> <span id="clone-consent-label">我已获得声音本人授权</span></label>
-            <audio class="clone-reference-preview" id="clone-reference-preview" controls preload="metadata" hidden></audio>
-            <div class="clone-progress" id="clone-progress" hidden><span id="clone-progress-bar"></span></div>
-            <p class="clone-help" id="clone-help">参考音将发送到克隆服务，不会保存为个人音色。</p>
+            <details class="teoread-credit">
+              <summary>由 TeoRead TTS 合成 · 仅供非商业用途 · <span>署名及许可</span></summary>
+              <p>潮读 <a href="https://huggingface.co/Joshlabsapp/TeoRead-TTS" target="_blank" rel="noopener noreferrer">TeoRead TTS</a> by Joshua · <a href="https://www.askbible.me" target="_blank" rel="noopener noreferrer">www.askbible.me</a> · God is love</p>
+              <p>公开发布音频时，请标明“由 TeoRead TTS 合成”。使用范围与限制见<a href="https://huggingface.co/Joshlabsapp/TeoRead-TTS/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer">完整许可</a>。</p>
+            </details>
           </div>
 
-          <div class="studio-text-wrap">
-            <textarea id="tts-text" maxlength="800" aria-label="要朗读的文字" placeholder="输入要朗读的文字">欢迎使用 voice。输入任意文字，就能生成语音。</textarea>
-            <span class="studio-count"><b id="tts-char-count">0</b> / 800</span>
+          <div id="standard-panel">
+            <div class="studio-selectors">
+              <div class="studio-select-field">
+                <label for="audio-channel">音频渠道</label>
+                <select id="audio-channel" aria-describedby="audio-channel-status"><option value="">正在读取渠道…</option></select>
+              </div>
+              <div class="studio-select-field">
+                <label for="tts-voice-select">音色</label>
+                <select id="tts-voice-select"><option value="">先选择渠道</option></select>
+              </div>
+            </div>
+            <div class="studio-channel-detail"><p id="audio-channel-status" role="status">正在读取渠道…</p><button class="link-button" id="open-library-from-studio" type="button">去音色库试听</button></div>
+            <p class="voice-note" id="system-key-status" hidden></p>
+
+            <div id="system-format-row">
+              <div class="studio-label"><span>格式</span></div>
+              <div class="format-toggle" aria-label="音频格式">
+                <button class="format-button active" data-format="mp3" type="button">MP3</button>
+                <button class="format-button" data-format="wav" type="button">WAV</button>
+              </div>
+            </div>
+
+            <div id="clone-panel" hidden>
+              <div class="clone-head">
+                <span class="capability-badge" id="clone-capability">检查中…</span>
+                <span class="clone-steps" aria-hidden="true"></span>
+              </div>
+              <div class="clone-form local-clone-form">
+                <div class="clone-field clone-reference-field"><label for="clone-reference-file">参考音（10–20 秒清晰人声）</label><input id="clone-reference-file" type="file" accept="audio/*" /></div>
+                <div class="clone-field"><label for="clone-prompt">参考音逐字稿</label><textarea id="clone-prompt" maxlength="500" rows="2" placeholder="按原话填写，帮助 Qwen3-TTS 还原声音"></textarea></div>
+                <button class="clone-submit secondary" id="record-clone-reference" type="button">录参考音</button>
+              </div>
+              <label class="clone-consent-row"><input id="clone-consent" type="checkbox" /> <span id="clone-consent-label">我已获得声音本人授权</span></label>
+              <audio class="clone-reference-preview" id="clone-reference-preview" controls preload="metadata" hidden></audio>
+              <div class="clone-progress" id="clone-progress" hidden><span id="clone-progress-bar"></span></div>
+              <p class="clone-help" id="clone-help">参考音将发送到克隆服务，不会保存为个人音色。</p>
+            </div>
+
+            <div class="studio-text-wrap">
+              <textarea id="tts-text" maxlength="800" aria-label="要朗读的文字" placeholder="输入要朗读的文字">欢迎使用 voice。输入任意文字，就能生成语音。</textarea>
+              <span class="studio-count"><b id="tts-char-count">0</b> / 800</span>
+            </div>
           </div>
 
           <label id="save-output-label" class="clone-consent-row" hidden><input type="checkbox" id="save-output" autocomplete="off" />将这次生成的音频保存到我的作品（30 天）</label>
@@ -1194,7 +1241,7 @@
           <div class="result-visual">
             <div>
               <div class="sound-orbit"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i></span></div>
-              <p class="result-empty" id="result-empty">生成后在这里试听</p>
+              <p class="result-empty" id="result-empty" role="status">生成后在这里试听</p>
             </div>
           </div>
           <div class="result-player" id="result-player" hidden>
@@ -1615,6 +1662,10 @@
     let selectedTtsVoice = '';
     let selectedTtsFormat = 'mp3';
     let voiceSource = 'system';
+    let teoreadAccessEpoch = 0;
+    let teoreadAccess = null;
+    let teoreadActive = false;
+    let teoreadMode = 'literary';
     let audioChannels = [];
     let selectedAudioChannel = '';
     let audioSelectionEpoch = 0;
@@ -1972,7 +2023,7 @@
       toastTimer = setTimeout(() => $('toast').classList.remove('visible'), 2200);
     }
 
-    function switchProductView(view) {
+    function switchProductView(view, requestTeoread = false) {
       // Copilot is parked as an internal beta, not a public product view.
       if (!['meeting', 'studio', 'clone', 'library', 'conversation'].includes(view)) return false;
       if (view === activeProductView) return true;
@@ -1989,6 +2040,7 @@
       if (activeProductView === 'library' && view !== 'library') stopLibraryPlayback();
       activeProductView = view;
       if (view === 'library') loadVoiceLibrary();
+      if (view === 'studio') void loadTeoreadAccess(requestTeoread);
       if (view === 'clone') void loadCloneArea();
       else clearCloneLocation();
       document.querySelectorAll('[data-product-view]').forEach((panel) => { panel.hidden = panel.dataset.productView !== view; });
@@ -2113,6 +2165,90 @@
       if (nextOpen) setTimeout(() => $('custom-meeting-tag').focus({ preventScroll: true }), 0);
     }
 
+    function teoreadLinkRequested() {
+      const params = new URLSearchParams(location.search);
+      return params.get('area') === 'studio' && params.get('mode') === 'teoread';
+    }
+
+    function canUseTeoread() {
+      return Boolean(storageMode === 'account' && csrfToken && authUser?.id && teoreadAccess?.owner === authUser.id);
+    }
+
+    async function loadTeoreadAccess(direct) {
+      if (storageMode !== 'account' || !authUser?.id || !csrfToken || canUseTeoread()) return;
+      const epoch = ++teoreadAccessEpoch;
+      const owner = authUser.id;
+      if (direct) {
+        // Hold the composer until the private route is known. Never substitute a cloud voice.
+        $('studio-access-message').textContent = '正在检查合成权限…';
+        setStudioMode(true);
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch('/api/teoread', { cache: 'no-store', redirect: 'error', signal: controller.signal });
+        const settings = response.ok && await response.json();
+        if (epoch !== teoreadAccessEpoch || owner !== authUser?.id || storageMode !== 'account') return;
+        if (settings?.enabled !== true || !Number.isInteger(settings.max_chars) || settings.max_chars < 1) return;
+        teoreadAccess = { owner, limit: settings.max_chars };
+        $('teoread-voice').textContent = settings.voice || '我的声音';
+        $('teoread-limit').textContent = String(teoreadAccess.limit);
+        $('teoread-text').maxLength = teoreadAccess.limit;
+        setTeoreadReading('literary');
+        renderStudioMode();
+      } catch (_) {
+        // A private capability is optional and never blocks the regular studio.
+      } finally {
+        clearTimeout(timer);
+        if (epoch === teoreadAccessEpoch && !canUseTeoread() && teoreadActive) {
+          $('studio-access-message').textContent = '当前无法使用链接中的合成方式。请确认登录账号，或稍后再试。';
+        }
+      }
+    }
+
+    function renderStudioMode() {
+      const allowed = canUseTeoread();
+      const blocked = teoreadActive && !allowed;
+      $('studio-modes').hidden = !allowed;
+      $('studio-access').hidden = !blocked;
+      $('standard-panel').hidden = teoreadActive;
+      $('teoread-panel').hidden = !teoreadActive || !allowed;
+      $('standard-mode').setAttribute('aria-pressed', String(!teoreadActive));
+      $('teoread-mode').setAttribute('aria-pressed', String(teoreadActive));
+      $('studio-description').textContent = blocked ? '请先确认合成方式。' : teoreadActive
+        ? '用自己的声音朗读。首次生成需要加载模型，请稍候。'
+        : '选渠道和音色，输入文字，生成后试听或下载。';
+      $('save-output-label').hidden = blocked || storageMode !== 'account' || !authUser;
+      $('synthesize-voice').hidden = blocked;
+      $('studio-compare').hidden = teoreadActive || voiceSource === 'clone';
+      resetVoiceButtonLabel();
+      updateVoiceSubmitState();
+    }
+
+    function setStudioMode(useTeoread) {
+      if (teoreadActive !== useTeoread) {
+        invalidateAudioSelection();
+        clearStudioResult();
+        teoreadActive = useTeoread;
+      }
+      renderStudioMode();
+    }
+
+    function setTeoreadReading(mode) {
+      const literary = mode === 'literary';
+      teoreadMode = mode;
+      $('teoread-literary').setAttribute('aria-pressed', String(literary));
+      $('teoread-colloquial').setAttribute('aria-pressed', String(!literary));
+      $('teoread-hint').textContent = literary
+        ? '按书面字音朗读，适合通知、讲稿和文章。'
+        : '只会自动转换部分常用词。直接输入潮汕话口语，听起来更自然。';
+      const input = $('teoread-text');
+      const wasExample = input.value && input.value === input.placeholder;
+      input.placeholder = literary ? '今天天气很好，我们一起去吃饭吧。' : '今日天时好，俺做阵去食饭。';
+      if (wasExample) input.value = input.placeholder;
+      $('teoread-count').textContent = String(input.value.length);
+    }
+
     function selectTtsVoice(voice) {
       if (voice === 'clone' && currentAudioChannel()?.capability !== 'voiceclone') {
         const clone = audioChannels.find((item) => item.capability === 'voiceclone' && item.kind === 'api' && item.selectable)
@@ -2130,7 +2266,7 @@
       $('tts-voice-select').value = voice;
       $('system-format-row').hidden = voiceSource !== 'system';
       $('clone-panel').hidden = voiceSource !== 'clone';
-      $('studio-compare').hidden = voiceSource === 'clone';
+      $('studio-compare').hidden = teoreadActive || voiceSource === 'clone';
       resetVoiceButtonLabel();
       updateVoiceSubmitState();
     }
@@ -2166,7 +2302,7 @@
       const channel = audioChannels.find((item) => item.id === id);
       if (!channel) return;
       if (id !== selectedAudioChannel) {
-        invalidateAudioSelection();
+        if (!teoreadActive) invalidateAudioSelection();
         $('clone-consent').checked = false;
         compareSelection = new Set();
         compareUrls.forEach((url) => URL.revokeObjectURL(url));
@@ -2201,7 +2337,7 @@
       $('clone-consent-label').textContent = channel.kind === 'api'
         ? `我已获得声音本人授权，同意将参考音发送至${channel.provider}进行本次合成`
         : '我已获得声音本人授权，同意使用本地服务生成';
-      $('studio-compare').hidden = voiceSource === 'clone';
+      $('studio-compare').hidden = teoreadActive || voiceSource === 'clone';
       if (!cloneGenerating) $('clone-help').textContent = cloneReferenceBlob ? `参考音：${cloneReferenceName} · ${humanBytes(cloneReferenceBlob.size)}` : '上传或录 10–20 秒参考音，生成结果可试听和下载。';
       renderCompareVoices(voiceSource === 'system' && channel.selectable ? voices : []);
       resetVoiceButtonLabel();
@@ -2652,6 +2788,15 @@
     }
 
     async function synthesizeVoice() {
+      if (teoreadActive) {
+        if (!canUseTeoread() || ttsGenerating) return;
+        const text = $('teoread-text').value.trim();
+        if (!text) { showToast('请先输入要生成的文字'); return; }
+        if (text.length > teoreadAccess.limit) { showToast('请缩短文字后再生成'); return; }
+        const mode = teoreadMode;
+        const label = mode === 'literary' ? '潮汕话 · 文读' : '潮汕话 · 口语';
+        return requestStudioAudio({ text, mode, label, format: 'wav', voice: 'teoread-' + mode });
+      }
       if (voiceSource === 'clone') { await createClonedVoice(); return; }
       if (!systemTtsKeyConfigured) { showToast(currentAudioChannel()?.reason || '当前渠道暂不可用'); return; }
       const text = $('tts-text').value.trim();
@@ -2662,6 +2807,13 @@
       const channelId = selectedAudioChannel;
       const format = selectedTtsFormat;
       const label = channel?.voices.find((item) => item.id === voice)?.label || voice;
+      return requestStudioAudio({ text, voice, format, label, channelId });
+    }
+
+    async function requestStudioAudio({ text, voice, format, label, channelId, mode }) {
+      const privateVoice = teoreadActive;
+      if (privateVoice && (!canUseTeoread() || !['literary', 'colloquial'].includes(mode))) return;
+      if (privateVoice) clearStudioResult();
       const epoch = audioSelectionEpoch;
       const controller = new AbortController();
       ttsRequestController = controller;
@@ -2669,11 +2821,14 @@
       updateVoiceSubmitState();
       $('synthesize-voice').textContent = '正在生成…';
       $('result-empty').textContent = '正在把文字转换成声音…';
+      const timeout = privateVoice ? setTimeout(() => controller.abort(), 150000) : null;
       try {
         const save = wantsSavedAudio();
-        const response = await fetch('/api/tts', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', ...(save ? { 'X-CSRF-Token': csrfToken } : {}) }, signal: controller.signal,
-          body: JSON.stringify({ text, voice, format, ...(save ? { save: true } : {}), ...(channelId ? { channel: channelId } : {}) }),
+        const payload = privateVoice ? { text, mode, save }
+          : { text, voice, format, ...(save ? { save: true } : {}), ...(channelId ? { channel: channelId } : {}) };
+        const response = await fetch(privateVoice ? '/api/teoread' : '/api/tts', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...(save || privateVoice ? { 'X-CSRF-Token': csrfToken } : {}) },
+          signal: controller.signal, body: JSON.stringify(payload), ...(privateVoice ? { redirect: 'error', cache: 'no-store' } : {}),
         });
         if (!response.ok) throw new Error(await responseError(response, '声音生成服务暂不可用'));
         const audio = await response.blob();
@@ -2681,7 +2836,14 @@
         if (!audio.size) throw new Error('声音服务返回了空音频');
         const actualChannel = response.headers.get('X-TTS-Channel');
         const actualVoice = response.headers.get('X-TTS-Voice');
-        if ((actualChannel && channelId && actualChannel !== channelId) || (actualVoice && actualVoice !== voice)) throw new Error('返回音色与所选渠道不一致');
+        if (privateVoice) {
+          if (audio.type !== 'audio/wav') throw new Error('未收到有效 WAV 音频');
+          if ((actualChannel && actualChannel !== 'teoread') || (actualVoice && actualVoice !== mode)) {
+            throw new Error('返回的渠道或读法与选择不一致');
+          }
+        } else if ((actualChannel && channelId && actualChannel !== channelId) || (actualVoice && actualVoice !== voice)) {
+          throw new Error('返回音色与所选渠道不一致');
+        }
         if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
         ttsAudioUrl = URL.createObjectURL(audio);
         generatedAudioExtension = format;
@@ -2696,10 +2858,11 @@
         $('studio-result').classList.add('ready');
         notifyAudioResult(response, save);
       } catch (error) {
-        if (epoch !== audioSelectionEpoch || error.name === 'AbortError') return;
-        $('result-empty').textContent = `生成失败：${error.message || String(error)}`;
+        if (epoch !== audioSelectionEpoch) return;
+        $('result-empty').textContent = error.name === 'AbortError' ? '生成超时，请稍后重试。' : `生成失败：${error.message || String(error)}`;
         $('studio-result').classList.remove('ready');
       } finally {
+        if (timeout !== null) clearTimeout(timeout);
         if (ttsRequestController === controller) {
           ttsRequestController = null;
           ttsGenerating = false;
@@ -2724,7 +2887,11 @@
       const cloneReady = cloneChannelReady();
       const channel = currentAudioChannel();
       const btn = $('synthesize-voice');
-      if (voiceSource === 'clone') {
+      $('teoread-literary').disabled = $('teoread-colloquial').disabled = teoreadActive && ttsGenerating;
+      if (teoreadActive) {
+        btn.disabled = !canUseTeoread() || ttsGenerating;
+        btn.title = '用自己的声音生成潮汕话';
+      } else if (voiceSource === 'clone') {
         btn.disabled = cloneGenerating || !cloneReady;
         btn.title = cloneReady ? '先选参考音并确认授权' : channel?.reason || '克隆服务暂不可用';
         $('clone-capability').classList.toggle('ready', cloneReady);
@@ -2738,7 +2905,8 @@
     }
 
     function resetVoiceButtonLabel() {
-      $('synthesize-voice').innerHTML = voiceSource === 'clone' ? '用克隆声音生成' : '生成';
+      $('synthesize-voice').textContent = ttsGenerating || cloneGenerating ? '正在生成…'
+        : teoreadActive ? '生成潮汕话' : voiceSource === 'clone' ? '用克隆声音生成' : '生成';
     }
 
     function setCloneProgress(progress = 0, message = '') {
@@ -4389,6 +4557,17 @@
       player.load?.();
     }
 
+    function clearStudioResult() {
+      if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
+      ttsAudioUrl = null;
+      generatedAudioVoice = '';
+      releasePlayer($('tts-audio'));
+      $('result-player').hidden = true;
+      $('studio-result').classList.remove('ready');
+      $('result-empty').textContent = '生成后在这里试听';
+      for (const key of ['voice', 'elapsed', 'size']) $('result-' + key).textContent = '—';
+    }
+
     function clearWorks() {
       const list = $('works-list');
       list.querySelectorAll('audio').forEach(releasePlayer);
@@ -4440,7 +4619,8 @@
     function updateAccountUi() {
       const loggedIn = storageMode === 'account' && authUser;
       const cloneIdentity = loggedIn ? String(authUser.id) : storageMode;
-      $('my-works').hidden = $('save-output-label').hidden = !loggedIn;
+      $('my-works').hidden = !loggedIn;
+      $('save-output-label').hidden = !loggedIn || (teoreadActive && !canUseTeoread());
       if (cloneIdentity !== cloneAreaIdentity) {
         cloneAreaIdentity = cloneIdentity;
         resetCloneArea();
@@ -4448,12 +4628,15 @@
         setCloneReference(null);
         $('clone-reference-file').value = '';
         releasePlayer($('clone-reference-preview'));
-        if (ttsAudioUrl) URL.revokeObjectURL(ttsAudioUrl);
-        ttsAudioUrl = null;
-        releasePlayer($('tts-audio'));
-        $('result-player').hidden = true;
-        $('studio-result').classList.remove('ready');
-        $('result-empty').textContent = '生成后在这里试听';
+        clearStudioResult();
+        teoreadAccessEpoch++;
+        teoreadAccess = null;
+        teoreadActive = false;
+        $('teoread-text').value = '';
+        $('teoread-voice').textContent = '';
+        setTeoreadReading('literary');
+        renderStudioMode();
+        if (activeProductView === 'studio' && loggedIn) void loadTeoreadAccess(teoreadLinkRequested());
         worksEpoch++;
         $('my-works').open = false;
         clearWorks();
@@ -4495,7 +4678,7 @@
         if (storageMode && activeConversationId && await saveActiveConversation() === false) return;
         await Promise.all([meetingSaveChain, conversationSaveChain]);
         stopCopilotAudio();
-        location.assign('/login?next=' + encodeURIComponent('/'));
+        location.assign('/login?next=' + encodeURIComponent(teoreadLinkRequested() ? '/?area=studio&mode=teoread' : '/'));
       } catch (error) {
         showToast(error.message || '当前记录尚未保存，请重试。');
       }
@@ -5752,7 +5935,7 @@
       const area = params.get('area');
       if (!['studio', 'clone', 'library'].includes(area)) return;
       if (area === 'clone') clonePendingPath = cloneLabPath(params.get('path'));
-      switchProductView(area);
+      switchProductView(area, teoreadLinkRequested());
     }
     window.addEventListener('message', (event) => {
       if (event.origin !== location.origin || event.source !== $('clone-frame').contentWindow) return;
@@ -5787,6 +5970,7 @@
       const channel = channelId ? matches.find((item) => item.id === channelId) : matches.length === 1 ? matches[0] : null;
       if (!channel) { showToast('这个音色暂时不能合成'); return; }
       if (!switchProductView('studio')) return;
+      if (teoreadActive) setStudioMode(false);
       selectAudioChannel(channel.id);
       selectTtsVoice(voiceId);
       $('tts-text').focus();
@@ -5819,6 +6003,7 @@
     }
 
     async function generateComparison() {
+      if (teoreadActive) return;
       const text = $('tts-text').value.trim();
       const voices = compareVoices.filter((voice) => compareSelection.has(voice.id));
       if (!text) { showToast('先在上面输入要朗读的文字'); return; }
@@ -5955,6 +6140,21 @@
       switchProductView(button.dataset.product);
     }));
     $('clone-gate-login').addEventListener('click', () => location.assign('/login?next=' + encodeURIComponent('/?area=clone')));
+    $('standard-mode').addEventListener('click', () => setStudioMode(false));
+    $('studio-use-standard').addEventListener('click', () => setStudioMode(false));
+    $('teoread-mode').addEventListener('click', () => { if (canUseTeoread()) setStudioMode(true); });
+    $('teoread-literary').addEventListener('click', () => setTeoreadReading('literary'));
+    $('teoread-colloquial').addEventListener('click', () => setTeoreadReading('colloquial'));
+    $('teoread-text').addEventListener('input', () => {
+      $('teoread-count').textContent = String($('teoread-text').value.length);
+    });
+    $('teoread-example').addEventListener('click', () => {
+      const input = $('teoread-text');
+      if (input.value.trim() && input.value !== input.placeholder && !confirm('用例句替换当前文字？')) return;
+      input.value = input.placeholder;
+      $('teoread-count').textContent = String(input.value.length);
+      input.focus();
+    });
     $('audio-channel').addEventListener('change', () => selectAudioChannel($('audio-channel').value));
     $('tts-voice-select').addEventListener('change', () => selectTtsVoice($('tts-voice-select').value));
     document.querySelectorAll('.format-button').forEach((button) => button.addEventListener('click', () => {
