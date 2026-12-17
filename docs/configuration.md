@@ -112,6 +112,8 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | 字段 | 默认值 | 用途 |
 | --- | --- | --- |
 | `CHATVOICE_VOICECLONE_URL` | 空 | 选填，仅用于管理员查看和清理旧 IndexTTS 任务 |
+| `CHATVOICE_TEOREAD_OWNER_ID` | 空 | 仅此账号 ID 可使用独立潮读服务的个人音色。不能填显示名 |
+| `CHATVOICE_TEOREAD_SOCKET` | 空 | 受保护的 Unix 套接字绝对路径，和账号 ID 同时设置后启用。详见[潮汕话合成](resources.md) |
 | `CHATVOICE_CLONE_LAB_URL` | 空 | 一次性 Qwen3-TTS 和管理员工作台共用的实验室回环 HTTP 地址，须带端口，例如 `http://127.0.0.1:18189`。留空会停用这两个入口 |
 | `CHATVOICE_CLONE_LAB_ORIGIN` | 同 `CHATVOICE_PUBLIC_ORIGIN` | 实验室配置里登记的站点 origin（它只接受精确的 https origin） |
 | `CHATVOICE_VOICECLONE_TIMEOUT_SECONDS` | `180` | 旧任务查询与清理的超时秒数 |

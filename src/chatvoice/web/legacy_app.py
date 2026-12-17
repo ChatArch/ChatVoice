@@ -41,6 +41,7 @@ from chatvoice import __version__
 from chatvoice import todo_markdown
 from chatvoice import clone_lab, text_api, tts_api, voice_library
 from chatvoice.speech_service import MODELS as SPEECH_MODELS, SpeechAudio, SpeechError, SpeechService
+from chatvoice.web import teoread
 from chatvoice.web.clone_upload import read_reference_form
 from chatvoice.audio_library import AudioLibrary
 from chatvoice.web.speech_routes import install_speech_routes, parse_speech_limits
@@ -102,6 +103,8 @@ ASR_PREWARM = _env_bool("CHATVOICE_ASR_PREWARM", default=True)
 ALLOW_FUNASR_SUBPROCESS_WORKER = _env_bool("CHATVOICE_FUNASR_ALLOW_SUBPROCESS_WORKER", "ALLOW_FUNASR_SUBPROCESS_WORKER")
 ASR_API_URL = _env_value("CHATVOICE_ASR_API_URL", "ASR_API_URL").strip()
 ASR_API_KEY = _env_value("CHATVOICE_ASR_API_KEY", "ASR_API_KEY").strip()
+TEOREAD_SOCKET = _env_value("CHATVOICE_TEOREAD_SOCKET")
+TEOREAD_OWNER_ID = _env_value("CHATVOICE_TEOREAD_OWNER_ID")
 ASR_API_TIMEOUT_SECONDS = float(_env_value("CHATVOICE_ASR_API_TIMEOUT_SECONDS", default="120"))
 VOICECLONE_API_URL = _env_value("CHATVOICE_VOICECLONE_URL", "VOICECLONE_API_URL").strip().rstrip("/")
 VOICECLONE_API_TIMEOUT_SECONDS = float(_env_value("CHATVOICE_VOICECLONE_TIMEOUT_SECONDS", default="180"))
@@ -264,6 +267,8 @@ SUPPORTED_AUDIO_TYPES: dict[str, tuple[str, str]] = {
     "flac": (".flac", "audio/flac"),
 }
 def _upload_request_limit(path: str) -> int:
+    if path == '/api/teoread':
+        return 4096
     if path == '/api/copilot/materials':
         return MAX_COPILOT_MATERIAL_BYTES + COPILOT_MATERIAL_ENVELOPE_BYTES
     if path in {'/api/copilot/answer/stream', '/api/copilot/prepare'}:
@@ -2487,6 +2492,54 @@ def _save_session_audio(request: Request, auth: Mapping[str, Any], audio: Speech
         return _audio_library().save(str(auth["user_id"]), audio)["id"]
     except SpeechError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message) from None
+
+
+def _teoread_allowed(auth: Mapping[str, Any] | None) -> bool:
+    if not auth or not TEOREAD_OWNER_ID or str(auth["user_id"]) != TEOREAD_OWNER_ID:
+        return False
+    try:
+        return Path(TEOREAD_SOCKET).is_absolute() and Path(TEOREAD_SOCKET).is_socket()
+    except (OSError, ValueError):
+        return False
+
+
+@app.get("/api/teoread")
+def teoread_status(request: Request) -> JSONResponse:
+    # Checking the socket file must not wake the inference process.
+    available = _teoread_allowed(_auth_row(request, required=False))
+    body = {"enabled": True, "voice": "我的声音", "max_chars": teoread.MAX_CHARS} if available else {"enabled": False}
+    return JSONResponse(body, headers={"Cache-Control": "private, no-store", "Vary": "Cookie"})
+
+
+@app.post("/api/teoread")
+async def teoread_speech(req: teoread.TeoReadRequest, request: Request) -> Response:
+    auth = _auth_row(request)
+    _require_csrf(request, auth)
+    if not _teoread_allowed(auth):
+        raise HTTPException(404, "潮读未启用")
+    owner = str(auth["user_id"])
+    started = time.monotonic()
+    with app.state.speech_limits.admit(owner, "speech", auth["account"]):
+        try:
+            if req.save:
+                await asyncio.to_thread(_audio_library().check_quota, owner)
+            audio = await teoread.synthesize(TEOREAD_SOCKET, req)
+        except SpeechError as exc:
+            raise HTTPException(exc.status, exc.message) from None
+        current = _auth_row(request)
+        _require_csrf(request, current)
+        if current["user_id"] != auth["user_id"]:
+            raise HTTPException(403, "账号已变更，请重新生成。")
+        headers = {
+            "Cache-Control": "private, no-store", "X-TTS-Channel": "teoread",
+            "X-TTS-Model": "TeoRead TTS", "X-TTS-Voice": req.mode,
+            "X-Audio-Bytes": str(len(audio.data)),
+            "X-Elapsed-Ms": str(round((time.monotonic() - started) * 1000)),
+            "Content-Disposition": f'inline; filename="teoread-{req.mode}.wav"',
+        }
+        if req.save:
+            headers["X-Audio-Id"] = await asyncio.to_thread(_save_session_audio, request, auth, audio)
+    return Response(audio.data, media_type=audio.media_type, headers=headers)
 
 
 @app.post("/api/tts")
