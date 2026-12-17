@@ -71,3 +71,11 @@ The server manages provider keys. The browser uses a login session. Programs cal
 2. Check `local_devices`, `channels` and `routing.actual` in `GET /api/asr/channels`. `GET /api/asr/health` reads configuration and cached status. With no automatic route, `actual` is `null` and `fallback_reason` is `unavailable`.
 3. To verify CPU recognition, select **local CPU** and test with a short, authorized recording. Confirm `funasr-cpu` handled it and compare the transcript with the recording. This loads the CPU model.
 4. `GET /api/audio/channels` lists voices. `GET /api/voice-clone/status` and `GET /api/clone-lab/status` only describe configuration or access. Check the chosen backend and, when permitted to use its resources, generate and listen to a short clip.
+
+## Optional Teochew speech
+
+Choose literary reading for scripts or colloquial speech for conversation. Try short sentences first. Colloquial mode rewrites a limited vocabulary. Check local names and tone changes by ear. Each request accepts up to 100 characters. Download the WAV or opt in to saving it to your private library.
+
+Set `CHATVOICE_TEOREAD_OWNER_ID` to the authorized account ID and `CHATVOICE_TEOREAD_SOCKET` to the absolute path of a private Unix socket. The mode is hidden for other accounts and when the socket is absent. The separate worker keeps the reference voice. It receives `POST /synthesize` with JSON fields `text` and `mode` (`literary` or `colloquial`) and returns PCM16 WAV with Content-Length. No automatic cloud fallback is used.
+
+[潮读 TeoRead TTS by Joshua](https://huggingface.co/Joshlabsapp/TeoRead-TTS) · [www.askbible.me](https://www.askbible.me) · God is love. Weights and voice samples are separate. See the [license](https://huggingface.co/Joshlabsapp/TeoRead-TTS/blob/main/LICENSE.md) for noncommercial use, attribution and religious-use restrictions. Credit published audio with “Voice by TeoRead TTS”.

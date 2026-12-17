@@ -47,6 +47,12 @@ class ChatVoiceConfig(BaseEnvConfig):
         if probe_tts_configuration(values) is not None:
             print("TTS: synthetic connectivity test passed (no audio saved).")
 
+    CHATVOICE_TEOREAD_SOCKET = EnvField(
+        "CHATVOICE_TEOREAD_SOCKET", desc="Private TeoRead worker Unix socket (absolute path)."
+    )
+    CHATVOICE_TEOREAD_OWNER_ID = EnvField(
+        "CHATVOICE_TEOREAD_OWNER_ID", desc="Only this account ID can use the worker's private reference voice."
+    )
     CHATVOICE_TTS_API_TYPE = EnvField("CHATVOICE_TTS_API_TYPE", desc="Independent TTS protocol: volcengine, openai or qwen.")
     CHATVOICE_TTS_API_BASE = EnvField("CHATVOICE_TTS_API_BASE", desc="TTS root HTTP API base, or exact ws/wss endpoint for qwen.")
     CHATVOICE_TTS_API_KEY = EnvField("CHATVOICE_TTS_API_KEY", desc="Independent TTS credential; never borrowed from other services.", is_sensitive=True)

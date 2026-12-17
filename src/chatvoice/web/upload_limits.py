@@ -18,7 +18,7 @@ class AudioUploadLimits:
     async def __call__(self, scope, receive, send):
         path = scope.get('path', '')
         limited_path = (
-            path == '/api/asr'
+            path in {'/api/asr', '/api/teoread'}
             or path in {'/api/copilot/materials', '/api/copilot/answer/stream', '/api/copilot/prepare'}
             or re.fullmatch(r'/api/meetings/[^/]+/(?:audio|import)', path)
         )

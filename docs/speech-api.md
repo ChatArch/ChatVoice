@@ -139,7 +139,7 @@ with urlopen(request, timeout=30) as response:
 
 ## 部署者接入
 
-使用 `ChatVoice[web]==0.6.1` 或更新版本即可使用 `/v1/voices`、`/v1/audio/speech` 和成品库。PyPI 的 0.5.3 版本不含这些接口。
+使用 `ChatVoice[web]==0.6.2` 或更新版本即可使用 `/v1/voices`、`/v1/audio/speech` 和成品库。PyPI 的 0.5.3 版本不含这些接口。
 
 网页登录和 API Token 使用同一账号库；`/v1/*` 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 `CHATVOICE_CLONE_LAB_URL` 指定的回环实验室服务，沿用 `CHATVOICE_CLONE_LAB_ORIGIN` 与受管模型配置。模型服务和它们的内部 Token 不对外开放。
 

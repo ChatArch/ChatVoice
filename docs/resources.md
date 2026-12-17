@@ -71,3 +71,11 @@ CHATVOICE_ASR_PREWARM=0
 2. 查看 `GET /api/asr/channels` 的 `local_devices`、`channels` 和 `routing.actual`。`GET /api/asr/health` 读取配置和缓存。没有自动路由时，`actual` 为 `null`，`fallback_reason` 为 `unavailable`。
 3. 若要验证本地 CPU，固定选择 **本地 CPU**，用一段有权处理的短音频测试。核对实际渠道为 `funasr-cpu`，并听读比对转写内容。此操作会加载 CPU 模型。
 4. `GET /api/audio/channels` 可查音色。`GET /api/voice-clone/status` 和 `GET /api/clone-lab/status` 只反映接入配置或访问权限。实际合成还要检查所选后端的运行状态，在允许使用相应资源时生成并试听一段短音频。
+
+## 潮汕话合成（可选）
+
+在 **语音合成 → 潮汕话** 中，文读适合照稿朗读，口语适合日常对话。先用一两句短句试听。口语模式只替换部分常见词，地名、多音字和变调仍需听校。每次最多 100 字，可下载 WAV 或选择保存到「我的作品」。
+
+管理员将 `CHATVOICE_TEOREAD_OWNER_ID` 设为获授权账号的固定 ID，将 `CHATVOICE_TEOREAD_SOCKET` 设为同机私有 Unix 套接字的绝对路径。缺少配置、套接字或账号不匹配时不显示入口。Web 只向该套接字发送 `POST /synthesize`，JSON 字段为 `text` 和 `mode`（`literary` 或 `colloquial`），要求返回带 Content-Length 的 PCM16 WAV。参考音由独立服务保管。停用后不切换到云端，也不影响转写。
+
+[潮读 TeoRead TTS by Joshua](https://huggingface.co/Joshlabsapp/TeoRead-TTS) · [www.askbible.me](https://www.askbible.me) · God is love。软件包不附带权重和参考音。请遵守[上游许可](https://huggingface.co/Joshlabsapp/TeoRead-TTS/blob/main/LICENSE.md)，限非商业使用，宗教用途仅限基督教会，发布音频时注明「由 TeoRead TTS 合成」。
