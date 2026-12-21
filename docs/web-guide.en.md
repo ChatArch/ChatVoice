@@ -12,7 +12,7 @@ voice is the unified speech web page, with four areas in the top bar: **Recordin
 | Build an action plan | Convert to Todo below the summary | Markdown Todo and its conversation |
 | Synthesize speech or use one-shot cloning | Speech synthesis | Preview and download by default. Signed-in users can save results for 30 days. |
 | Use private samples or compare platforms | Voice cloning | Administrators and owners manage lab samples |
-| Choose a voice | Voice library | Read-only listening samples, no user data |
+| Add or choose a voice | Voice library | Manage authorized recordings and transcripts when signed in, or listen to public samples |
 | Talk to an audio model | ⋯ → Realtime conversation | Conversation text |
 | Internal Copilot beta | No web entry | Code and materials retained for possible later development |
 
@@ -72,6 +72,8 @@ Todo text and its conversation do not overwrite the summary. Copy or download `.
 2. Available voices and defaults depend on server settings and the installed voice library. Select the legacy Bailian Token Plan channel explicitly if configured. Missing or unsupported configurations disable generation and display a reason. Failures do not switch channels.
 3. Enter text, choose MP3/WAV, then generate, play or download. When signed in, check the save option before generating to keep the output for 30 days. Open [My works](audio-library.md) to play, download or delete it. Saving is off by default.
 
+To read Japanese dialogue, select **My voices** or **One-shot cloning with Qwen3-TTS**, choose **Japanese** under **Reading language** and enter your script or click **Insert Japanese example**. Changing languages updates the example and preserves your own text. The setting controls pronunciation without translating the script. **Default (Chinese)** uses the service default. **Auto-detect** explicitly asks the model to identify the language. The page shows an error if the service lacks the selected language. TeoRead remains a separate mode.
+
 **Compare voices** uses only voices from the current channel. Select up to 6 and press **Generate comparison**; the same text is synthesized in turn, with playback and download side by side. Switching channels clears previous comparison selections and results.
 
 **One-shot cloning with Qwen3-TTS** is available to all signed-in accounts. Choose it under **Audio channel**, upload or record a 3–30 second reference and enter its exact transcript. Add the new text, confirm permission and generate a WAV. Changing the reference resets the transcript and consent. Saving the result does not enroll a personal voice. See [voice cloning](voice-cloning.md).
@@ -88,6 +90,15 @@ Administrators and owners can use the same login to manage private samples and c
 The address bar remembers the current page (`/?area=clone&path=/samples`); opening `/clone/...` directly lands inside the voice page. Without `CHATVOICE_CLONE_LAB_URL` the area says it is not connected.
 
 ## Voice library {#voice-library}
+
+### My voices
+
+1. Sign in and open **Voice library → My voices → Add voice** or use the shortcut in **Speech synthesis**. The page shows your voice count and storage quota.
+2. Name the voice and select a 3–30 second recording up to 8 MiB. A clear 10–20 second clip of one speaker works best. Your browser converts supported files locally to a 24 kHz mono PCM16 WAV.
+3. Preview the recording, enter its exact transcript in the original language, confirm permission and click **Save voice**. Your account stores the audio and transcript privately. Public samples and download bundles exclude them. Repeat **Add voice** for each additional authorized recording.
+4. Play the original reference or click **Use this voice** to open the studio. Confirming deletion removes the recording and transcript while keeping saved works.
+
+### Public samples
 
 The voice library plays installed sample clips. **By source** lets you select an engine and voice. **All voices** compares readings of the same text. **Favorites** lists voices starred in this browser. Switch texts or turn **Volume alignment** off to hear the originals. Download preview MP3s, original files or a ZIP via **Download all samples**. For supported voices, **Use this voice** opens speech synthesis with the voice selected. **Listen only** samples are for comparison.
 
