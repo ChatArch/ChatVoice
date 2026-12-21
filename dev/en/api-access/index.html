@@ -1912,7 +1912,11 @@
 </tr>
 <tr>
 <td><code>GET /api/channels</code></td>
-<td>Every model channel: capability, kind (<code>api</code>/<code>local</code>), provider, model, health (<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>, from real calls only), automatic routing order and whether it is active; no secrets</td>
+<td>Lists models, routing and cached health states without running checks. States include <code>available</code>, <code>connected</code>, <code>idle</code>, <code>failed</code>, <code>unverified</code>, <code>unconfigured</code> and <code>unintegrated</code></td>
+</tr>
+<tr>
+<td><code>POST /api/channels/{channel_id}/probe</code></td>
+<td>Requires a signed-in browser session and <code>X-CSRF-Token</code>. Only configured channels can be checked. Workbench checks require admin access. If <code>probe_requires_confirmation</code> is true, confirm potential charges and add <code>?confirm=true</code>. Send no body. Returns <code>id</code> and <code>health</code>. Limited to one check per account per channel per minute (429 on excess)</td>
 </tr>
 <tr>
 <td><code>GET /api/voice-library</code></td>

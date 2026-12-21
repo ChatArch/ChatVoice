@@ -1912,7 +1912,11 @@
 </tr>
 <tr>
 <td><code>GET /api/channels</code></td>
-<td>全部模型渠道：能力、类型（<code>api</code>/<code>local</code>）、提供方、模型、健康（<code>available</code>/<code>failed</code>/<code>unverified</code>/<code>unconfigured</code>，只认真实调用）、自动路由顺序与是否生效；不含密钥</td>
+<td>读取各模型、路由和缓存状态。状态有 <code>available</code>、<code>connected</code>、<code>idle</code>、<code>failed</code>、<code>unverified</code>、<code>unconfigured</code> 和 <code>unintegrated</code>。仅查看不会发起检测</td>
+</tr>
+<tr>
+<td><code>POST /api/channels/{channel_id}/probe</code></td>
+<td>需要网页登录和 <code>X-CSRF-Token</code>。仅限已配置的渠道，工作台检测限管理员。若 <code>probe_requires_confirmation</code> 为真，确认可能产生费用后加 <code>?confirm=true</code>。无需请求体，返回 <code>id</code> 和 <code>health</code>。每账号每渠道每分钟一次，超限返回 429</td>
 </tr>
 <tr>
 <td><code>GET /api/voice-library</code></td>
