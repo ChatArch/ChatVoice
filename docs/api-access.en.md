@@ -63,6 +63,7 @@ These endpoints require account cookies and ownership, with CSRF for writes. Rea
 | Method and path | Input and result |
 | --- | --- |
 | `POST /api/meetings/{id}/capture/start` | JSON `meeting_mode`, `capture_token`; atomically lock a blank meeting and own its capture |
+| `POST /api/meetings/{id}/capture/resume` | Continue with the same `meeting_mode`, a fresh `capture_token`, `expected_generation` and `expected_updated_at`. Taking over an unfinished capture also requires `recover: true`. |
 | `POST /api/meetings/{id}/capture/finish` | JSON `capture_token`; mark the matching started capture finished, idempotently |
 | `POST /api/meetings/{id}/audio` | Multipart `file`, `upload_token`, `capture_token`, `generation`; normal recording-route tail, up to 128 MiB |
 | `GET /api/meetings/{id}/audio/{audio_id}` | Private playback with controlled audio MIME and no caching |
@@ -74,6 +75,14 @@ These endpoints require account cookies and ownership, with CSRF for writes. Rea
 Meeting writes return `meeting_mode`, `mode_locked` and `capture_state` (`mode_locked` is false for a blank meeting and true once capture starts or content exists); legacy `audio_retention` still maps to the two modes, and omitted mode fields preserve the current choice. Explicit reverse mutation after lock returns 409. Details also include `audio_assets` and read-only `audio_generation`. Recognition-only has no audio asset/replay. Recording uploads validate both capture ownership and generation; stale uploads after clear return 409.
 
 Import requires an account, never overwrites a meeting, and returns a locked, finished recording + recognition meeting with replayable source. Even legacy `retain_audio=false` cannot downgrade it. Repeating a completed token returns the existing result; cancelled/failed tokens cannot silently recognize again. Empty files return 400, size limits 413, invalid container/MIME 415, conflicts/cancellation 409, invalid model output 502, storage failure 503, and ASR timeout 504. Failures create no half-finished meeting.
+
+### Continue a meeting
+
+1. Open a finished or imported meeting. Copy its `audio_generation` and `updated_at` into `expected_generation` and `expected_updated_at`. Send these values and a fresh `capture_token` to `/capture/resume`. A paused recorder can resume its current segment without a new request.
+2. For a meeting still marked `started`, check whether another page is recording. Send `recover: true` only after the user confirms a takeover. Audio that never reached the server cannot be recovered by this endpoint.
+3. The response contains the full `meeting` and `duplicate`. A fresh segment increments `audio_generation` and preserves the prior record and media. If the acknowledgement was lost, retry the identical request before finishing this segment. The server returns `duplicate: true` and keeps the same generation.
+4. Use the latest returned version for each save. Include `If-Match: *` and both expected values in updates to existing meetings. Include the active `capture_token` during recording. Submit the cumulative duration and transcript and retain manual edits. For retained recordings, upload this segment with the new `generation` before calling `/capture/finish`. Each segment accepts one audio file. Retry with the same `upload_token`.
+5. To clear all audio, supply both expected values as DELETE query parameters. Missing or stale generations after continuation or clearing, stale capture tokens and late import cancellations return 409. Reload the meeting after a conflict. A conditional PUT to a deleted record returns 412.
 
 ## Text processing {#text}
 

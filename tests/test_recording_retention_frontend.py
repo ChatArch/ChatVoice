@@ -70,7 +70,8 @@ def test_no_save_path_has_no_media_recorder_buffer_and_active_mode_is_locked():
 
     start_body = _function_body(source, "startRecordingSession")
     assert start_body.index("/capture/start") < start_body.index("new WebSocket")
-    assert "此会议已经开始或结束，请新建会议" in start_body
+    assert start_body.index("/capture/resume") < start_body.index("new WebSocket")
+    assert "expected_generation" in start_body and "expected_updated_at" in start_body
 
 
 def test_retained_recorder_flushes_pause_and_tail_once_and_interrupt_discards():

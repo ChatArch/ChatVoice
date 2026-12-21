@@ -179,7 +179,7 @@ def test_destructive_meeting_actions_interrupt_active_recording_resources_first(
     assert "请先结束当前录音" not in create_body
     assert active_guard in create_body
     assert "interruptActiveRecording({ reason: 'new-meeting'" in create_body
-    assert create_body.index("interruptActiveRecording({ reason: 'new-meeting'") < create_body.index("if (activeMeetingId && !showingDemo && await saveActiveMeeting()")
+    assert create_body.index("interruptActiveRecording({ reason: 'new-meeting'") < create_body.index("if (activeMeetingId && !showingDemo && !meetingConflict && await saveActiveMeeting()")
 
     delete_body = _function_body(source, "deleteMeetingRecord")
     assert active_guard in delete_body

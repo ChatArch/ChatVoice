@@ -426,4 +426,4 @@ def test_live_plan_after_text_stops_with_continuation_and_no_local_replay(audio_
     result = asyncio.run(asyncio.wait_for(audio_app._run_plan_stream(client, audio_app.AsrStreamSession(channel="volcengine-plan"), "auto"), 4))
     assert result is None
     assert [item["result"]["raw_text"] for item in client.sent if item.get("demo_event") == "asr.stream.result"] == ["cloud text"]
-    assert any(item.get("demo_event") == "asr.stream.error" and "新建会议" in item["message"] for item in client.sent)
+    assert any(item.get("demo_event") == "asr.stream.error" and "原会议继续录音" in item["message"] for item in client.sent)

@@ -63,6 +63,7 @@ app = create_app(login_ui=LoginUI(
 | 方法与路径 | 请求与结果 |
 | --- | --- |
 | `POST /api/meetings/{id}/capture/start` | JSON：`meeting_mode`、`capture_token`；仅空白会议，原子锁定路线与本次采集 |
+| `POST /api/meetings/{id}/capture/resume` | 原会议续录。提交原 `meeting_mode`、新 `capture_token`、`expected_generation` 和 `expected_updated_at`，接管未结束的录音另需 `recover: true` |
 | `POST /api/meetings/{id}/capture/finish` | JSON：`capture_token`；把匹配的已开始采集标记为完成，可幂等重试 |
 | `POST /api/meetings/{id}/audio` | multipart：`file`、`upload_token`、`capture_token`、`generation`；录音+识别的正常尾部，最大 128 MiB |
 | `GET /api/meetings/{id}/audio/{audio_id}` | 私有音频播放；受控音频 MIME 与禁止缓存 |
@@ -74,6 +75,14 @@ app = create_app(login_ui=LoginUI(
 会议保存返回 `meeting_mode`、`mode_locked`、`capture_state`（空白会议 `mode_locked` 为 false，开始采集或已有内容后为 true）；旧 `audio_retention` 字段继续映射两种模式，省略模式字段会保留既有选择。锁定后显式反向修改返回 409。详情还返回 `audio_assets` 和只读 `audio_generation`。纯识别无音频资产/回放；录音上传同时校验采集身份与代次，清空后的旧上传返回 409。
 
 导入要求账号且不覆盖已有会议，固定返回已锁定、已完成的录音+识别 `meeting` 并保留可回放原文件；旧客户端提交 `retain_audio=false` 也不会降级。相同完成 token 返回既有结果。取消或失败 token 不能静默重复识别。空文件 400、超限 413、容器/MIME 错误 415、冲突/取消 409、无效模型结果 502、存储失败 503、识别超时 504；失败时不留下半成品会议。
+
+### 在原会议中继续录音
+
+1. 打开已完成或已导入的会议。将详情中的 `audio_generation` 和 `updated_at` 原样填入 `expected_generation` 和 `expected_updated_at`。每段生成新的 `capture_token`，通过 `/capture/resume` 申请续录。当前录音只是暂停时，继续沿用同一段，无需申请。
+2. 如果服务器仍标记为 `started`，请先确认其他页面已停止录音。只有用户明确接管后才传 `recover: true`。此前未上传的声音无法通过此接口恢复。
+3. 成功响应含完整 `meeting` 和 `duplicate`。新段将 `audio_generation` 加一，原有记录和文件不变。若未收到确认，在本段结束前可原样重发同一请求，返回 `duplicate: true`，不会再创建一段。
+4. 保存时使用最新返回的版本。已有会议的 PUT 请求带 `If-Match: *` 和上述两个预期值，采集时另带当前 `capture_token`。提交完整的累计时长和转写，保留已有手工内容。保留录音时先用新代次作为 `generation` 上传本段，再调用 `/capture/finish`。每段可上传一个原音，重试沿用本段的 `upload_token`。
+5. 清空全部音频时，将两个预期值放入 DELETE 查询参数。续录或清空后，缺失或过期的代次、错误的录音标识及旧导入取消请求返回 409。遇到版本冲突应重读详情。已删除的记录收到条件 PUT 时返回 412。
 
 ## 文本处理 {#text}
 
