@@ -19,6 +19,17 @@ Most clients need only the first two. Existing tokens do not gain scopes automat
 
 Tokens inherit their account's access. Revoked or expired tokens and disabled accounts are rejected. A member cannot access an administrator's private voice by selecting more scopes. Browser cookies do not substitute for Bearer authentication on these routes.
 
+## Speech CLI
+
+Install `ChatVoice==0.6.3` on the client. Set `VOICE_BASE_URL` to the trusted service origin and inject `VOICE_API_TOKEN` through your secret manager. Use `--url` to override the origin and `--token-env` to name another environment variable. Remote origins require HTTPS. HTTP is accepted only for loopback development, defaulting to `http://127.0.0.1:18087`. Redirects are rejected.
+
+```bash
+chatvoice speech voices --json
+chatvoice speech gen "Welcome" --voice VOICE_ID --out welcome.wav --json
+```
+
+Use an ID from the list. Preview works offline and creates no file. Add `--submit` once you accept any model charges. Choose a new `.wav` or `.mp3` path in an existing directory. Pass `-` for text on stdin, `--model` to choose a supported model, or `--save` to also keep the clip in your account with `audio:write`. Check the service before retrying a timed-out request.
+
 ## Generate speech
 
 Use your deployment's HTTPS origin as `VOICE_BASE_URL`, and inject `VOICE_API_TOKEN` from a secret manager.
@@ -135,7 +146,7 @@ A timeout may not cancel GPU inference already in progress. Do not automatically
 
 ## Deployment
 
-Install `ChatVoice[web]==0.6.2` or a newer release to use `/v1/voices`, `/v1/audio/speech` and the audio library. PyPI version 0.5.3 lacks these routes.
+Install `ChatVoice[web]==0.6.3` or a newer release to use `/v1/voices`, `/v1/audio/speech` and the audio library. PyPI version 0.5.3 lacks these routes.
 
 The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by `CHATVOICE_CLONE_LAB_URL`, using `CHATVOICE_CLONE_LAB_ORIGIN` and its managed models. Do not expose model ports or their internal credentials publicly.
 

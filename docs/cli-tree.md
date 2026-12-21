@@ -22,6 +22,7 @@ chatvoice
 ├── paths [--json]  # 只读解析后的运行目录
 ├── serve  # 启动网页服务
 ├── service  # 查看部署计划
+├── speech  # 查询可用音色，预览或提交语音合成
 └── tokens  # 管理远端 API Token
 ```
 
@@ -86,6 +87,16 @@ chatvoice service
 ```
 
 `service plan` 不安装 systemd、不重启服务；只有显式 `--ensure-dirs` 创建运行目录。
+
+## `speech`
+
+```text
+chatvoice speech
+├── gen <TEXT> [--voice VOICE] [--model MODEL] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览合成，传入 --submit 后生成。用 - 从标准输入读取正文
+└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出当前 Token 可访问的音色
+```
+
+`gen` 需指定 `--voice` 和 `--out`。详见[语音 API](speech-api.md)中的 Token 权限、预览和提交示例。
 
 ## `tokens`
 

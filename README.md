@@ -24,13 +24,24 @@ ChatVoice 是 ChatArch 的录音转写与会议工作区 Python 包，包含 Spe
 要求 Python 3.10 或更高版本，建议安装到独立虚拟环境。
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.2"
+python -m pip install "ChatVoice[web]==0.6.3"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
 ```
 
 安装包本身不会自动启动服务，也不会自动下载 GPU 模型。[快速上手](https://arch.gh.wzhecnu.cn/ChatVoice/quickstart/)区分无模型界面体验与真实转写部署。
+
+## 命令行合成语音
+
+将 `VOICE_BASE_URL` 设为可信的 ChatVoice HTTPS 根地址，由凭据系统注入带 `voices:read` 和 `speech:generate` 权限的 `VOICE_API_TOKEN`。将 `VOICE_ID` 换成列表中的音色 ID。
+
+```bash
+chatvoice speech voices --json
+chatvoice speech gen "欢迎收听" --voice VOICE_ID --out welcome.wav
+```
+
+第二条命令仅在本机预览参数。追加 `--submit` 后才会生成音频，所选模型可能收费。详见[语音命令用法](docs/speech-api.md)。
 
 ## 当前能力
 

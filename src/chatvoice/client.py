@@ -178,7 +178,98 @@ def get_remote_conversation(base_url: str, token: str, conversation_id: str, *, 
     return ChatVoiceClient(base_url, timeout=timeout).get_conversation(token, conversation_id)
 
 
+def speech_origin(url: str) -> str:
+    """Accept only a bare HTTPS origin or a loopback HTTP development server."""
+    invalid = ChatVoiceApiError("Use an HTTPS origin without credentials, path or query, or loopback HTTP")
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        raise invalid from None
+    if (not host or port == 0 or parts.username is not None or parts.path not in ("", "/")
+            or any(c in url for c in "?#\\%") or any(c.isspace() or ord(c) < 32 for c in url)):
+        raise invalid
+    if parts.scheme != "https" and not (parts.scheme == "http" and host in {"127.0.0.1", "::1", "localhost"}):
+        raise invalid
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def _speech_request(url: str, token: str, timeout: float, *, payload: dict | None = None):
+    """One authenticated request. A redirect or failure never replays a paid POST."""
+    import http.client
+    import math
+
+    parts = urllib.parse.urlsplit(speech_origin(url))
+    if not token or not token.isascii() or not token.isprintable() or any(c.isspace() for c in token):
+        raise ChatVoiceApiError("Missing or invalid speech API token")
+    if not math.isfinite(timeout) or timeout <= 0 or timeout > 3600:
+        raise ChatVoiceApiError("Timeout must be positive and at most 3600 seconds")
+    connection = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    body = None
+    limit = 1024 * 1024
+    if payload is not None:
+        body = json.dumps(payload, ensure_ascii=False).encode()
+        headers.update({"Content-Type": "application/json", "Accept": "audio/wav, audio/mpeg"})
+        limit = 16 * 1024 * 1024
+    conn = connection(parts.hostname, parts.port, timeout=timeout)
+    try:
+        if body is None:
+            conn.request("GET", "/v1/voices", headers=headers)
+        else:
+            conn.request("POST", "/v1/audio/speech", body=body, headers=headers)
+        with conn.getresponse() as response:
+            if response.status != 200:
+                raise ChatVoiceApiError("Speech request rejected. Check the origin, token scopes and model.",
+                                        status_code=response.status)
+            raw = response.read(limit + 1)
+            expected = response.getheader("Content-Length")
+            if not raw or len(raw) > limit or (expected is not None and str(len(raw)) != expected):
+                raise ChatVoiceApiError("Empty, incomplete or oversized speech response")
+            mime = response.getheader("Content-Type", "").split(";")[0].strip().lower()
+            metadata = {key: response.getheader(header) for key, header in (
+                ("model", "X-TTS-Model"), ("provider", "X-TTS-Provider"),
+                ("voice", "X-TTS-Voice"), ("audio_id", "X-Audio-Id"),
+            ) if response.getheader(header)}
+            if token.encode() in raw or any(token in value or not value.isprintable() for value in metadata.values()):
+                raise ChatVoiceApiError("Unsafe speech response")
+            return mime, raw, metadata
+    except (OSError, ValueError, http.client.HTTPException):
+        raise ChatVoiceApiError("Speech connection failed. Check task status before submitting again.") from None
+    finally:
+        conn.close()
+
+
+def list_remote_voices(base_url: str, token: str, *, timeout: float = 10.0) -> dict:
+    mime, raw, _ = _speech_request(base_url, token, timeout)
+    try:
+        result = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise ChatVoiceApiError("Invalid voice list") from None
+    rows = result.get("data") if isinstance(result, dict) else None
+    if (mime != "application/json" or not isinstance(rows, list)
+            or not all(isinstance(row, dict) and isinstance(row.get("id"), str) for row in rows)
+            or token in json.dumps(rows, ensure_ascii=False)):
+        raise ChatVoiceApiError("Invalid voice list")
+    return {"object": "list", "data": rows}
+
+
+def generate_remote_speech(base_url: str, token: str, payload: dict, *, timeout: float = 180.0) -> tuple[bytes, dict]:
+    """Submit a single synthesis request and return validated audio and selected headers."""
+    mime, raw, metadata = _speech_request(base_url, token, timeout, payload=payload)
+    if payload["response_format"] == "wav":
+        valid = mime == "audio/wav" and raw.startswith(b"RIFF") and raw[8:12] == b"WAVE"
+    else:
+        valid = mime == "audio/mpeg" and (raw.startswith(b"ID3") or (len(raw) > 1 and raw[0] == 255 and raw[1] & 224 == 224))
+    if not valid:
+        raise ChatVoiceApiError("The speech response does not match the requested audio format")
+    return raw, metadata
+
+
 __all__ = [
+    "speech_origin",
+    "generate_remote_speech",
+    "list_remote_voices",
     "ChatVoiceApiError",
     "ChatVoiceClient",
     "create_remote_token",
