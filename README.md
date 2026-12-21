@@ -24,7 +24,7 @@ ChatVoice 是 ChatArch 的录音转写与会议工作区 Python 包，包含 Spe
 要求 Python 3.10 或更高版本，建议安装到独立虚拟环境。
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.4"
+python -m pip install "ChatVoice[web]==0.6.5"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
@@ -45,7 +45,9 @@ chatvoice speech gen "欢迎收听" --voice VOICE_ID --out welcome.wav
 
 ## 当前能力
 
-在 **设置 → 语音识别后端** 中，同一网页可手动比较本地 FunASR、火山 Agent Plan 和豆包网页 ASR（实验），录音和导入共用选择。自动模式跳过已禁用的设备，其余通道依次为火山 Plan → 已配置的 HTTP ASR API → FunASR GPU → FunASR CPU，仅渠道级故障触发回退，坏输入不换渠道。豆包只供手动选择，无需账号 API Key，音频发送到豆包服务端，非官方协议可能失效。详见[网页使用](docs/web-guide.md)。该项随包含此改动的后续版本提供。
+在 **录音转写 → 识别渠道** 选择录音和导入共用的渠道。点 **检测渠道** 可以查看每个渠道最近一次结果，登录后可以单独检测。自动模式按火山 Plan、已配置的 HTTP ASR、FunASR GPU、FunASR CPU 的顺序跳过未启用或暂时失败的渠道。可用自托管 Qwen3-ASR 处理短句，让 CPU 用于调试和兜底。手选豆包网页时，音频会发送到豆包，每隔几秒自动提交，依赖可能变化的非官方协议。详见[网页使用](docs/web-guide.md)。
+
+点 **结束** 会立即关闭麦克风。最后一段文字确认期间可以切换功能，点 **新建** 会等待本次保存完成。连接中断时保留已显示的文字并提示末段是否确认，保存请求失败时可以重试。
 
 - **会议记录**：空白会议开始前用按钮二选一：“纯识别”用后即弃原始音频且无回放；登录账号可选“录音+识别”，私有保留本次会议录音并回放。首次开始即永久锁定，结束后追加音频必须新建会议。
 - **录音导入**：登录后导入不超过 128 MiB 的已有音频；导入固定属于“录音+识别”，保留原文件并支持回放。超过 12 MiB 时顺序解码为 30 秒语音块复用当前 ASR 通道。

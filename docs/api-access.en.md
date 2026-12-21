@@ -141,7 +141,8 @@ The response contains complete `content`, short `reply`, and `model`. Summary/cu
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/audio/channels` | Synthesis-page catalog: `default_channel` and `channels`; each entry includes `id`, capability, API/local kind, provider/model, `voices`, `default_voice`, `selectable`, unavailable `reason` and health; does not probe upstream synthesis |
-| `GET /api/channels` | Every model channel: capability, kind (`api`/`local`), provider, model, health (`available`/`failed`/`unverified`/`unconfigured`, from real calls only), automatic routing order and whether it is active; no secrets |
+| `GET /api/channels` | Lists models, routing and cached health states without running checks. States include `available`, `connected`, `idle`, `failed`, `unverified`, `unconfigured` and `unintegrated` |
+| `POST /api/channels/{channel_id}/probe` | Requires a signed-in browser session and `X-CSRF-Token`. Only configured channels can be checked. Workbench checks require admin access. If `probe_requires_confirmation` is true, confirm potential charges and add `?confirm=true`. Send no body. Returns `id` and `health`. Limited to one check per account per channel per minute (429 on excess) |
 | `GET /api/voice-library` | Voice library: engines, voices, play/download URLs for each voice's 3 clips, original files, duration and sample rate, which voices can be synthesized, default voice, whole-release zip (`bundle_url`); `available: false` before import |
 | `GET /api/clone-lab/status` | Whether the Voice cloning area is open to this visitor: `configured`, `allowed`, `reason` (`login` / `role` / empty) |
 | `GET/HEAD/POST /clone/{path}` | Voice cloning area (forwarded to the clone lab on loopback); administrators only, writes need `X-CSRF-Token`; session cookies are not forwarded |

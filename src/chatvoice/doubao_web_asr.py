@@ -94,10 +94,11 @@ def _proxy_for(url: str) -> str | None:
 class DoubaoStream:
     """One normal visitor and upstream session per recorder commit window.
 
-    PCM is sent once, at no faster than real-time. Final success requires both
-    ASREnded and SessionFinished. No retries, credential discovery or fallback.
+    PCM is sent once. Live windows share a capture clock so reconnect latency
+    does not accumulate, while file submissions run at normal speed. Final
+    success requires both ASREnded and SessionFinished.
     """
-    def __init__(self, *, sample_rate: int = 16000):
+    def __init__(self, *, sample_rate: int = 16000, capture_started: float | None = None):
         if sample_rate != 16000:
             raise ValueError('Doubao web ASR requires sample_rate=16000')
         self.session: aiohttp.ClientSession | None = None
@@ -109,10 +110,12 @@ class DoubaoStream:
         self.asr_ended = False
         self._finish_sent = False
         self._finals: list[str] = []
+        self._interim = ''
         self._text_characters = 0
         self._sequence = 0
         self._sent_bytes = 0
-        self._send_started: float | None = None
+        self._send_started = capture_started
+        self._live = capture_started is not None
         self.pace_audio = True
 
     async def _send(self, event: str, **fields) -> None:
@@ -216,10 +219,15 @@ class DoubaoStream:
             self._send_started = time.monotonic()
         for offset in range(0, len(pcm), 3200):
             piece = pcm[offset:offset + 3200]
+            before = time.monotonic()
             self._sequence += 1
             await self._send('TaskRequest', audio=piece, sequence=self._sequence)
             self._sent_bytes += len(piece)
             delay = self._send_started + self._sent_bytes / 32000 - time.monotonic()
+            if self._live:
+                # Catch up only buffered microphone audio after a handshake.
+                # Bound short bursts at 2x and never get ahead of capture.
+                delay = max(delay, before + len(piece) / 64000 - time.monotonic())
             if self.pace_audio and delay > 0:
                 await asyncio.sleep(delay)
 
@@ -241,18 +249,25 @@ class DoubaoStream:
                 pass
             if not isinstance(parsed, dict) or not isinstance(parsed.get('results'), list) or len(parsed['results']) > 256:
                 raise DoubaoError('protocol')
+            interim = []
+            characters = self._text_characters
             for result in parsed['results']:
                 if not isinstance(result, dict) or not isinstance(result.get('text'), str) or not isinstance(result.get('is_interim'), bool):
                     raise DoubaoError('protocol')
-                if result['is_interim'] is False:
-                    text = result['text']
-                    if self._text_characters + len(text) > MAX_TEXT_CHARACTERS:
-                        raise DoubaoError('protocol')
+                text = result['text']
+                characters += len(text)
+                if characters > MAX_TEXT_CHARACTERS:
+                    raise DoubaoError('protocol')
+                if result['is_interim']:
+                    interim.append(text)
+                else:
                     self._finals.append(text)
                     self._text_characters += len(text)
-            return DoubaoResponse(text=''.join(self._finals))
+            # Hypotheses replace each other and are never appended to finals.
+            self._interim = ''.join(interim)
+            return DoubaoResponse(text=''.join(self._finals) + self._interim)
         if event == 'ASREnded':
-            if not self.finishing or self.asr_ended:
+            if not self.finishing or self.asr_ended or self._interim:
                 raise DoubaoError('protocol')
             self.asr_ended = True
             await self._send('FinishSession')

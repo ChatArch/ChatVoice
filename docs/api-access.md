@@ -141,7 +141,8 @@ Content-Type: application/json
 | 方法与路径 | 说明 |
 | --- | --- |
 | `GET /api/audio/channels` | 语音合成页渠道目录：`default_channel` 与 `channels`；每项包含 `id`、能力、API/本地类型、提供方/模型、`voices`、`default_voice`、`selectable`、不可用 `reason` 和健康状态；不执行上游合成探测 |
-| `GET /api/channels` | 全部模型渠道：能力、类型（`api`/`local`）、提供方、模型、健康（`available`/`failed`/`unverified`/`unconfigured`，只认真实调用）、自动路由顺序与是否生效；不含密钥 |
+| `GET /api/channels` | 读取各模型、路由和缓存状态。状态有 `available`、`connected`、`idle`、`failed`、`unverified`、`unconfigured` 和 `unintegrated`。仅查看不会发起检测 |
+| `POST /api/channels/{channel_id}/probe` | 需要网页登录和 `X-CSRF-Token`。仅限已配置的渠道，工作台检测限管理员。若 `probe_requires_confirmation` 为真，确认可能产生费用后加 `?confirm=true`。无需请求体，返回 `id` 和 `health`。每账号每渠道每分钟一次，超限返回 429 |
 | `GET /api/voice-library` | 音色库：引擎、音色、每个音色 3 段试听的播放/下载地址、原始文件、时长和采样率、哪些音色能直接合成、默认音色、整包 zip 地址（`bundle_url`）；未导入时 `available: false` |
 | `GET /api/clone-lab/status` | 声音克隆区对当前访问者是否可用：`configured`、`allowed`、`reason`（`login` / `role` / 空） |
 | `GET/HEAD/POST /clone/{path}` | 声音克隆区（转发到回环上的克隆实验室）；仅管理员，写操作需 `X-CSRF-Token`；会话 Cookie 不转发 |

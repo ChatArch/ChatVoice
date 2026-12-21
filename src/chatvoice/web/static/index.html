@@ -266,6 +266,9 @@
     .stream-status.recording i { background: var(--rec); animation: pulse 1.4s ease-in-out infinite; }
     .stream-status.connecting i, .stream-status.finishing i { background: var(--warn); }
     .stream-status.paused i { background: var(--warn); }
+    .stream-status.error b, .stream-status.finishing b, .stream-status.ended b { white-space: normal; overflow-wrap: anywhere; }
+    .record-toggle.start-another { background: var(--text); font-size: 13px; }
+    .record-toggle.start-another::after { content: "新建"; }
     .stream-status.error i { background: var(--danger); }
     .stream-status b { font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .stream-actions { display: inline-flex; align-items: center; gap: 10px; flex: none; }
@@ -697,12 +700,18 @@
     .settings-inline .token-button { height: 30px; font-size: 12.5px; }
     .channel-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: -2px 0 10px; color: var(--text-3); font-size: 12px; }
     .channel-legend span { display: inline-flex; align-items: center; gap: 5px; }
-    .model-channels { display: grid; gap: 14px; }
+    .model-channels { display: grid; gap: 14px; margin-top: 12px; }
     .channel-group h4 { margin: 0 0 6px; color: var(--text-3); font-size: 12px; font-weight: 600; }
     .channel-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
     .channel-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 9px 12px; }
     .channel-row + .channel-row { border-top: 1px solid var(--border); }
     .channel-row.active { background: var(--accent-soft); }
+    .channel-check { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; margin-top: 5px; }
+    .channel-check .token-button { min-height: 30px; height: auto; flex-shrink: 0; padding: 4px 10px; font-size: 12.5px; }
+    .channel-check small { color: var(--text-2); overflow-wrap: anywhere; line-height: 1.45; }
+    .channel-row .health { white-space: normal; max-width: 140px; }
+    .channel-row .health::before { flex-shrink: 0; }
+    .health.connected::before { background: var(--accent); }
     .channel-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; font-weight: 600; }
     .channel-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--text-3); font-size: 12px; }
     .channel-meta span { overflow-wrap: anywhere; }
@@ -779,6 +788,7 @@
     .privacy-note, .managed-account-note { margin: 14px 0 0; color: var(--text-3); font-size: 12px; }
 
     .toast { position: fixed; z-index: 100; left: 50%; bottom: 28px; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 13px; box-shadow: var(--shadow-lg); opacity: 0; pointer-events: none; transform: translate(-50%, 8px); transition: opacity .18s, transform .18s; }
+    body:has(#recorder-shell:not([hidden])) .toast { bottom: auto; top: 68px; width: max-content; text-align: center; }
     .toast.visible { opacity: 1; transform: translate(-50%, 0); }
 
     @keyframes pulse { 50% { opacity: .35; } }
@@ -923,6 +933,7 @@
         <div class="recorder-channel-row">
           <label for="asr-channel">识别渠道</label>
           <select id="asr-channel" aria-describedby="asr-channel-hint asr-route-status"><option value="auto">自动</option></select>
+          <button class="link-button" type="button" id="open-model-channels">检测渠道</button>
         </div>
         <p id="asr-channel-hint">录音和导入都用这里的选择。</p>
         <p id="asr-route-status" role="status">读取中…</p>
@@ -945,7 +956,7 @@
       </section>
       <header class="meeting-header">
         <div class="meeting-title-row">
-          <input id="meeting-title" aria-label="会议标题" value="新录音" />
+          <input id="meeting-title" maxlength="120" aria-label="会议标题" value="新录音" />
           <div class="meeting-title-actions" aria-label="标题操作">
             <button class="title-action-button icon-only" id="refresh-title" type="button" aria-label="刷新标题" title="刷新标题"><span aria-hidden="true">↻</span></button>
             <button class="title-action-button icon-only primary" id="quick-new-meeting" type="button" aria-label="新建会议" title="新建会议"><span aria-hidden="true">＋</span></button>
@@ -992,8 +1003,8 @@
       <div class="content-scroll" id="content-scroll">
         <section class="tab-panel active" id="transcript-panel" data-panel="transcript" role="tabpanel">
           <div class="stream-status idle" id="stream-status">
-            <span><i></i><b id="status-message">准备就绪</b></span>
-            <span class="stream-actions"><span id="latency-label">—</span><button class="content-copy-button" id="copy-transcript" type="button">复制</button></span>
+            <span><i></i><b id="status-message" role="status">准备就绪</b></span>
+            <span class="stream-actions"><span id="latency-label">—</span><button class="content-copy-button" id="retry-meeting-finish" type="button" hidden>重试保存</button><button class="content-copy-button" id="copy-transcript" type="button">复制</button></span>
           </div>
 
           <div class="history-label" id="history-label">已确认</div>
@@ -1092,7 +1103,7 @@
                   <button id="copy-summary-canvas" type="button">复制</button>
                 </div>
               </header>
-              <textarea class="summary-canvas" id="summary-canvas" aria-label="纪要正文">还没有内容。</textarea>
+              <textarea class="summary-canvas" id="summary-canvas" maxlength="20000" aria-label="纪要正文">还没有内容。</textarea>
               <footer class="summary-canvas-footer">
                 <span id="summary-canvas-state">自动保存</span>
                 <strong id="summary-canvas-count">0 字</strong>
@@ -1135,6 +1146,7 @@
           </div>
           <p class="audio-retention-hint" id="meeting-import-status" role="status" aria-live="polite"></p>
           <p class="audio-retention-hint" id="audio-retention-hint"></p>
+          <a id="recover-recording" hidden>下载未上传的录音（离开前请保存）</a>
           <div class="meeting-audio-assets" id="meeting-audio-assets" aria-live="polite"></div>
           <audio id="meeting-audio-player" controls preload="none" hidden aria-label="播放录音"></audio>
         </section>
@@ -1262,7 +1274,7 @@
             </div>
             <div class="studio-text-wrap">
               <textarea id="tts-text" maxlength="800" aria-label="要朗读的文字" placeholder="输入要朗读的文字">欢迎使用 voice。输入任意文字，就能生成语音。</textarea>
-              <span class="studio-count"><b id="tts-char-count">0</b> / 800</span>
+              <span class="studio-count"><b id="tts-char-count">0</b> / <span id="tts-char-limit">800</span></span>
             </div>
           </div>
 
@@ -1366,7 +1378,7 @@
       <header class="conversation-header">
         <div class="conversation-title">
           <span class="conversation-title-mark"><i></i></span>
-          <span><strong>实时对话</strong><small>随时可以打断</small></span>
+          <span><strong>实时对话</strong><small id="conversation-mode-hint">随时可以打断</small></span>
         </div>
         <div class="conversation-head-actions">
           <span class="conversation-status" id="conversation-status"><i></i><span>未开始</span></span>
@@ -1399,12 +1411,12 @@
       </div>
 
       <footer class="conversation-dock">
-        <button class="conversation-side-control" id="conversation-mute" type="button" disabled><span class="side-control-icon">⌁</span><span>静音</span></button>
+        <button class="conversation-side-control" id="conversation-mute" type="button" aria-label="静音" disabled><span class="side-control-icon">⌁</span><span>静音</span></button>
         <button class="conversation-main-control" id="conversation-main" type="button">
           <span class="mic-shape"></span><span><strong id="conversation-main-label">开始对话</strong><small id="conversation-main-hint">需要麦克风</small></span>
         </button>
-        <button class="conversation-side-control end" id="conversation-end" type="button" disabled><span class="side-control-icon">×</span><span>结束</span></button>
-        <span class="conversation-privacy">不保存对话音频</span>
+        <button class="conversation-side-control end" id="conversation-end" type="button" aria-label="结束对话" disabled><span class="side-control-icon">×</span><span>结束</span></button>
+        <span class="conversation-privacy" id="conversation-privacy">不保存对话音频</span>
       </footer>
     </section>
 
@@ -1449,7 +1461,7 @@
           <h3 id="asr-settings-title">语音识别</h3>
           <p class="settings-note">在录音转写页选择识别渠道。</p>
           <button class="token-button secondary" id="open-recorder-channel" type="button">选择识别渠道</button>
-          <div class="settings-inline">
+          <div class="settings-inline" id="legacy-plan-check" hidden>
             <button class="token-button secondary" id="probe-asr-plan" type="button">检测火山识别</button>
           </div>
         </section>
@@ -1462,17 +1474,20 @@
           <p><a href="https://arch.gh.wzhecnu.cn/ChatVoice/resources/" target="_blank" rel="noopener noreferrer">查看各功能的资源需求与配置说明 ↗</a></p>
         </section>
 
-        <section class="settings-section" id="model-channels-section" aria-labelledby="model-channels-title">
+        <section class="settings-section" id="model-channels-section" aria-labelledby="model-channels-title" tabindex="-1">
           <h3 id="model-channels-title">模型渠道</h3>
           <div class="channel-legend" aria-label="状态说明">
             <span><i class="health available"></i>可用</span>
+            <span><i class="health connected"></i>已连通</span>
+            <span><i class="health idle"></i>未就绪</span>
             <span><i class="health failed"></i>异常</span>
             <span><i class="health unverified"></i>未验证</span>
             <span><i class="health unconfigured"></i>未配置</span>
             <span><i class="health unintegrated"></i>未接入</span>
           </div>
+          <p id="channel-probe-guide" class="settings-note"></p>
+          <p class="settings-note">“可用”表示 5 分钟内调用成功。“已连通”只验证了静音、连接或就绪状态。自动识别先用 API，再用本地模型。</p>
           <div class="model-channels" id="model-channels" aria-live="polite"><p class="settings-note">读取中…</p></div>
-          <p class="settings-note">自动模式下，如两类渠道均已启用，先用 API，再用本地模型。只有最近 5 分钟内真实调用成功才显示“可用”。</p>
         </section>
 
         <section class="settings-section" aria-labelledby="asr-health-title">
@@ -1597,7 +1612,10 @@
     let elapsedSeconds = 0;
     let timerId = null;
     let recordingPassSeconds = 0;
+    let passMillis = 0;
+    let timerBaseline = 0;
     let asrPassLimitSeconds = 10 * 60;
+    let shortAsrWindows = false;
     let asrWindowCommitPending = false;
     let pauseCommitPending = false;
     let lastAsrWindowCommitAt = 0;
@@ -1617,6 +1635,13 @@
     let retainedCaptureRetryBlockedFor = '';
     let meetingCaptureStarting = false;
     let meetingCaptureFinalizing = false;
+    let meetingFinishFailed = false;
+    let meetingOpening = false;
+    let deletingMeetingId = null;
+    let meetingIndexEpoch = 0;
+    let pendingMeetingAction = null;
+    const persistedMeetings = new Set();
+    const removedMeetings = new Set();
     let meetingAudioAssets = [];
     let meetingAudioGeneration = 0;
     let meetingAudioClearRunning = false;
@@ -1626,6 +1651,8 @@
     let retainedRecorderChunks = [];
     let retainedRecordingEpoch = 0;
     let retainedFinalizePromise = null;
+    let recoveryAudioUrl = null;
+    let finishDeadline = 0;
     let retainedUploadController = null;
     let retainedCaptureContext = null;
     let retainedAudioError = '';
@@ -1775,7 +1802,8 @@
     let realtimeDrafts = { user: null, assistant: null };
     let realtimeMuted = false;
     let realtimeSendingAudio = false;
-    let realtimeClosing = false;
+    let realtimeEpoch = 0;
+    let realtimeConnectTimer = null;
     let realtimeSessionConfigured = false;
     let realtimeResponseDone = false;
     let pendingRealtimePrompt = '';
@@ -1784,6 +1812,10 @@
     let activeConversationCreatedAt = null;
     let conversationSaveTimer = null;
     let conversationSaveChain = Promise.resolve();
+    let conversationActionRunning = false;
+    let deletingConversationId = null;
+    const persistedConversations = new Set();
+    const removedConversations = new Set();
 
     function escapeHtml(value) {
       return String(value || '').replace(/[&<>'"]/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
@@ -1822,10 +1854,11 @@
     }
 
     async function importMeetingAudio(file) {
+      if (!confirmLeaveRecording()) return;
       const status = $('meeting-import-status');
       if (!storageMode) { showEntryDialog(); return; }
       if (storageMode !== 'account') { status.textContent = '登录后才能导入音频。'; showToast(status.textContent); return; }
-      if (meetingCreationRunning || meetingCaptureFinalizing || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) { showToast('请先结束录音或取消当前导入'); return; }
+      if (meetingOpening || deletingMeetingId || meetingCaptureStarting || meetingCreationRunning || meetingCaptureFinalizing || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) { showToast('请先结束录音或取消当前导入'); return; }
       if (!file.size) { status.textContent = '音频文件为空，未建立会议。'; return; }
       if (file.size > 128 * 1024 * 1024) { status.textContent = '音频超过 128 MiB，未建立会议；请先压缩或截取音频。'; return; }
       if (!/\.(wav|mp3|webm|ogg|m4a|mp4|flac)$/i.test(file.name || '') && !/^audio\//.test(file.type || '')) { status.textContent = '请选择支持的音频文件，未建立会议。'; return; }
@@ -1881,11 +1914,13 @@
         ? '录音或导入进行中，结束后才能切换。'
         : '录音和导入都用这里的选择。';
       const modeSelectable = !meetingModeLocked && meetingCaptureState === 'blank';
-      $('quick-new-meeting').disabled = meetingCreationRunning || meetingCaptureStarting || meetingCaptureFinalizing || retainedAudioSaving || recorderState === 'finishing';
+      $('quick-new-meeting').disabled = meetingCreationRunning || meetingCaptureStarting || meetingOpening || Boolean(deletingMeetingId);
       $('audio-retention-mode').disabled = active || !modeSelectable || meetingCaptureStarting || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || storageMode !== 'account';
       $('import-meeting-audio').disabled = active || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || storageMode !== 'account';
       $('cancel-meeting-import').hidden = !meetingImportRunning;
-      $('record-toggle').disabled = meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'finishing'].includes(recorderState);
+      $('retry-meeting-finish').hidden = !meetingFinishFailed;
+      $('retry-meeting-finish').disabled = meetingCaptureFinalizing;
+      $('record-toggle').disabled = meetingOpening || Boolean(deletingMeetingId) || meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'finishing'].includes(recorderState);
       $('account-action').disabled = meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || active;
       $('audio-retention-mode').setAttribute('aria-pressed', String(audioRetentionMode === 'retain'));
       $('audio-retention-mode').textContent = audioRetentionMode === 'retain' ? '保留录音：开' : '保留录音：关';
@@ -1946,7 +1981,25 @@
       } finally { clearTimeout(timer); meetingAudioClearRunning = false; updateAudioRetentionUi(); }
     }
 
+    function localRecordingCopy(blob) {
+      const link = $('recover-recording');
+      if (recoveryAudioUrl) URL.revokeObjectURL(recoveryAudioUrl);
+      recoveryAudioUrl = blob?.size ? URL.createObjectURL(blob) : null;
+      link.hidden = !recoveryAudioUrl;
+      if (recoveryAudioUrl) {
+        link.href = recoveryAudioUrl;
+        link.download = blob.type.includes('mp4') ? 'meeting.m4a' : 'meeting.webm';
+      } else link.removeAttribute('href');
+    }
+
+    function confirmLeaveRecording() {
+      if (removedMeetings.has(activeMeetingId) && !confirm('这条记录已删除，当前文字不会保存。确认离开？')) return false;
+      if (meetingFinishFailed && !removedMeetings.has(activeMeetingId) && !confirm('结束状态尚未保存，离开后无法再次提交。仍要离开？')) return false;
+      return !recoveryAudioUrl || confirm('原始录音上传失败。离开本次会议会丢失临时录音。确认已下载，或放弃录音？');
+    }
+
     function discardRetainedAudioCapture() {
+      localRecordingCopy(null);
       retainedRecordingEpoch += 1;
       retainedAudioSaving = false;
       if (retainedUploadController) retainedUploadController.abort();
@@ -2043,19 +2096,33 @@
       retainedFinalizePromise = new Promise((resolve) => {
         const captureData = recorder.ondataavailable;
         recorder.ondataavailable = (event) => captureData?.(event);
+        const stopDeadline = setTimeout(() => {
+          if (context.epoch === retainedRecordingEpoch && retainedRecorder === recorder) {
+            const partial = new Blob(retainedRecorderChunks, { type: recorder.mimeType || 'audio/webm' });
+            discardRetainedAudioCapture();
+            localRecordingCopy(partial);
+            retainedAudioError = '浏览器没有返回完整录音文件，已保留转写。';
+            updateAudioRetentionUi();
+          }
+          resolve();
+        }, 5000);
         recorder.onstop = async () => {
+          clearTimeout(stopDeadline);
           if (context.epoch !== retainedRecordingEpoch) { resolve(); return; }
           const chunks = retainedRecorderChunks;
           retainedRecorder = null; retainedRecorderStarted = false; retainedRecorderChunks = []; retainedCaptureContext = null;
-          try { await uploadRetainedMeetingAudio(new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type || 'audio/webm' }), context); }
+          const blob = new Blob(chunks, { type: recorder.mimeType || chunks[0]?.type || 'audio/webm' });
+          try { await uploadRetainedMeetingAudio(blob, context); }
           catch (error) {
-            if (context.epoch === retainedRecordingEpoch) { retainedAudioError = error.name === 'AbortError' ? '录音保存超时或取消，重新打开会议可检查保存状态。' : String(error.message || '原始录音保存失败'); updateAudioRetentionUi(); showToast(retainedAudioError); }
+            if (context.epoch === retainedRecordingEpoch) {
+              localRecordingCopy(blob);
+              retainedAudioError = error.name === 'AbortError' ? '录音保存超时或取消，重新打开会议可检查保存状态。' : String(error.message || '原始录音保存失败'); updateAudioRetentionUi(); showToast(retainedAudioError); }
           }
           if (context.epoch === retainedRecordingEpoch) { retainedAudioSaving = false; updateAudioRetentionUi(); }
           resolve();
         };
         try { recorder.requestData(); recorder.stop(); }
-        catch (_) { discardRetainedAudioCapture(); retainedAudioError = '无法结束浏览器录音保存，请重新开始。'; updateAudioRetentionUi(); resolve(); }
+        catch (_) { clearTimeout(stopDeadline); discardRetainedAudioCapture(); retainedAudioError = '无法结束浏览器录音保存，请重新开始。'; updateAudioRetentionUi(); resolve(); }
       });
       return retainedFinalizePromise;
     }
@@ -2095,8 +2162,9 @@
       // Copilot is parked as an internal beta, not a public product view.
       if (!['meeting', 'studio', 'clone', 'library', 'conversation'].includes(view)) return false;
       if (view === activeProductView) return true;
+      if (view !== 'meeting') pendingMeetingAction = null;
       if (meetingImportRunning && view !== 'meeting') { showToast('请先完成或取消音频导入'); return false; }
-      if (view !== 'meeting' && ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) {
+      if (view !== 'meeting' && (meetingCaptureStarting || ['connecting', 'recording', 'paused'].includes(recorderState))) {
         showToast('请先结束当前录音，再切换功能');
         return false;
       }
@@ -2106,6 +2174,8 @@
       }
       if (activeProductView === 'copilot' && view !== 'copilot') stopCopilotAudio();
       if (activeProductView === 'library' && view !== 'library') stopLibraryPlayback();
+      if (activeProductView === 'studio' && view !== 'studio') stopCloneReferenceRecording();
+      if (activeProductView === 'meeting' && view !== 'meeting') $('meeting-audio-player').pause();
       activeProductView = view;
       if (view === 'library') {
         loadVoiceLibrary();
@@ -2409,9 +2479,8 @@
       select.value = selectedTtsVoice;
       select.disabled = !channel.selectable || (voiceSource !== 'personal' && voices.length < 2);
       systemTtsKeyConfigured = Boolean(channel.selectable && channel.capability === 'tts');
-      const healthLabels = { available: '可用', failed: '调用异常', unverified: '未验证', unconfigured: '未配置', unintegrated: '未接入' };
-      const detail = channel.reason || (channel.capability === 'voiceclone' ? '上传参考音后生成' : `${voices.length} 个音色`);
-      $('audio-channel-status').textContent = [channel.provider, channel.model, detail, healthLabels[channel.health?.state]].filter(Boolean).join(' · ');
+      $('tts-char-limit').textContent = String(channel.max_chars || 800);
+      updateAudioChannelStatus(channel);
       $('tts-model-badge').textContent = channel.model || 'TTS';
       $('system-key-status').textContent = channel.reason || '当前渠道暂不可用';
       $('system-key-status').hidden = Boolean(channel.selectable);
@@ -2429,6 +2498,14 @@
       updateVoiceSubmitState();
     }
 
+    function updateAudioChannelStatus(channel) {
+      const detail = channel.reason || (channel.capability === 'voiceclone' ? '上传参考音后生成' : `${channel.voices.length} 个音色`);
+      const health = channel.health;
+      const status = health?.state === 'failed' ? channelFailureLabel(health.reason) : CHANNEL_HEALTH_LABELS[health?.state];
+      const limit = channel.max_chars ? `每次最多 ${channel.max_chars} 字` : '';
+      $('audio-channel-status').textContent = [channel.provider, channel.model, detail, status, limit].filter(Boolean).join(' · ');
+    }
+
     function renderAudioChannels(payload) {
       if (!payload || !Array.isArray(payload.channels)) return;
       audioChannels = payload.channels.filter((item) => item.id !== PERSONAL_CHANNEL)
@@ -2441,11 +2518,12 @@
       const select = $('audio-channel');
       select.querySelectorAll('option').forEach((item) => item.remove());
       audioChannels.forEach((channel) => {
+        if (channel.health?.state === 'unintegrated') return;
         const option = document.createElement('option');
         option.value = channel.id;
         const label = channel.capability === 'voiceclone' ? channel.label : channel.provider || channel.label;
         option.textContent = `${label} · ${channel.kind === 'local' ? '本地' : 'API'}${channel.selectable ? '' : '（' + (channel.reason || '未配置') + '）'}`;
-        // Unavailable channels stay selectable for their visible explanation, never for generation.
+        option.disabled = !channel.selectable;
         select.appendChild(option);
       });
       const next = audioChannels.find((item) => item.id === selectedAudioChannel)
@@ -2498,6 +2576,13 @@
 
     function updateTtsCount() {
       $('tts-char-count').textContent = String($('tts-text').value.length);
+    }
+
+    function exceedsVoiceLimit(text) {
+      const limit = currentAudioChannel()?.max_chars;
+      if (!limit || Array.from(text).length <= limit) return false;
+      showToast(`该渠道一次最多合成 ${limit} 字，请分段生成`);
+      return true;
     }
 
     function setMeetingTitleMode(mode, label = '') {
@@ -2600,6 +2685,7 @@
         thinking: ['正在思考', '正在思考', '已经听到，正在组织回答'],
         speaking: ['正在回复', '正在回复', '可以随时开口打断'],
         muted: ['麦克风已关闭', '已静音', '点击恢复麦克风'],
+        'turn-ready': ['本轮已完成', '继续说话', '点击开启麦克风'],
         ended: ['对话已结束', '再次对话', '开始一个新的实时会话'],
         error: ['连接异常', '重新连接', '点击重新建立会话'],
       }[state] || ['状态更新', '开始对话', ''];
@@ -2608,12 +2694,24 @@
       $('conversation-status').querySelector('span').textContent = detail || copy[0];
       $('conversation-main-label').textContent = copy[1];
       $('conversation-main-hint').textContent = copy[2];
-      $('conversation-main').disabled = state === 'connecting';
-      $('conversation-mute').disabled = !isRealtimeActive() || state === 'connecting';
-      $('conversation-end').disabled = !isRealtimeActive();
-      $('conversation-voice').disabled = isRealtimeActive();
+      const turn = turnMode();
+      $('conversation-mode-hint').textContent = turn ? '分轮对话 · 每轮最多 30 秒' : '随时可以打断';
+      $('conversation-privacy').textContent = turn
+        ? '语音由本站自动转写，最近 7 条文字交给 CRS 回答。仅用本机语音朗读，账号保存文字，不保存音频。'
+        : '不保存对话音频';
+      if (turn && ['listening', 'speaking'].includes(state)) {
+        $('conversation-main-label').textContent = state === 'speaking' ? '停止朗读' : '提交本轮';
+        $('conversation-main-hint').textContent = state === 'speaking' ? '已关闭麦克风' : '停顿后自动提交';
+      }
+      $('conversation-main').disabled = state === 'connecting' || (turn && state === 'thinking');
+      $('conversation-mute').disabled = turn ? !['listening', 'muted'].includes(state) : !isRealtimeActive() || state === 'connecting';
+      $('conversation-end').disabled = !isRealtimeActive() && state !== 'turn-ready';
+      $('conversation-voice').disabled = turn || isRealtimeActive();
+      $('conversation-voice').hidden = turn;
+      document.querySelectorAll('[data-conversation-prompt]').forEach(button => { button.disabled = turn && isRealtimeActive(); });
       $('conversation-model').disabled = isRealtimeActive();
       $('conversation-mute').querySelector('span:last-child').textContent = realtimeMuted ? '恢复声音' : '静音';
+      $('conversation-mute').setAttribute('aria-label', realtimeMuted ? '恢复麦克风' : '静音');
       $('conversation-mute').querySelector('.side-control-icon').textContent = realtimeMuted ? '○' : '⌁';
     }
 
@@ -2754,6 +2852,11 @@
     function sendRealtimeTextPrompt(text) {
       const normalized = String(text || '').trim();
       if (!normalized) return;
+      if (conversationActionRunning) { showToast('对话记录正在更新，请稍后重试'); return; }
+      if (turnMode()) {
+        if (!isRealtimeActive()) { pendingRealtimePrompt = normalized; void startRealtimeConversation(); }
+        return;
+      }
       if (!realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN || !realtimeSessionConfigured || realtimeState === 'connecting') {
         pendingRealtimePrompt = normalized;
         if (!isRealtimeActive()) startRealtimeConversation();
@@ -2774,6 +2877,8 @@
     function handleRealtimeUpstreamEvent(event) {
       const type = String(event && event.type || '');
       if (type === 'session.updated') {
+        clearTimeout(realtimeConnectTimer);
+        realtimeConnectTimer = null;
         realtimeSendingAudio = true;
         if (!realtimeMuted) setRealtimeState('listening');
         if (pendingRealtimePrompt) {
@@ -2801,7 +2906,7 @@
         if (!realtimeMuted) setRealtimeState('listening');
       } else if (type === 'error') {
         const message = event.error && event.error.message ? event.error.message : '实时模型返回错误';
-        setRealtimeState('error', message.slice(0, 30));
+        finishRealtimeConversation('error', String(message).slice(0, 120));
       }
     }
 
@@ -2812,16 +2917,180 @@
       else if (payload.demo_event === 'transcript.delta') handleRealtimeTranscript(payload);
       else if (payload.demo_event === 'audio.delta') enqueueRealtimeAudio(payload.audio, Number(payload.sample_rate || 24000));
       else if (payload.demo_event === 'upstream.event') handleRealtimeUpstreamEvent(payload.event || {});
-      else if (payload.demo_event === 'proxy.error') setRealtimeState('error', payload.message || '实时服务连接失败');
+      else if (payload.demo_event === 'proxy.error') finishRealtimeConversation('error', payload.message || '实时服务连接失败');
     }
 
-    async function startRealtimeMicrophone() {
+    // One microphone window per turn. A turn owns its ASR socket, pending
+    // answer and local utterance until cancelled, even if a callback arrives late.
+    let voiceTurn = null;
+    function turnMode() { return $('conversation-model').value === 'turn-chat'; }
+
+    function closeTurnInput() {
+      stopRealtimeInput();
+      if (!realtimeSocket) return;
+      const socket = realtimeSocket;
+      realtimeSocket = null;
+      socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+      if (socket.readyState <= WebSocket.OPEN) socket.close();
+    }
+
+    function releaseVoiceTurn() {
+      const turn = voiceTurn;
+      if (!turn) return;
+      voiceTurn = null;
+      clearTimeout(turn.timer);
+      turn.controller.abort();
+      closeTurnInput();
+      if (turn.utterance) window.speechSynthesis.cancel();
+    }
+
+    function nextVoiceTurn(detail = '') {
+      if (!voiceTurn) return;
+      releaseVoiceTurn();
+      setRealtimeState('turn-ready', detail);
+    }
+
+    function readTurnAnswer(turn, text) {
+      const silent = () => {
+        if (voiceTurn === turn) nextVoiceTurn('已收到文字回复，当前无法在本机朗读');
+      };
+      try {
+        // A platform voice backed by a network service would send the answer elsewhere.
+        const speech = window.speechSynthesis;
+        const voice = speech?.getVoices().find(item => item.localService && /^zh([_-]|$)/i.test(item.lang));
+        if (!voice || !window.SpeechSynthesisUtterance) return silent();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.onend = () => { if (voiceTurn === turn) nextVoiceTurn(); };
+        utterance.onerror = silent;
+        turn.utterance = utterance;
+        turn.timer = setTimeout(silent, 45000);
+        setRealtimeState('speaking');
+        speech.speak(utterance);
+      } catch (_) { silent(); }
+    }
+
+    async function answerVoiceTurn(turn, text) {
+      if (turn !== voiceTurn || turn.submitted) return;
+      turn.submitted = true;
+      clearTimeout(realtimeConnectTimer);
+      clearTimeout(turn.timer);
+      closeTurnInput();
+      const question = text.trim();
+      if (!/[\p{L}\p{N}]/u.test(question)) return nextVoiceTurn('没听清，请再说一次');
+      realtimeMessages.push({role: 'user', text: question, final: true, source: 'turn'});
+      ensureActiveConversation();
+      renderRealtimeMessages();
+      scheduleConversationSave(0);
+      if (question.length > 500) return nextVoiceTurn('本轮超过 500 字，已保留文字，请分段提问');
+      setRealtimeState('thinking');
+      turn.timer = setTimeout(() => turn.controller.abort(), 35000);
+      try {
+        const messages = realtimeMessages.slice(-7).map(({role, text}) => ({role, text: text.slice(0, 500)}));
+        const result = await fetch('/api/realtime/turn', {
+          method: 'POST', headers: meetingHeaders(true), body: JSON.stringify({messages}),
+          signal: turn.controller.signal, cache: 'no-store', redirect: 'error',
+        });
+        if (!result.ok) throw new Error(result.status === 429 ? '提问较快，请稍后再试'
+          : [401, 403].includes(result.status) ? '请重新登录后再试' : '暂未收到回答，请稍后重试');
+        const reply = (await result.json()).text;
+        if (voiceTurn !== turn) return;
+        if (typeof reply !== 'string' || !reply.trim()) throw new Error('回复为空，请稍后重试');
+        clearTimeout(turn.timer);
+        realtimeMessages.push({role: 'assistant', text: reply, final: true, source: 'turn'});
+        renderRealtimeMessages();
+        scheduleConversationSave(0);
+        readTurnAnswer(turn, reply);
+      } catch (error) {
+        if (voiceTurn === turn) nextVoiceTurn(error.name === 'AbortError' ? '等待回复超时，请稍后重试' : error.message);
+      }
+    }
+
+    function submitTurnAudio() {
+      const turn = voiceTurn;
+      if (!turn || turn.closing || !realtimeSendingAudio) return;
+      turn.closing = true;
+      clearTimeout(turn.timer);
+      stopRealtimeInput();
+      realtimeMuted = false;
+      setRealtimeState('thinking', '正在转写本轮发言');
+      turn.timer = setTimeout(() => {
+        if (voiceTurn === turn) finishRealtimeConversation('error', '本轮转写超时，请重试');
+      }, 30000);
+      try { realtimeSocket.send(JSON.stringify({type: 'asr.stream.finish'})); }
+      catch (_) { finishRealtimeConversation('error', '转写连接已断开'); }
+    }
+
+    function sendTurnAudio(pcm, rms) {
+      const turn = voiceTurn;
+      realtimeSocket.send(JSON.stringify({type: 'asr.stream.append', audio: bytesToBase64(new Uint8Array(pcm.buffer))}));
+      // Count samples, so audio callback cadence and background tabs do not change the silence interval.
+      if (rms >= .015) { turn.voiced += pcm.length; turn.quiet = 0; }
+      else turn.quiet += pcm.length;
+      if (turn.voiced >= 2400 && turn.quiet >= 19200) submitTurnAudio();
+    }
+
+    async function startVoiceTurn(epoch) {
+      const turn = {controller: new AbortController(), text: '', confirmed: '', voiced: 0, quiet: 0};
+      voiceTurn = turn;
+      if (pendingRealtimePrompt) {
+        const text = pendingRealtimePrompt;
+        pendingRealtimePrompt = '';
+        return answerVoiceTurn(turn, text);
+      }
+      await startRealtimeMicrophone(epoch);
+      if (voiceTurn !== turn) return;
+      const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/asr/stream`);
+      realtimeSocket = socket;
+      const current = () => turn === voiceTurn && socket === realtimeSocket;
+      socket.onopen = () => {
+        if (current()) socket.send(JSON.stringify({type: 'asr.stream.start', channel: 'auto', sample_rate: 16000, chunk_seconds: 4}));
+      };
+      socket.onerror = socket.onclose = () => {
+        if (current()) finishRealtimeConversation('error', '本轮转写连接已断开');
+      };
+      socket.onmessage = event => {
+        if (!current()) return;
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.demo_event === 'asr.stream.started') {
+            if (!['funasr-cpu','funasr-gpu'].includes(payload.channel) && !(payload.channel === 'api-server' && localQwenAsr)) {
+              finishRealtimeConversation('error', '本地转写不可用，未发送语音');
+              return;
+            }
+            if (turn.closing || realtimeSendingAudio) return;
+            clearTimeout(realtimeConnectTimer);
+            realtimeSendingAudio = true;
+            setRealtimeState('listening');
+            turn.timer = setTimeout(() => { if (current()) submitTurnAudio(); }, 30000);
+          } else if (payload.demo_event === 'asr.stream.result') {
+            const text = payload.board_event?.text || payload.result?.corrected_text || '';
+            if (text.trim()) turn.text = text;
+          } else if (payload.demo_event === 'asr.stream.done') {
+            if (payload.final === false) { turn.confirmed += turn.text; turn.text = ''; }
+            else void answerVoiceTurn(turn, turn.confirmed + turn.text);
+          } else if (payload.demo_event === 'asr.stream.error') {
+            finishRealtimeConversation('error', payload.message || '本轮转写失败');
+          }
+        } catch (_) { finishRealtimeConversation('error', '无法读取本轮转写'); }
+      };
+    }
+
+    async function startRealtimeMicrophone(epoch) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      realtimeMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      // The permission prompt may resolve after End or after another session has started.
+      if (epoch !== realtimeEpoch) { stream.getTracks().forEach(track => track.stop()); return; }
+      realtimeMicStream = stream;
+      stream.getTracks().forEach(track => track.addEventListener?.('ended', () => {
+        if (epoch === realtimeEpoch) finishRealtimeConversation('error', '麦克风已断开，请重新连接');
+      }, { once: true }));
       realtimeInputContext = new AudioContextClass();
       realtimeInputSource = realtimeInputContext.createMediaStreamSource(realtimeMicStream);
       realtimeInputProcessor = realtimeInputContext.createScriptProcessor(4096, 1, 1);
       realtimeInputProcessor.onaudioprocess = (event) => {
+        if (epoch !== realtimeEpoch) return;
         const input = event.inputBuffer.getChannelData(0);
         let energy = 0;
         for (const sample of input) energy += sample * sample;
@@ -2829,6 +3098,7 @@
         $('realtime-chat').style.setProperty('--voice-level', level.toFixed(3));
         if (!realtimeSendingAudio || realtimeMuted || !realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN) return;
         const pcm = floatTo16BitPCM(downsample(input, realtimeInputContext.sampleRate, 16000));
+        if (voiceTurn) { sendTurnAudio(pcm, Math.sqrt(energy / Math.max(1, input.length))); return; }
         realtimeSocket.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: bytesToBase64(new Uint8Array(pcm.buffer)) }));
       };
       realtimeInputSource.connect(realtimeInputProcessor);
@@ -2846,38 +3116,49 @@
 
     async function startRealtimeConversation() {
       if (isRealtimeActive()) return;
+      if (conversationActionRunning) { showToast('对话记录正在更新，请稍后重试'); return; }
       if (['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) { showToast('请先结束当前会议录音'); return; }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setRealtimeState('error', '当前浏览器不支持麦克风'); return; }
-      if ((realtimeState === 'ended' || realtimeState === 'error') && realtimeMessages.length) await createNewConversation({ announce: false });
-      ensureActiveConversation();
-      scheduleConversationSave(0);
-      realtimeClosing = false;
+      const continuing = turnMode() && realtimeState === 'turn-ready';
+      if (turnMode() && !hasVoiceSession()) { pendingRealtimePrompt = ''; showToast('分轮对话需要登录'); return; }
+      if (continuing && realtimeMessages.length >= 199) { showToast('请先新建对话'); return; }
+      if (!(turnMode() && pendingRealtimePrompt) && !navigator.mediaDevices?.getUserMedia) { pendingRealtimePrompt = ''; setRealtimeState('error', '当前浏览器不支持麦克风'); return; }
+      const epoch = ++realtimeEpoch;
       realtimeMuted = false;
       realtimeSessionConfigured = false;
       realtimeResponseDone = false;
       setRealtimeState('connecting');
+      realtimeConnectTimer = setTimeout(() => {
+        if (epoch === realtimeEpoch) finishRealtimeConversation('error', '连接超时，请检查麦克风权限或稍后重试');
+      }, 30000);
       try {
+        if (activeConversationId && !continuing) {
+          const saved = await saveActiveConversation();
+          if (epoch !== realtimeEpoch) return;
+          if (saved === false) { finishRealtimeConversation('error', '上次对话未保存，请重试'); return; }
+          resetConversationDraft();
+        }
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (turnMode()) { await startVoiceTurn(epoch); return; }
         realtimeOutputContext = new AudioContextClass({ sampleRate: 24000 });
         await realtimeOutputContext.resume();
-        await startRealtimeMicrophone();
+        if (epoch !== realtimeEpoch) return;
+        await startRealtimeMicrophone(epoch);
+        if (epoch !== realtimeEpoch) return;
         const realtimeModel = $('conversation-model').value || 'qwen-audio-3.0-realtime-plus';
         realtimeSocket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/realtime?model=${encodeURIComponent(realtimeModel)}`);
-        realtimeSocket.onmessage = handleRealtimeMessage;
-        realtimeSocket.onerror = () => setRealtimeState('error', '无法连接实时对话服务');
+        realtimeSocket.onmessage = (event) => {
+          if (epoch !== realtimeEpoch) return;
+          try { handleRealtimeMessage(event); }
+          catch (_) { finishRealtimeConversation('error', '实时消息处理失败，请重新连接'); }
+        };
+        realtimeSocket.onerror = () => {
+          if (epoch === realtimeEpoch) finishRealtimeConversation('error', '无法连接实时对话服务');
+        };
         realtimeSocket.onclose = () => {
-          const manual = realtimeClosing;
-          realtimeSocket = null;
-          realtimeSessionConfigured = false;
-          stopRealtimeInput();
-          stopRealtimePlayback(false);
-          if (realtimeOutputContext) { realtimeOutputContext.close(); realtimeOutputContext = null; }
-          if (!manual && !['ended', 'error'].includes(realtimeState)) setRealtimeState('error', '实时对话连接已断开');
+          if (epoch === realtimeEpoch) finishRealtimeConversation('error', '实时对话连接已断开');
         };
       } catch (error) {
-        stopRealtimeInput();
-        if (realtimeOutputContext) { realtimeOutputContext.close(); realtimeOutputContext = null; }
-        setRealtimeState('error', error && error.name === 'NotAllowedError' ? '请允许使用麦克风' : '无法启动实时对话');
+        if (epoch === realtimeEpoch) finishRealtimeConversation('error', error && error.name === 'NotAllowedError' ? '请允许使用麦克风' : '无法启动实时对话');
       }
     }
 
@@ -2885,29 +3166,42 @@
       if (!isRealtimeActive() || realtimeState === 'connecting') return;
       realtimeMuted = !realtimeMuted;
       if (realtimeMuted) {
-        if (realtimeSocket && realtimeSocket.readyState === WebSocket.OPEN) realtimeSocket.send(JSON.stringify({ type: 'input_audio_buffer.clear' }));
+        if (!voiceTurn && realtimeSocket && realtimeSocket.readyState === WebSocket.OPEN) realtimeSocket.send(JSON.stringify({ type: 'input_audio_buffer.clear' }));
         setRealtimeState('muted');
       } else {
         setRealtimeState('listening');
       }
     }
 
-    function endRealtimeConversation() {
-      if (!isRealtimeActive()) return;
-      realtimeClosing = true;
+    function finishRealtimeConversation(state, detail = '') {
+      if (!isRealtimeActive() && realtimeState !== 'turn-ready') return;
+      realtimeEpoch++;
+      releaseVoiceTurn();
+      clearTimeout(realtimeConnectTimer);
+      realtimeConnectTimer = null;
+      pendingRealtimePrompt = '';
       realtimeMuted = false;
       stopRealtimePlayback(false);
       stopRealtimeInput();
       if (realtimeSocket) {
-        realtimeSocket.onclose = null;
+        realtimeSocket.onmessage = realtimeSocket.onerror = realtimeSocket.onclose = null;
         if (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING) realtimeSocket.close();
         realtimeSocket = null;
       }
       if (realtimeOutputContext) { realtimeOutputContext.close(); realtimeOutputContext = null; }
       realtimeSessionConfigured = false;
-      setRealtimeState('ended');
+      // Remove empty listening indicators. Keep readable text even if the final packet was lost.
+      realtimeMessages = realtimeMessages.filter(message => message.text.trim());
+      realtimeMessages.forEach(message => { message.final = true; });
+      realtimeDrafts = { user: null, assistant: null };
+      if (realtimeMessages.length) ensureActiveConversation();
+      renderRealtimeMessages();
+      setRealtimeState(state, detail);
       scheduleConversationSave(0);
     }
+
+    function endRealtimeConversation() { finishRealtimeConversation('ended'); }
+    window.addEventListener('pagehide', endRealtimeConversation);
 
     function humanBytes(value) {
       const bytes = Number(value || 0);
@@ -2933,6 +3227,7 @@
       const text = $('tts-text').value.trim();
       const voice = selectedVoiceId();
       if (!text) { showToast('请先输入要生成的文字'); return; }
+      if (exceedsVoiceLimit(text)) return;
       if (!voice || ttsGenerating) return;
       const channel = currentAudioChannel();
       const channelId = selectedAudioChannel;
@@ -3258,7 +3553,7 @@
       }
     }
 
-    const CHANNEL_HEALTH_LABELS = { available: '可用', failed: '异常', unverified: '未验证', unconfigured: '未配置', unintegrated: '未接入' };
+    const CHANNEL_HEALTH_LABELS = { available: '可用', connected: '已连通', idle: '未就绪', failed: '异常', unverified: '未验证', unconfigured: '未配置', unintegrated: '未接入' };
     const CHANNEL_FAILURE_LABELS = { network: '网络问题', timeout: '超时', authentication: '鉴权失败', quota: '额度用完', entitlement: '套餐不支持', configuration: '配置不完整', permission: '未开启', protocol: '服务异常', request: '调用失败', unavailable: '不可用', degraded: '服务降级', job: '任务失败', redirect: '服务异常' };
     function channelFailureLabel(reason) {
       const http = /^http-(\d{3})$/.exec(String(reason || ''));
@@ -3266,8 +3561,13 @@
       return CHANNEL_FAILURE_LABELS[reason] || '调用失败';
     }
     let modelChannelsPayload = null;
+    let modelChannelsVersion = 0;
+    const probingChannels = new Set();
+    const probeErrors = new Map();
     let selectedAsrRoute = null;
     let offeredAsrChannels = null;
+    let listedAsrChannels = null;
+    let localQwenAsr = false;
     let asrSelectionPending = false;
 
     function canUseAsrSelection() {
@@ -3300,37 +3600,75 @@
       if (payload !== undefined) modelChannelsPayload = payload;
       payload = modelChannelsPayload;
       const container = $('model-channels');
+      const canCheck = Boolean(storageMode === 'account' && csrfToken && authUser);
+      $('legacy-plan-check').hidden = true;
+      $('channel-probe-guide').textContent = canCheck
+        ? '每个渠道每分钟可检测一次。仅用固定测试内容，不读取录音或会议记录。'
+        : '登录后可逐项检测。';
       if (!payload || !Array.isArray(payload.channels)) {
-        container.innerHTML = '<p class="settings-note">渠道列表暂时读不到。</p>';
+        container.innerHTML = '<p class="settings-note">渠道列表暂时读不到。<button type="button" class="link-button" data-reload-channels>重试</button></p>';
         return;
+      }
+      const plan = payload.channels.find(channel => channel.id === 'volcengine-plan');
+      $('legacy-plan-check').hidden = !(canCheck && plan?.configured && plan.probe_requires_confirmation === undefined);
+      for (const channel of payload.channels) {
+        const audio = audioChannels.find(item => item.id === channel.id);
+        if (audio && channel.health) {
+          audio.health = channel.health;
+          if (audio === currentAudioChannel()) updateAudioChannelStatus(audio);
+        }
+        const select = channel.capability === 'asr' ? $('asr-channel') : audio ? $('audio-channel') : null;
+        const option = select && Array.from(select.options).find(item => item.value === channel.id);
+        if (option) {
+          const label = option.dataset.baseLabel || option.textContent;
+          option.dataset.baseLabel = label;
+          const state = channel.health?.state;
+          const hint = state === 'failed' ? channelFailureLabel(channel.health.reason) : CHANNEL_HEALTH_LABELS[state];
+          option.textContent = channel.configured && hint ? `${label} · ${hint}` : label;
+        }
       }
       // The ASR row that is in effect follows this browser's choice, not only the server default.
       const activeAsr = asrSelectionPending || selectedAsrRoute?.actual === null
         ? null : selectedAsrRoute?.actual || payload.routing?.asr?.active;
       container.innerHTML = (payload.capabilities || []).map((capability) => {
         const rows = payload.channels.filter((channel) => channel.capability === capability.id &&
-          (capability.id !== 'asr' || !offeredAsrChannels || offeredAsrChannels.has(channel.id)));
+          (capability.id !== 'asr' || !listedAsrChannels || listedAsrChannels.has(channel.id)));
         if (!rows.length) return '';
+        const automatic = rows.filter(channel => channel.configured && channel.auto);
         return `
           <section class="channel-group" data-capability="${escapeHtml(capability.id)}">
             <h4>${escapeHtml(capability.label)}</h4>
             <ul class="channel-list">${rows.map((channel) => {
-              const active = channel.configured && (capability.id === 'asr' ? channel.id === activeAsr : channel.active);
+              const active = channel.configured && (capability.id === 'asr' ? channel.id === activeAsr
+                : capability.id === 'realtime' ? (channel.id === 'turn-chat') === turnMode()
+                : capability.id === 'tts' && selectedAudioChannel ? channel.id === selectedAudioChannel : channel.active);
               const health = channel.health || {};
               const state = health.state || 'unverified';
+              const stateLabel = channel.id === 'turn-chat' && state === 'available' ? '文字回复可用'
+                : CHANNEL_HEALTH_LABELS[state] || '未验证';
               const detail = state === 'failed' ? `（${channelFailureLabel(health.reason)}）`
                 : state === 'unverified' && health.last_ok_at ? `（上次可用 ${channelAgo(health.last_ok_at)}）`
-                : state === 'available' && health.checked_at ? `（${channelAgo(health.checked_at)}）` : '';
-              const routing = state === 'unintegrated' ? '暂未接入合成' : channel.auto ? `自动第 ${channel.order} 位` : '仅手动';
+                : health.checked_at && state !== 'unverified' ? `（${channelAgo(health.checked_at)}）` : '';
+              const routing = state === 'unintegrated' ? '仅提供试听' : !channel.configured ? ''
+                : capability.id === 'asr' && channel.auto ? `自动第 ${automatic.indexOf(channel) + 1} 位` : channel.auto || channel.id === 'turn-chat' ? '' : '仅手动';
+              const busy = probingChannels.has(channel.id);
+              const labAllowed = channel.id !== 'clone-lab' || ['owner', 'admin'].includes(authUser?.role);
+              const canProbe = canCheck && labAllowed && channel.configured && typeof channel.probe_requires_confirmation === 'boolean';
+              const test = channelProbeDescription(channel);
               return `
                 <li class="channel-row${active ? ' active' : ''}" data-channel-id="${escapeHtml(channel.id)}" data-health="${escapeHtml(state)}" data-active="${active ? 'true' : 'false'}" data-auto-order="${channel.auto ? escapeHtml(channel.order) : ''}">
                   <span class="channel-name">${escapeHtml(channel.label)}
                     <span class="chip kind-${channel.kind === 'api' ? 'api' : 'local'}">${channel.kind === 'api' ? 'API' : '本地'}</span>
-                    ${active ? '<span class="chip active-chip">生效中</span>' : ''}
+                    ${active ? '<span class="chip active-chip">当前选择</span>' : ''}
                     ${channel.experimental ? '<span class="chip">实验</span>' : ''}
                   </span>
-                  <span class="health ${escapeHtml(state)}">${CHANNEL_HEALTH_LABELS[state] || state}${escapeHtml(detail)}</span>
-                  <span class="channel-meta"><span>${escapeHtml(channel.provider)} · ${escapeHtml(channel.model)}</span><span>${routing}</span>${channel.note ? `<span>${escapeHtml(channel.note)}</span>` : ''}</span>
+                  <span class="health ${escapeHtml(state)}">${escapeHtml(stateLabel)}${escapeHtml(detail)}</span>
+                  <span class="channel-meta"><span>${escapeHtml(channel.provider)} · ${escapeHtml(channel.model)}</span><span>${escapeHtml(routing)}</span>${channel.note ? `<span>${escapeHtml(channel.note)}</span>` : ''}${labAllowed ? '' : '<span>仅管理员</span>'}</span>
+                  ${canProbe ? `<div class="channel-check">
+                    <button type="button" class="token-button secondary" data-probe-channel="${escapeHtml(channel.id)}"
+                      aria-label="检测${escapeHtml(channel.label)}" ${busy ? 'disabled' : ''}>${busy ? '检测中…' : '检测'}</button>
+                    <small>${escapeHtml(probeErrors.get(channel.id) || test)}</small>
+                  </div>` : ''}
                 </li>`;
             }).join('')}</ul>
           </section>`;
@@ -3338,14 +3676,67 @@
     }
 
     async function loadModelChannels() {
+      const version = ++modelChannelsVersion;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
       try {
-        const response = await fetch('/api/channels', { cache: 'no-store' });
+        const response = await fetch('/api/channels', { cache: 'no-store', signal: controller.signal });
         if (!response.ok) throw new Error('channels unavailable');
-        renderModelChannels(await response.json());
+        const result = await response.json();
+        if (version === modelChannelsVersion) renderModelChannels(result);
       } catch (_) {
-        renderModelChannels(null);
-      }
+        if (version === modelChannelsVersion) renderModelChannels(null);
+      } finally { clearTimeout(timer); }
       return modelChannelsPayload;
+    }
+
+    function channelProbeDescription(channel) {
+      if (channel.capability === 'voice-clone') return channel.id === 'clone-lab' ? '检查工作台连接' : '只查就绪状态，不启动模型';
+      if (channel.id === 'turn-chat') return '核对本地识别路由，只测试文字回复';
+      if (channel.capability === 'realtime') return '只建立会话，不打开麦克风';
+      if (channel.capability === 'asr') {
+        if (channel.id === 'api-server' && !channel.probe_requires_confirmation) return '只查识别服务就绪状态';
+        if (channel.id === 'funasr-gpu') return '只对已加载的模型测试静音';
+        if (channel.id === 'funasr-cpu') return '静音测试，首次加载可能需要一分钟';
+        return '发送一小段静音，检查识别接口';
+      }
+      return channel.capability === 'tts' ? '合成一句测试音频，不保存' : '用固定短句测试生成';
+    }
+
+    async function probeModelChannel(id) {
+      const channel = modelChannelsPayload?.channels?.find(item => item.id === id);
+      if (!channel?.configured || !csrfToken || probingChannels.has(id)) return;
+      const external = channel.probe_requires_confirmation;
+      if (external && !confirm(`检测${channel.label}将${channelProbeDescription(channel)}。服务商可能计费或扣除套餐额度，继续吗？`)) return;
+      probingChannels.add(id);
+      probeErrors.delete(id);
+      renderModelChannels();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), id === 'funasr-cpu' ? 70000 : 40000);
+      try {
+        const response = await fetch(`/api/channels/${encodeURIComponent(id)}/probe${external ? '?confirm=true' : ''}`, {
+          method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, signal: controller.signal, redirect: 'error',
+        });
+        if (!response.ok) {
+          probeErrors.set(id, response.status === 429 ? '请等一分钟再检测' : [401, 403].includes(response.status)
+            ? '登录已失效，请重新登录' : '检测请求失败，请刷新渠道再试');
+          return;
+        }
+        const result = await response.json();
+        if (result.id !== id || !result.health?.state) throw new Error('invalid probe');
+        const current = modelChannelsPayload?.channels?.find(item => item.id === id);
+        if (current) {
+          ++modelChannelsVersion;
+          current.health = result.health;
+        } else await loadModelChannels();
+        if (channel.capability === 'asr') await refreshAsrRouteStatus();
+      } catch (error) {
+        probeErrors.set(id, error.name === 'AbortError' ? '检测超时，请稍后刷新' : '未收到检测结果，请重试');
+      } finally {
+        clearTimeout(timeout);
+        probingChannels.delete(id);
+        renderModelChannels();
+      }
     }
 
     const THEME_KEY = 'speakr.theme.v1';
@@ -3932,7 +4323,7 @@
       return guestDbPromise;
     }
 
-    async function guestDbRequest(mode, operation, storeName = GUEST_STORE) {
+    async function guestDbRequest(mode, operation, storeName = GUEST_STORE, requireExistingId = null) {
       const db = await openGuestDb();
       return new Promise((resolve, reject) => {
         const transaction = db.transaction(storeName, mode);
@@ -3943,15 +4334,47 @@
         transaction.oncomplete = () => resolve(result);
         transaction.onabort = () => reject(transaction.error || request?.error || new Error('浏览器存储事务已中止'));
         transaction.onerror = () => reject(transaction.error || request?.error || new Error('浏览器存储事务失败'));
-        try {
-          request = operation(transaction.objectStore(storeName));
-          request.onsuccess = () => { result = request.result; };
-          request.onerror = () => reject(request.error || new Error('浏览器存储操作失败'));
-        } catch (error) {
-          try { transaction.abort(); } catch (_) {}
-          reject(error);
-        }
+        const store = transaction.objectStore(storeName);
+        const apply = () => {
+          try {
+            request = operation(store);
+            request.onsuccess = () => { result = request.result; };
+            request.onerror = () => reject(request.error || new Error('浏览器存储操作失败'));
+          } catch (error) {
+            try { transaction.abort(); } catch (_) {}
+            reject(error);
+          }
+        };
+        if (!requireExistingId) { apply(); return; }
+        // Check and update in the same transaction so another tab cannot delete in between.
+        request = store.get(requireExistingId);
+        request.onsuccess = () => {
+          if (!request.result) {
+            reject(Object.assign(new Error('该记录已在其他窗口删除，请先复制文字'), {status: 412}));
+            return;
+          }
+          apply();
+        };
       });
+    }
+
+    // Bound both the response headers and body. A stalled save must not hold
+    // the entire meeting queue forever.
+    async function meetingRequest(url, options, failure) {
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        if (response.status === 401) throw new Error('登录已过期，请先复制文字再登录');
+        if (response.status === 412) throw Object.assign(new Error('该记录已在其他窗口删除，请先复制文字'), {status: 412});
+        if (response.status === 404 && options.method === 'DELETE') return {};
+        const result = response.status === 204 ? {} : await response.json();
+        if (!response.ok) throw new Error(typeof result.detail === 'string' ? failure + '，' + result.detail : failure);
+        return result;
+      } catch (error) {
+        if (error.name === 'AbortError') throw new Error(failure + '，请求超时');
+        throw error;
+      } finally { clearTimeout(deadline); }
     }
 
     async function listStoredMeetings() {
@@ -3967,31 +4390,25 @@
 
     async function getStoredMeeting(meetingId) {
       if (storageMode === 'guest') return guestDbRequest('readonly', (store) => store.get(meetingId));
-      const response = await fetch(`/api/meetings/${encodeURIComponent(meetingId)}`);
-      if (response.status === 401) throw new Error('登录已过期');
-      if (!response.ok) throw new Error('会议读取失败');
-      return response.json();
+      return meetingRequest(`/api/meetings/${encodeURIComponent(meetingId)}`, { method: 'GET' }, '会议读取失败');
     }
 
     async function putStoredMeeting(meetingId, payload, targetMode = storageMode, targetCsrfToken = csrfToken) {
       if (targetMode === 'guest') {
         const localRecord = { id: meetingId, ...payload, preview: payload.transcript_segments.map((segment) => segment.text).join(' ').slice(0, 120) };
-        await guestDbRequest('readwrite', (store) => store.put(localRecord));
+        await guestDbRequest('readwrite', (store) => store.put(localRecord), GUEST_STORE, persistedMeetings.has(meetingId) ? meetingId : null);
         return localRecord;
       }
-      const response = await fetch(`/api/meetings/${encodeURIComponent(meetingId)}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': targetCsrfToken }, body: JSON.stringify(payload),
-      });
-      if (response.status === 401) throw new Error('登录已过期');
-      if (!response.ok) throw new Error('会议保存失败');
-      return response.json();
+      const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': targetCsrfToken };
+      if (persistedMeetings.has(meetingId)) headers['If-Match'] = '*';
+      return meetingRequest(`/api/meetings/${encodeURIComponent(meetingId)}`, {
+        method: 'PUT', headers, body: JSON.stringify(payload),
+      }, '会议保存失败');
     }
 
     async function removeStoredMeeting(meetingId) {
       if (storageMode === 'guest') return guestDbRequest('readwrite', (store) => store.delete(meetingId));
-      const response = await fetch(`/api/meetings/${encodeURIComponent(meetingId)}`, { method: 'DELETE', headers: meetingHeaders(true) });
-      if (!response.ok) throw new Error('删除失败');
-      return response.json();
+      return meetingRequest(`/api/meetings/${encodeURIComponent(meetingId)}`, { method: 'DELETE', headers: meetingHeaders(true) }, '删除失败');
     }
 
     async function listStoredConversations() {
@@ -3999,40 +4416,34 @@
         const rows = await guestDbRequest('readonly', (store) => store.getAll(), GUEST_CONVERSATION_STORE);
         return rows.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))).map(conversationMetaFromRecord);
       }
-      const response = await fetch('/api/conversations');
-      if (response.status === 401) throw new Error('登录已过期');
-      if (!response.ok) throw new Error('对话列表不可用');
-      return (await response.json()).conversations || [];
+      return (await meetingRequest('/api/conversations', {method: 'GET'}, '对话列表不可用')).conversations || [];
     }
 
     async function getStoredConversation(conversationId) {
       if (storageMode === 'guest') return guestDbRequest('readonly', (store) => store.get(conversationId), GUEST_CONVERSATION_STORE);
-      const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`);
-      if (response.status === 401) throw new Error('登录已过期');
-      if (!response.ok) throw new Error('对话读取失败');
-      return response.json();
+      return meetingRequest(`/api/conversations/${encodeURIComponent(conversationId)}`, {method: 'GET'}, '对话读取失败');
     }
 
     async function putStoredConversation(conversationId, payload, targetMode = storageMode, targetCsrfToken = csrfToken) {
       if (targetMode === 'guest') {
         const preview = [...payload.messages].reverse().find((message) => message.text.trim())?.text.slice(0, 120) || '';
         const localRecord = { id: conversationId, ...payload, preview };
-        await guestDbRequest('readwrite', (store) => store.put(localRecord), GUEST_CONVERSATION_STORE);
+        await guestDbRequest('readwrite', (store) => store.put(localRecord), GUEST_CONVERSATION_STORE,
+          persistedConversations.has(conversationId) ? conversationId : null);
         return localRecord;
       }
-      const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': targetCsrfToken }, body: JSON.stringify(payload),
-      });
-      if (response.status === 401) throw new Error('登录已过期');
-      if (!response.ok) throw new Error('对话保存失败');
-      return response.json();
+      const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': targetCsrfToken };
+      if (persistedConversations.has(conversationId)) headers['If-Match'] = '*';
+      return meetingRequest(`/api/conversations/${encodeURIComponent(conversationId)}`, {
+        method: 'PUT', headers, body: JSON.stringify(payload),
+      }, '对话保存失败');
     }
 
     async function removeStoredConversation(conversationId) {
       if (storageMode === 'guest') return guestDbRequest('readwrite', (store) => store.delete(conversationId), GUEST_CONVERSATION_STORE);
-      const response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, { method: 'DELETE', headers: meetingHeaders(true) });
-      if (!response.ok) throw new Error('删除失败');
-      return response.json();
+      return meetingRequest(`/api/conversations/${encodeURIComponent(conversationId)}`, {
+        method: 'DELETE', headers: meetingHeaders(true),
+      }, '对话删除失败');
     }
 
     function cancelSummaryWork() {
@@ -4247,7 +4658,7 @@
         '',
         `- 日期：${new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(activeConversationCreatedAt || Date.now()))}`,
         `- 模型：${modelOption?.textContent || $('conversation-model').value}`,
-        `- 音色：${voiceOption?.textContent || $('conversation-voice').value}`,
+        `- 音色：${turnMode() ? '浏览器本机语音或仅文字' : voiceOption?.textContent || $('conversation-voice').value}`,
         '',
         ...messages.flatMap((message) => [`## ${message.role === 'assistant' ? '助手' : '我'}`, '', message.text.trim(), '']),
       ];
@@ -4312,11 +4723,15 @@
 
     async function fetchConversationIndex() {
       if (!storageMode) return;
+      const previous = conversationIndex;
       try {
-        conversationIndex = await listStoredConversations();
+        const rows = await listStoredConversations();
+        if (conversationIndex !== previous) return;
+        for (const row of rows) persistedConversations.add(row.id);
+        conversationIndex = rows;
         renderConversationIndex();
       } catch (error) {
-        if (activeProductView === 'conversation') $('meeting-groups').innerHTML = `<p class="meeting-empty">${escapeHtml(error.message || '对话记录暂时无法加载')}</p>`;
+        if (conversationIndex === previous && activeProductView === 'conversation') $('meeting-groups').innerHTML = `<p class="meeting-empty">${escapeHtml(error.message || '对话记录暂时无法加载')}</p>`;
       }
     }
 
@@ -4328,6 +4743,7 @@
 
     async function saveActiveConversation() {
       if (!storageMode || !activeConversationId) return;
+      if (deletingConversationId === activeConversationId) return false;
       clearTimeout(conversationSaveTimer);
       conversationSaveTimer = null;
       const recordId = activeConversationId;
@@ -4342,8 +4758,10 @@
         messages: realtimeMessages.filter((message) => message.final && message.text.trim()).map((message) => ({ role: message.role, text: message.text.trim() })),
       };
       conversationSaveChain = conversationSaveChain.catch(() => {}).then(async () => {
+        if (removedConversations.has(recordId)) return true;
         try {
           const saved = await putStoredConversation(recordId, payload, targetMode, targetCsrfToken);
+          persistedConversations.add(recordId);
           if (recordId === activeConversationId && targetMode === storageMode) {
             const meta = conversationMetaFromRecord(saved);
             conversationIndex = [meta, ...conversationIndex.filter((conversation) => conversation.id !== meta.id)];
@@ -4351,6 +4769,12 @@
           }
           return true;
         } catch (error) {
+          if (error.status === 412 && targetMode === storageMode) {
+            removedConversations.add(recordId);
+            conversationIndex = conversationIndex.filter(row => row.id !== recordId);
+            renderConversationIndex();
+            if (activeConversationId === recordId) endRealtimeConversation();
+          }
           if (targetMode === storageMode) showToast(error.message || '对话记录暂未保存，请稍后重试');
           return false;
         }
@@ -4359,18 +4783,34 @@
     }
 
     function scheduleConversationSave(delay = 500) {
-      if (!activeConversationId) return;
+      if (!activeConversationId || deletingConversationId === activeConversationId) return;
       clearTimeout(conversationSaveTimer);
       conversationSaveTimer = setTimeout(saveActiveConversation, delay);
     }
 
+    function resetConversationDraft() {
+      clearTimeout(conversationSaveTimer);
+      conversationSaveTimer = null;
+      activeConversationId = null;
+      activeConversationCreatedAt = null;
+      clearRealtimeMessages();
+      renderConversationIndex();
+    }
+
     async function openConversation(conversationId) {
       if (isRealtimeActive()) { showToast('请先结束当前实时对话'); return; }
+      if (conversationActionRunning) return;
+      conversationActionRunning = true;
+      const owner = authUser;
+      const mode = storageMode;
       try {
-        if (activeConversationId) await saveActiveConversation();
+        if (activeConversationId && await saveActiveConversation() === false) return;
+        if (owner !== authUser || mode !== storageMode) return;
         const conversation = await getStoredConversation(conversationId);
+        if (owner !== authUser || mode !== storageMode) return;
         if (!conversation) throw new Error('对话记录不存在');
         activeConversationId = conversation.id;
+        persistedConversations.add(conversation.id);
         activeConversationCreatedAt = conversation.created_at;
         realtimeMessages = (conversation.messages || []).map((message) => ({ role: message.role, text: message.text, final: true, source: 'history' }));
         realtimeDrafts = { user: null, assistant: null };
@@ -4382,40 +4822,57 @@
         closeSidebarOnSmallScreen();
       } catch (error) {
         showToast(error.message || '无法打开这条对话');
+      } finally {
+        conversationActionRunning = false;
       }
     }
 
     async function createNewConversation({ announce = true } = {}) {
       if (isRealtimeActive()) { showToast('请先结束当前实时对话'); return; }
       if (!storageMode) return showEntryDialog();
-      if (activeConversationId) await saveActiveConversation();
-      activeConversationId = createRecordId();
-      activeConversationCreatedAt = new Date().toISOString();
-      clearRealtimeMessages();
-      setRealtimeState('idle', announce ? '新对话已建立' : '等待开始');
-      await saveActiveConversation();
-      closeSidebarOnSmallScreen();
+      if (conversationActionRunning) return;
+      conversationActionRunning = true;
+      try {
+        if (activeConversationId && await saveActiveConversation() === false) return;
+        resetConversationDraft();
+        setRealtimeState('idle', announce ? '新对话已建立' : '等待开始');
+        closeSidebarOnSmallScreen();
+      } finally {
+        conversationActionRunning = false;
+      }
     }
 
     async function deleteConversationRecord(conversationId) {
+      if (conversationActionRunning) return;
+      if (isRealtimeActive() && activeConversationId === conversationId) { showToast('请先结束当前实时对话'); return; }
       const conversation = conversationIndex.find((item) => item.id === conversationId);
-      if (!confirm(`删除“${conversation?.title || '这条对话'}”？此操作不可恢复。`)) return;
+      if (!conversation || !confirm(`删除“${conversation.title || '这条对话'}”？此操作不可恢复。`)) return;
+      conversationActionRunning = true;
+      deletingConversationId = conversationId;
+      const owner = authUser;
+      const mode = storageMode;
       try {
         if (activeConversationId === conversationId) {
           clearTimeout(conversationSaveTimer);
           conversationSaveTimer = null;
           await conversationSaveChain.catch(() => {});
         }
+        if (owner !== authUser || mode !== storageMode) return;
         await removeStoredConversation(conversationId);
+        if (owner !== authUser || mode !== storageMode) return;
+        removedConversations.add(conversationId);
         conversationIndex = conversationIndex.filter((item) => item.id !== conversationId);
         if (activeConversationId === conversationId) {
-          activeConversationId = null;
-          activeConversationCreatedAt = null;
-          await createNewConversation({ announce: false });
+          resetConversationDraft();
+          setRealtimeState('idle');
+        } else {
+          renderConversationIndex();
         }
-        renderConversationIndex();
       } catch (error) {
         showToast(error.message || '对话记录删除失败');
+      } finally {
+        deletingConversationId = null;
+        conversationActionRunning = false;
       }
     }
 
@@ -4470,7 +4927,11 @@
     async function fetchMeetingIndex() {
       if (!storageMode) return;
       try {
-        meetingIndex = await listStoredMeetings();
+        const epoch = ++meetingIndexEpoch;
+        const index = await listStoredMeetings();
+        if (epoch !== meetingIndexEpoch) return;
+        meetingIndex = index;
+        for (const item of index) persistedMeetings.add(item.id);
         renderMeetingIndex();
       } catch (error) {
         if (activeProductView !== 'conversation') $('meeting-groups').innerHTML = `<p class="meeting-empty">${escapeHtml(error.message || '会议记录暂时无法加载')}</p>`;
@@ -4497,6 +4958,13 @@
     }
 
     function goMeetingHome() {
+      meetingCaptureState = 'blank';
+      meetingCaptureToken = '';
+      meetingFinishFailed = false;
+      audioRetentionMode = 'discard';
+      meetingModeLocked = false;
+      retainedAudioError = '';
+      meetingAudioGeneration = 0;
       activeMeetingId = null;
       activeMeetingCreatedAt = null;
       resetSession({ announce: false, persist: false });
@@ -4506,7 +4974,7 @@
     }
 
     async function saveActiveMeeting() {
-      if (!storageMode || !activeMeetingId || showingDemo) return;
+      if (!storageMode || !activeMeetingId || showingDemo || activeMeetingId === deletingMeetingId) return;
       clearTimeout(meetingSaveTimer);
       meetingSaveTimer = null;
       const recordId = activeMeetingId;
@@ -4532,8 +5000,12 @@
         capture_token: meetingCaptureToken,
       };
       meetingSaveChain = meetingSaveChain.catch(() => {}).then(async () => {
+        if (removedMeetings.has(recordId)) return true;
         try {
+          if (recordId === deletingMeetingId) return false;
           const saved = await putStoredMeeting(recordId, payload, targetMode, targetCsrfToken);
+          persistedMeetings.add(recordId);
+          if (recordId === deletingMeetingId) return false;
           if (recordId === activeMeetingId && targetMode === storageMode) {
             if (!meetingAudioClearRunning && Number.isInteger(saved.audio_generation)) meetingAudioGeneration = saved.audio_generation;
             const meta = meetingMetaFromRecord(saved);
@@ -4542,6 +5014,15 @@
           }
           return true;
         } catch (error) {
+          if (error.status === 412 && targetMode === storageMode) {
+            removedMeetings.add(recordId);
+            meetingIndex = meetingIndex.filter(item => item.id !== recordId);
+            renderMeetingIndex();
+            if (activeMeetingId === recordId) {
+              if (['recording', 'paused'].includes(recorderState)) finishRecording();
+              $('status-message').textContent = '这条记录已在其他窗口删除，请复制需要保留的文字';
+            }
+          }
           if (targetMode === storageMode) showToast(error.message || '会议记录暂未保存，请稍后重试');
           return false;
         }
@@ -4552,7 +5033,8 @@
     function scheduleMeetingSave(delay = 700) {
       if (!activeMeetingId || showingDemo) return;
       clearTimeout(meetingSaveTimer);
-      meetingSaveTimer = setTimeout(saveActiveMeeting, delay);
+      const id = activeMeetingId;
+      meetingSaveTimer = setTimeout(() => { if (id === activeMeetingId) saveActiveMeeting(); }, delay);
     }
 
     function closeSidebarOnSmallScreen() {
@@ -4560,6 +5042,8 @@
     }
 
     async function openMeeting(meetingId) {
+      if (!confirmLeaveRecording()) return false;
+      if (meetingOpening || meetingCreationRunning || deletingMeetingId) return false;
       if (retainedAudioSaving) { showToast('正在保存录音，请稍候'); return false; }
       if (meetingCaptureStarting || meetingCaptureFinalizing || recorderState === 'finishing') { showToast('请等待录音开始或收尾完成'); return false; }
       if (meetingImportRunning) { showToast('请先完成或取消音频导入'); return false; }
@@ -4567,11 +5051,18 @@
         showToast('请先结束当前录音');
         return false;
       }
-      cancelSummaryWork();
+      meetingOpening = true;
+      updateAudioRetentionUi();
       try {
+        if (meetingSaveTimer && await saveActiveMeeting() === false) return false;
+        if (await meetingSaveChain === false && activeMeetingId && await saveActiveMeeting() === false) return false;
+        cancelSummaryWork();
         const meeting = await getStoredMeeting(meetingId);
         if (!meeting) throw new Error('会议记录不存在');
+        localRecordingCopy(null);
         activeMeetingId = meeting.id;
+        persistedMeetings.add(meeting.id);
+        meetingFinishFailed = false;
         syncMeetingHome();
         activeMeetingCreatedAt = meeting.created_at;
         showingDemo = false;
@@ -4610,7 +5101,8 @@
         } else {
           clearSummaryContent();
         }
-        updateRecorderUi('ended', '已打开会议记录');
+        updateRecorderUi(meetingCaptureState === 'blank' ? 'idle' : 'ended',
+          meetingCaptureState === 'started' ? '这条记录没有收到结束确认，已保留已存文字' : '已打开会议记录');
         renderTranscript();
         renderMeetingIndex();
         setActiveTab('transcript');
@@ -4619,10 +5111,15 @@
       } catch (error) {
         showToast(error.message || '无法打开这条会议记录');
         return false;
+      } finally {
+        meetingOpening = false;
+        updateAudioRetentionUi();
       }
     }
 
     async function createNewMeeting(options) {
+      if (!confirmLeaveRecording()) return false;
+      if (meetingOpening || deletingMeetingId) return false;
       const { announce = true } = options || {};
       if (retainedAudioSaving) { showToast('正在保存录音，请稍候'); return false; }
       if (meetingCreationRunning || meetingCaptureStarting || meetingCaptureFinalizing || recorderState === 'finishing') { showToast('会议正在开始或完成最后收尾，请稍候'); return false; }
@@ -4635,8 +5132,10 @@
         interruptActiveRecording({ reason: 'new-meeting', message: '录音已中断，正在建立新会议…' });
       }
       if (!storageMode) return showEntryDialog();
-      if (activeMeetingId && !showingDemo) await saveActiveMeeting();
+      if (activeMeetingId && !showingDemo && await saveActiveMeeting() === false) return false;
       activeMeetingId = createRecordId();
+      meetingFinishFailed = false;
+      retainedAudioError = '';
       activeMeetingCreatedAt = new Date().toISOString();
       syncMeetingHome();
       $('meeting-title').value = '新录音';
@@ -4651,7 +5150,10 @@
       $('created-at').textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(activeMeetingCreatedAt));
       resetSession({ announce: false, persist: false });
       setMeetingTags([], { persist: false });
-      await saveActiveMeeting();
+      if (await saveActiveMeeting() === false) {
+        updateRecorderUi('idle', '新会议尚未保存，请检查网络后重试');
+        return false;
+      }
       updateRecorderUi('idle', announce ? '新会议已建好' : '准备就绪');
       closeSidebarOnSmallScreen();
       return true;
@@ -4662,10 +5164,15 @@
     }
 
     async function deleteMeetingRecord(meetingId) {
+      if (deletingMeetingId || meetingOpening || meetingCreationRunning || meetingAudioClearRunning) return;
       if (retainedAudioSaving) { showToast('正在保存录音，请稍候'); return; }
       if (meetingCaptureStarting || meetingCaptureFinalizing || recorderState === 'finishing') { showToast('请等待录音开始或收尾完成'); return; }
       const meeting = meetingIndex.find((item) => item.id === meetingId);
+      if (activeMeetingId === meetingId && !confirmLeaveRecording()) return;
       if (!confirm(`删除“${meeting?.title || '这条会议记录'}”？此操作不可恢复。`)) return;
+      deletingMeetingId = meetingId;
+      meetingIndexEpoch++;
+      updateAudioRetentionUi();
       try {
         if (activeMeetingId === meetingId) {
           clearTimeout(meetingSaveTimer);
@@ -4674,9 +5181,14 @@
           if (['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) {
             interruptActiveRecording({ reason: 'delete-meeting', message: '录音已中断，正在删除这条会议…' });
           }
-          await meetingSaveChain.catch(() => {});
+          cancelSummaryWork();
+          resetMeetingTitleGeneration('manual');
         }
+        // Drain even a previous row's write before deleting it.
+        await meetingSaveChain.catch(() => {});
         await removeStoredMeeting(meetingId);
+        persistedMeetings.delete(meetingId);
+        removedMeetings.add(meetingId);
         meetingIndex = meetingIndex.filter((item) => item.id !== meetingId);
         if (activeMeetingId === meetingId) {
           goMeetingHome();
@@ -4684,6 +5196,9 @@
         renderMeetingIndex();
       } catch (error) {
         showToast(error.message || '会议记录删除失败');
+      } finally {
+        deletingMeetingId = null;
+        updateAudioRetentionUi();
       }
     }
 
@@ -4794,6 +5309,10 @@
       $('account-storage').textContent = loggedIn ? '已同步' : storageMode === 'guest' ? '仅此浏览器' : '选择使用方式';
       $('account-action').textContent = loggedIn ? '退出' : storageMode === 'guest' ? '登录' : '选择';
       $('account-links').style.display = loggedIn ? 'flex' : 'none';
+      if (!loggedIn && storageMode === 'guest') {
+        $('conversation-model').querySelectorAll('option').forEach(option => { if (option.value === 'turn-chat') option.remove(); });
+        setRealtimeState('idle');
+      }
       const canManageUsers = loggedIn && ['owner', 'admin'].includes(authUser.role || '');
       $('user-management-link').style.display = canManageUsers ? 'inline' : 'none';
       $('open-user-management').hidden = !canManageUsers;
@@ -4810,6 +5329,7 @@
 
     async function openSharedLogin() {
       if (meetingImportRunning) { showToast('请先完成或取消音频导入，再进入登录页面'); return; }
+      if (meetingCaptureFinalizing || retainedAudioSaving || meetingCaptureStarting) { showToast('正在保存会议，完成后即可登录'); return; }
       if (isRealtimeActive()) {
         showToast('请先结束实时对话，再进入登录页面。');
         return;
@@ -4843,6 +5363,17 @@
       if (storageMode && activeConversationId) await saveActiveConversation();
       await Promise.all([meetingSaveChain.catch(() => {}), conversationSaveChain.catch(() => {})]);
       storageMode = mode;
+      persistedMeetings.clear();
+      removedMeetings.clear();
+      persistedConversations.clear();
+      removedConversations.clear();
+      pendingMeetingAction = null;
+      meetingFinishFailed = false;
+      meetingCaptureToken = '';
+      meetingCaptureState = 'blank';
+      meetingModeLocked = false;
+      audioRetentionMode = 'discard';
+      retainedAudioError = '';
       authUser = user;
       csrfToken = nextCsrfToken;
       activeMeetingId = null;
@@ -4885,11 +5416,15 @@
     }
 
     async function handleAccountAction() {
+      if (!confirmLeaveRecording()) return;
+      if (isRealtimeActive()) { showToast('请先结束实时对话，再切换账号'); return; }
+      if (meetingCaptureFinalizing || meetingCaptureStarting || meetingOpening || deletingMeetingId) return;
       if (storageMode !== 'account') {
         showEntryDialog('auth');
         return;
       }
       if (!confirm('退出账号并切换到访客模式？服务器中的会议记录不会被删除。')) return;
+      stopCloneReferenceRecording();
       stopCopilotAudio();
       copilotSessionRevision++;
       invalidateCopilotMaterialRequests();
@@ -5084,7 +5619,9 @@
       $('status-message').textContent = label;
       $('latency-label').textContent = nextState === 'recording' ? '实时识别' : nextState === 'connecting' ? '连接中' : nextState === 'error' ? '可重新开始' : '';
       $('record-toggle').disabled = nextState === 'connecting' || nextState === 'finishing';
-      $('finish-recording').disabled = !['recording', 'paused'].includes(nextState);
+      $('finish-recording').disabled = !['connecting', 'recording', 'paused'].includes(nextState);
+      $('finish-recording').textContent = nextState === 'connecting' ? '取消' : nextState === 'finishing' ? '收尾中' : '结束';
+      $('record-toggle').classList.toggle('start-another', nextState === 'ended' && meetingCaptureState !== 'blank');
       $('finish-recording').classList.toggle('hidden', nextState === 'ended' || nextState === 'error');
       $('reset-recording').classList.toggle('visible', nextState === 'ended' || nextState === 'error');
       if (nextState === 'recording') {
@@ -5097,7 +5634,10 @@
         $('local-save-status').textContent = '已暂停';
       } else {
         $('record-toggle').innerHTML = '<span class="record-icon"></span>';
-        $('record-toggle').setAttribute('aria-label', nextState === 'ended' || nextState === 'error' ? '继续录音' : '开始录音');
+        if (nextState === 'ended' && meetingCaptureState !== 'blank') {
+          $('record-toggle').innerHTML = '';
+          $('record-toggle').setAttribute('aria-label', '新建会议');
+        } else $('record-toggle').setAttribute('aria-label', nextState === 'error' ? '重试录音' : '开始录音');
         $('local-save-status').textContent = nextState === 'ended' ? '已结束' : '不保存录音';
       }
       updateRecordingLimitUi();
@@ -5105,22 +5645,32 @@
       updateAudioRetentionUi();
     }
 
+    function syncElapsedTime() {
+      if (!timerBaseline) return;
+      const now = Date.now();
+      passMillis += Math.max(0, now - timerBaseline);
+      timerBaseline = now;
+      const seconds = Math.floor(passMillis / 1000);
+      elapsedSeconds += seconds - recordingPassSeconds;
+      recordingPassSeconds = seconds;
+      $('elapsed').textContent = formatTime(elapsedSeconds);
+      $('live-time').textContent = formatTime(elapsedSeconds);
+    }
+
     function startTimer() {
       clearInterval(timerId);
+      timerBaseline = Date.now();
       timerId = setInterval(() => {
         if (recorderState !== 'recording') return;
-        elapsedSeconds += 1;
-        recordingPassSeconds += 1;
-        $('elapsed').textContent = formatTime(elapsedSeconds);
-        $('live-time').textContent = formatTime(elapsedSeconds);
+        syncElapsedTime();
         updateRecordingLimitUi();
         if (elapsedSeconds % 5 === 0) scheduleMeetingSave(200);
-        if (recordingPassSeconds - lastAsrWindowCommitAt >= 42) requestAsrWindowCommit();
+        if (!shortAsrWindows && recordingPassSeconds - lastAsrWindowCommitAt >= 42) requestAsrWindowCommit();
         if (storageMode === 'guest' && recordingPassSeconds >= asrPassLimitSeconds) finishRecording('访客试用已达到 10 分钟，本段文字正在提交；登录后可继续长时间记录');
       }, 1000);
     }
 
-    function stopTimer() { clearInterval(timerId); timerId = null; }
+    function stopTimer() { syncElapsedTime(); timerBaseline = 0; clearInterval(timerId); timerId = null; }
 
     function floatTo16BitPCM(input) {
       const output = new Int16Array(input.length);
@@ -5199,6 +5749,9 @@
         return false;
       }
       microphoneStream = stream;
+      for (const track of stream.getTracks()) {
+        track.addEventListener?.('ended', () => failRecordingConnection('麦克风连接中断', streamToken), { once: true });
+      }
       audioContext = new AudioContext();
       audioSource = audioContext.createMediaStreamSource(microphoneStream);
       audioAnalyser = audioContext.createAnalyser();
@@ -5206,7 +5759,11 @@
       audioAnalyser.smoothingTimeConstant = .72;
       audioProcessor = audioContext.createScriptProcessor(4096, 1, 1);
       audioProcessor.onaudioprocess = (event) => {
-        if (!sendingAudio || !asrStreamWs || asrStreamWs.readyState !== WebSocket.OPEN) return;
+        if (streamToken !== activeAsrSessionToken || !sendingAudio || !asrStreamWs || asrStreamWs.readyState !== WebSocket.OPEN) return;
+        if (asrStreamWs.bufferedAmount > 1024 * 1024) {
+          failRecordingConnection('网络积压过多，已停止录音', streamToken);
+          return;
+        }
         const input = event.inputBuffer.getChannelData(0);
         const pcm = floatTo16BitPCM(downsample(input, audioContext.sampleRate, 16000));
         asrStreamWs.send(JSON.stringify({ type: 'asr.stream.append', audio: bytesToBase64(new Uint8Array(pcm.buffer)) }));
@@ -5224,7 +5781,7 @@
       sendingAudio = false;
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
-      if (audioProcessor) { audioProcessor.disconnect(); audioProcessor = null; }
+      if (audioProcessor) { audioProcessor.onaudioprocess = null; audioProcessor.disconnect(); audioProcessor = null; }
       if (audioSource) { audioSource.disconnect(); audioSource = null; }
       audioAnalyser = null;
       waveformLevels = [];
@@ -5234,7 +5791,12 @@
     }
 
     function failRecordingConnection(message, streamToken = activeAsrSessionToken) {
-      if (streamToken !== activeAsrSessionToken || !['connecting', 'recording', 'paused'].includes(recorderState)) return;
+      if (streamToken !== activeAsrSessionToken) return;
+      if (recorderState === 'finishing') {
+        finishSessionUi('录音已停止，最后一段未确认，已保留屏幕上的文字');
+        return;
+      }
+      if (!['connecting', 'recording', 'paused'].includes(recorderState)) return;
       const preserveRetainedAudio = retainedRecorderStarted && Boolean(retainedRecorder);
       const retainedCaptureUsed = Boolean(activeMeetingId && retainedCaptureRetryBlockedFor === activeMeetingId);
       if (preserveRetainedAudio) {
@@ -5242,9 +5804,11 @@
         finalizeRetainedAudioCapture();
       }
       interruptActiveRecording({ reason: 'asr-failure', preserveRetainedAudio });
-      updateRecorderUi('error', retainedCaptureUsed
-        ? `${message}；请核对本段录音保存结果，再新建会议继续录音`
-        : `${message}；请点击录音按钮重试`);
+      if (retainedCaptureUsed) {
+        updateRecorderUi('ended', `${message}；请核对本段录音保存结果，再新建会议继续录音`);
+        showToast('本次录音已停止，请新建会议继续');
+        void finalizeMeetingCaptureState();
+      } else updateRecorderUi('error', `${message}；请点击录音按钮重试`);
       scheduleMeetingSave(0);
     }
 
@@ -5254,8 +5818,9 @@
         if (storageMode === 'guest' && Number(payload.max_connection_seconds) > 0) asrPassLimitSeconds = Number(payload.max_connection_seconds);
         updateRecordingLimitUi();
         if (payload.demo_event === 'asr.stream.started' && payload.channel) {
+          shortAsrWindows = payload.channel === 'doubao-web' || (payload.context_seconds > 0 && payload.context_seconds <= 7);
           $('channel-label').textContent = asrChannelName(payload.channel);
-          if (payload.fallback_reason) $('asr-route-status').textContent = `所选 ${payload.selected_channel || 'auto'}；实际 ${payload.channel}；回退原因 ${payload.fallback_reason}。请检查 Agent Plan 套餐、权限或网络。`;
+          if (payload.selected_channel === 'auto') renderAsrRouteStatus({ selected: 'auto', actual: payload.channel, fallback_reason: payload.fallback_reason }, true);
         }
       } else if (payload.demo_event === 'asr.stream.result') {
         const boardEvent = payload.board_event || (payload.result && payload.result.board_event) || {};
@@ -5269,15 +5834,16 @@
         } else {
           $('latency-label').textContent = '该分片未检测到语音';
         }
-        refreshHeartbeat();
+        if (stream.final) refreshHeartbeat();
       } else if (payload.demo_event === 'asr.stream.processing' || payload.demo_event === 'asr.stream.heartbeat') {
+        if (recorderState === 'finishing') waitForAsrTail();
         const elapsed = Math.round(Number(payload.elapsed_ms || 0) / 1000);
         const warmHint = payload.model_warm === false ? '首次加载模型中' : '识别处理中';
         const chunk = payload.chunk_index ? `第 ${payload.chunk_index} 段` : '当前片段';
         $('latency-label').textContent = payload.demo_event === 'asr.stream.heartbeat' && elapsed > 0
           ? `${chunk} ${warmHint} · ${elapsed}s`
           : `${chunk} ${warmHint}`;
-        $('status-message').textContent = payload.message || '识别服务正在处理音频…';
+        if (recorderState === 'recording') $('status-message').textContent = payload.message || '识别服务正在处理音频…';
         if (payload.asr_health) renderAsrHealthStatus({ ok: true, asr: payload.asr_health });
       } else if (payload.demo_event === 'asr.stream.backpressure') {
         $('latency-label').textContent = '识别服务正在追赶';
@@ -5365,6 +5931,7 @@
         resetMeetingTitleGeneration();
       }
       elapsedSeconds = 0;
+      passMillis = 0;
       recordingPassSeconds = 0;
       asrWindowCommitPending = false;
       pauseCommitPending = false;
@@ -5398,6 +5965,7 @@
       clearStoredMeetingAudio();
       interruptActiveRecording({ reason: 'reset', message: '录音已中断，正在清空内容…' });
       resetSession({ audioCleanupStarted: true });
+      if (meetingCaptureState !== 'blank') updateRecorderUi('ended', '内容已清空，点「新建」开始下一次录音');
     }
 
     function closeSettingsMenu() {
@@ -5451,7 +6019,8 @@
     }
 
     async function startRecordingSession() {
-      if (meetingCreationRunning || meetingCaptureStarting || meetingCaptureFinalizing) { showToast('会议正在建立或完成收尾，请稍候'); return; }
+      if (removedMeetings.has(activeMeetingId)) { showToast('这条记录已删除，请新建会议'); return; }
+      if (meetingOpening || deletingMeetingId || meetingCreationRunning || meetingCaptureStarting || meetingCaptureFinalizing) { showToast('会议正在建立或完成收尾，请稍候'); return; }
       if (retainedAudioSaving || meetingAudioClearRunning) { showToast('请先等待原始录音保存或清理完成'); return; }
       if (meetingImportRunning) { showToast('请先完成或取消音频导入'); return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -5481,15 +6050,13 @@
       updateAudioRetentionUi();
       try {
       meetingCaptureToken = captureToken;
-      if (await saveActiveMeeting() === false) { meetingCaptureToken = ''; return; }
+      if (await saveActiveMeeting() === false) { if (!retryCapture) meetingCaptureToken = ''; return; }
       if (meetingId !== activeMeetingId || captureMode !== storageMode) { meetingCaptureToken = ''; return; }
       try {
         if (storageMode === 'account') {
-          const response = await fetch(`/api/meetings/${encodeURIComponent(meetingId)}/capture/start`, {
+          await meetingRequest(`/api/meetings/${encodeURIComponent(meetingId)}/capture/start`, {
             method: 'POST', headers: meetingHeaders(true), body: JSON.stringify({ meeting_mode: audioRetentionMode === 'retain' ? 'recording' : 'recognition', capture_token: captureToken }),
-          });
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload.detail || '会议模式锁定失败');
+          }, '会议模式锁定失败');
         }
         if (meetingId !== activeMeetingId || captureMode !== storageMode) return;
         meetingModeLocked = true;
@@ -5502,6 +6069,7 @@
         return;
       }
       beginTranscriptPass();
+      passMillis = 0;
       recordingPassSeconds = 0;
       asrPassLimitSeconds = 10 * 60;
       asrWindowCommitPending = false;
@@ -5560,6 +6128,8 @@
 
     function pauseRecording() {
       if (recorderState !== 'recording') return;
+      syncElapsedTime();
+      timerBaseline = 0;
       pauseRetainedAudioCapture();
       sendingAudio = false;
       updateRecorderUi('paused', '录音已暂停，正在整理刚才的转写…');
@@ -5570,6 +6140,7 @@
 
     function resumeRecording() {
       if (recorderState !== 'paused') return;
+      timerBaseline = Date.now();
       resumeRetainedAudioCapture();
       sendingAudio = true;
       updateRecorderUi('recording', pauseCommitPending ? '继续录音中，上一段仍在整理…' : undefined);
@@ -5577,60 +6148,105 @@
     }
 
     function finishRecording(message = '') {
+      if (recorderState === 'connecting') {
+        failRecordingConnection('已取消连接');
+        return;
+      }
       if (!['recording', 'paused'].includes(recorderState)) return;
+      clearTimeout(asrStartTimeoutTimer);
+      asrStartTimeoutTimer = null;
       finalizeRetainedAudioCapture();
       updateRecorderUi('finishing', typeof message === 'string' && message ? message : undefined);
       stopTimer();
       sendingAudio = false;
       stopCaptureGraph();
-      if (asrStreamWs && asrStreamWs.readyState === WebSocket.OPEN) asrStreamWs.send(JSON.stringify({ type: 'asr.stream.finish' }));
-      else finishSessionUi();
+      finishDeadline = Date.now() + 90000;
+      waitForAsrTail();
+      try {
+        if (asrStreamWs?.readyState === WebSocket.OPEN) asrStreamWs.send(JSON.stringify({ type: 'asr.stream.finish' }));
+        else failRecordingConnection('识别连接已关闭');
+      } catch (_) { failRecordingConnection('无法提交最后一段'); }
+    }
+
+    function waitForAsrTail() {
+      const token = activeAsrSessionToken;
       clearTimeout(finishFallbackTimer);
       finishFallbackTimer = setTimeout(() => {
-        if (recorderState !== 'finishing') return;
-        finishSessionUi('最后一段识别等待超时，可稍后查看已保存文字');
-      }, 90000);
+        if (token === activeAsrSessionToken && recorderState === 'finishing') {
+          finishSessionUi('录音已停止，最后一段识别超时，已保留屏幕上的文字');
+        }
+      }, Math.max(0, Math.min(20000, finishDeadline - Date.now())));
     }
 
     function finishSessionUi(message = '') {
+      if (!['recording', 'paused', 'finishing', 'connecting'].includes(recorderState)) return;
+      // A normal close, an upstream error and the timeout can race. Detach
+      // this session before close() can dispatch any of its callbacks.
+      activeAsrSessionToken++;
+      const socket = asrStreamWs;
+      asrStreamWs = null;
+      if (socket) {
+        socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
+        try { socket.close(); } catch (_) {}
+      }
       clearTimeout(finishFallbackTimer);
       finishFallbackTimer = null;
       clearTimeout(asrStartTimeoutTimer);
       asrStartTimeoutTimer = null;
       stopTimer();
+      asrWindowCommitPending = pauseCommitPending = false;
+      finalizeRetainedAudioCapture();
       stopCaptureGraph();
-      if (asrStreamWs && asrStreamWs.readyState === WebSocket.OPEN) asrStreamWs.close();
       updateRecorderUi('ended', message || '录音与最后一段识别已完成');
       maybeGenerateMeetingTitle({ force: true });
-      finalizeMeetingCaptureState();
+      void finalizeMeetingCaptureState();
       if (transcriptText() && (!summaryCustomized || !hasGeneratedSummary)) generateSummary();
     }
 
     async function finalizeMeetingCaptureState() {
-      if (meetingCaptureFinalizing || meetingCaptureState === 'finished' || !meetingCaptureToken) return;
+      if (meetingCaptureFinalizing || !meetingCaptureToken) return;
       meetingCaptureFinalizing = true;
+      const retry = meetingFinishFailed;
+      meetingFinishFailed = false;
       updateAudioRetentionUi();
       const meetingId = activeMeetingId;
       const token = meetingCaptureToken;
       try {
         await finalizeRetainedAudioCapture();
-        await saveActiveMeeting();
-        if (storageMode === 'account') {
-          const response = await fetch(`/api/meetings/${encodeURIComponent(meetingId)}/capture/finish`, {
-            method: 'POST', headers: meetingHeaders(true), body: JSON.stringify({ capture_token: token }),
-          });
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload.detail || '会议收尾状态保存失败');
-        }
-        if (meetingId === activeMeetingId && token === meetingCaptureToken) {
+        if (meetingId !== activeMeetingId || token !== meetingCaptureToken) return;
+        if (storageMode === 'guest') meetingCaptureState = 'finished';
+        const saved = await saveActiveMeeting();
+        if (storageMode === 'account' && meetingCaptureState !== 'finished') {
+          // /finish is idempotent for the original capture token. A missing
+          // acknowledgement must never start a second recording or upload.
+          const url = `/api/meetings/${encodeURIComponent(meetingId)}/capture/finish`;
+          const options = { method: 'POST', headers: meetingHeaders(true), body: JSON.stringify({ capture_token: token }) };
+          await meetingRequest(url, options, '会议结束状态未保存');
           meetingCaptureState = 'finished';
-          if (storageMode === 'guest') await saveActiveMeeting();
-          updateAudioRetentionUi();
         }
+        if (saved === false && await saveActiveMeeting() === false) throw new Error('文字尚未保存');
+        if (retry) $('status-message').textContent = '录音已结束，文字和结束状态已保存';
       } catch (error) {
-        retainedAudioError = String(error.message || '会议收尾状态保存失败，请重新打开会议核对');
+        meetingFinishFailed = true;
+        $('status-message').textContent = '录音已停止，' + (error.message || '结束状态未保存');
+        showToast('录音已停止，请重试保存');
+      } finally {
+        meetingCaptureFinalizing = false;
         updateAudioRetentionUi();
-      } finally { meetingCaptureFinalizing = false; updateAudioRetentionUi(); }
+        const next = pendingMeetingAction;
+        pendingMeetingAction = null;
+        if (next && !meetingFinishFailed && !retainedAudioError && activeProductView === 'meeting') next();
+      }
+    }
+
+    function afterRecording(action, finishFirst = false) {
+      if (finishFirst && ['recording', 'paused'].includes(recorderState)) {
+        if (!confirm('结束并保存本次录音，然后新建会议？')) return;
+        finishRecording();
+      }
+      if (recorderState !== 'finishing' && !meetingCaptureFinalizing) return action();
+      pendingMeetingAction = action;
+      showToast('麦克风已关闭，保存完成后自动切换');
     }
 
     async function generateSummary({ explicit = false } = {}) {
@@ -5842,37 +6458,44 @@
     const asrPreferenceKey = 'speakr.asr.channel.v1';
     let asrRouteRequestVersion = 0;
 
-    const ASR_CHANNEL_NAMES = { auto: '自动', 'volcengine-plan': '火山语音识别', 'api-server': '语音识别 API', 'funasr-gpu': '本地 GPU', 'funasr-cpu': '本地 CPU', 'doubao-web': '豆包网页（实验）', 'stub-local': '测试通道' };
+    const ASR_CHANNEL_NAMES = { auto: '自动', 'volcengine-plan': '火山语音识别', 'api-server': '语音识别 API', 'funasr-gpu': '本地 GPU', 'funasr-cpu': '本地 CPU（调试兜底）', 'doubao-web': '豆包网页（实验）', 'stub-local': '测试通道' };
     const ASR_FALLBACK_REASONS = { configuration: '未配置', permission: '未开启', entitlement: '套餐不可用', authentication: '鉴权失败', quota: '额度用完', network: '网络问题', timeout: '超时', protocol: '服务异常', unavailable: '不可用' };
 
     function asrChannelName(id) { return ASR_CHANNEL_NAMES[id] || id; }
 
-    function renderAsrRouteStatus(route) {
+    function renderAsrRouteStatus(route, fromStream = false) {
       const selected = $('asr-channel').value || 'auto';
       const actual = route.actual === undefined ? selected : route.actual;
-      selectedAsrRoute = { selected, actual };
+      // A cached automatic route can recover while an existing stream is
+      // still on its fallback. Only a new stream event can change that label.
+      if (!fromStream && selectedAsrRoute?.streamToken === activeAsrSessionToken) return;
+      if (fromStream) ++asrRouteRequestVersion;
+      selectedAsrRoute = { selected, actual, streamToken: fromStream ? activeAsrSessionToken : null };
       renderModelChannels();
       if (!actual) {
-        $('asr-route-status').textContent = '当前识别渠道不可用，请手动选择其他渠道。';
+        const reason = ASR_FALLBACK_REASONS[route.fallback_reason];
+        $('asr-route-status').textContent = `当前识别渠道不可用${reason ? '（' + reason + '）' : ''}，请手动选择其他渠道。`;
         $('channel-label').textContent = '识别不可用';
-        return;
-      }
-      if (selected === 'doubao-web') {
-        $('asr-route-status').textContent = `当前：${asrChannelName(actual)}。音频会发到豆包，不需要 Key；实验功能，可能失效。`;
-        if (!['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) $('channel-label').textContent = asrChannelName(actual);
         return;
       }
       const reason = route.fallback_reason;
       const because = !reason ? '' : selected === 'auto'
         ? `（首选渠道${ASR_FALLBACK_REASONS[reason] || '不可用'}，已改用后备）`
         : `（该渠道${ASR_FALLBACK_REASONS[reason] || '不可用'}，不会自动切换）`;
-      const states = { healthy: '最近验证可用', unavailable: '暂不可用', stale: '未验证', unknown: '未验证' };
+      const states = { healthy: route.plan?.speech_verified === false ? '静音检测已连通' : '最近验证可用', unavailable: '暂不可用', stale: '未验证', unknown: '未验证' };
       const plan = actual === 'volcengine-plan' && route.plan ? `，${states[route.plan.state] || '未验证'}` : '';
-      $('asr-route-status').textContent = `当前：${asrChannelName(actual)}${plan}${because}`;
-      if (!['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) $('channel-label').textContent = asrChannelName(actual);
+      const hint = actual === 'doubao-web' ? '。约 3–6 秒自动出字，无需暂停。音频会发到豆包，不需要 Key，实验功能可能失效。'
+        : actual === 'api-server' && localQwenAsr ? '。按停顿自动出字，约 3–7 秒一段。首次加载需稍候。' : '';
+      const health = modelChannelsPayload?.channels?.find(item => item.id === actual)?.health;
+      const warning = fromStream || plan ? '' : health?.state === 'failed' ? ` · 最近检测异常（${channelFailureLabel(health.reason)}）`
+        : health?.state === 'idle' ? ' · 服务未就绪' : '';
+      const label = asrSelectionPending ? '待确认' : '当前';
+      $('asr-route-status').textContent = `${label}：${asrChannelName(actual)}${plan}${because}${warning}${hint}`;
+      if (!['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) $('channel-label').textContent = asrSelectionPending ? '待确认' : asrChannelName(actual);
     }
 
     async function refreshAsrRouteStatus() {
+      if (selectedAsrRoute?.streamToken === activeAsrSessionToken) return selectedAsrRoute;
       const selected = $('asr-channel').value || 'auto';
       const requestVersion = ++asrRouteRequestVersion;
       const controller = new AbortController();
@@ -5891,13 +6514,16 @@
     }
 
     async function probeAsrPlan() {
+      if (!confirm('将向火山识别发送一小段静音，可能消耗套餐额度。继续吗？')) return;
       const button = $('probe-asr-plan');
       const selected = $('asr-channel').value || 'auto';
       const requestVersion = ++asrRouteRequestVersion;
       button.disabled = true;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
       $('asr-route-status').textContent = '正在检测火山识别…';
       try {
-        const response = await fetch('/api/asr/health/probe', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken || '' } });
+        const response = await fetch('/api/asr/health/probe', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken || '' }, signal: controller.signal });
         if (!response.ok) throw new Error(response.status === 429 ? '检测太频繁，请一分钟后再试。' : '登录后才能检测。');
         const route = await response.json();
         // A completed probe updates shared provider health. Reread the current
@@ -5908,6 +6534,7 @@
       } catch (error) {
         if (requestVersion === asrRouteRequestVersion && selected === ($('asr-channel').value || 'auto')) $('asr-route-status').textContent = error.message || '检测失败';
       } finally {
+        clearTimeout(timer);
         button.disabled = false;
       }
     }
@@ -6364,6 +6991,7 @@
       const text = $('tts-text').value.trim();
       const voices = compareVoices.filter((voice) => compareSelection.has(voice.id));
       if (!text) { showToast('先在上面输入要朗读的文字'); return; }
+      if (exceedsVoiceLimit(text)) return;
       if (voices.length < 2) { showToast('至少选两个音色来对比'); return; }
       if (!systemTtsKeyConfigured) { showToast('系统音色未配置'); return; }
       const channelId = selectedAudioChannel;
@@ -6416,8 +7044,10 @@
     async function refreshStatus() {
       offeredAsrChannels = new Set();
       let status;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
       try {
-        const response = await fetch('/api/status?models=0');
+        const response = await fetch('/api/status?models=0', { signal: controller.signal });
         if (!response.ok) throw new Error('status unavailable');
         status = await response.json();
         configureVoiceCloning(status);
@@ -6427,14 +7057,13 @@
         $('service-state').className = 'service-state ready';
         $('service-state').querySelector('span').textContent = '网站在线';
       } catch (_) {
+        status = {};
         configureVoiceCloning({});
-        renderModelChannels(null);
+        loadModelChannels();
         renderAsrHealthStatus({ ok: false });
         $('service-state').className = 'service-state error';
-        $('service-state').querySelector('span').textContent = '网站无响应';
-        $('asr-route-status').textContent = '暂时无法读取识别渠道。';
-        return;
-      }
+        $('service-state').querySelector('span').textContent = '部分状态不可用';
+      } finally { clearTimeout(timeout); }
       try {
         const channelsResponse = await fetch('/api/asr/channels', { cache: 'no-store' });
         if (!channelsResponse.ok) throw new Error('channels unavailable');
@@ -6444,24 +7073,50 @@
           updateRecordingLimitUi();
         }
         const select = $('asr-channel');
-        select.innerHTML = '';
+        select.querySelectorAll('option').forEach((item) => item.remove());
+        const catalog = channelsData.channels || {};
+        listedAsrChannels = new Set(Object.keys(catalog));
+        localQwenAsr = catalog['api-server']?.engine === 'qwen3-asr' && catalog['api-server'].status !== 'needs-config';
+        const localFirst = localQwenAsr && catalog['volcengine-plan']?.user_audio_allowed === false;
+        ASR_CHANNEL_NAMES['api-server'] = localQwenAsr ? '自托管 Qwen3-ASR' : '语音识别 API';
         Object.keys(channelsData.channels || {}).forEach((id) => {
           // The no-model test channel is only offered when the server runs on it.
           if (id === 'stub-local' && channelsData.default !== 'stub-local') return;
+          if (catalog[id].status === 'needs-config' || catalog[id].user_audio_allowed === false) return;
           const option = document.createElement('option');
           option.value = id;
-          option.textContent = id === 'auto' ? '自动（API 优先）' : asrChannelName(id);
+          option.textContent = id === 'auto'
+            ? (localFirst ? '自动（自托管 Qwen3-ASR 优先）' : '自动（API 优先）')
+            : asrChannelName(id);
           offeredAsrChannels.add(id);
           select.appendChild(option);
         });
         let saved = null;
         try { saved = localStorage.getItem(asrPreferenceKey); } catch (_) {}
+        // Migrate the old CPU-only deployment once. Never migrate a local
+        // choice to an external API, or override a subsequent manual choice.
+        if (localFirst && channelsData.default === 'auto' && saved === 'funasr-cpu') {
+          try {
+            if (!localStorage.getItem(asrPreferenceKey + '.localQwen')) {
+              localStorage.setItem(asrPreferenceKey + '.localQwen', 'migrated');
+              localStorage.setItem(asrPreferenceKey, 'auto');
+              saved = 'auto';
+            }
+          } catch (_) {}
+        }
         const preferred = saved || channelsData.default || status.asr_default_channel || 'auto';
         const selectedId = [preferred, channelsData.default, 'auto', ...offeredAsrChannels].find(id => offeredAsrChannels.has(id));
         if (!selectedId) throw new Error('no channels');
         select.value = selectedId;
-        asrSelectionPending = selectedId !== preferred;
+        let migrated = false;
+        try { migrated = localStorage.getItem(asrPreferenceKey + '.localQwen') === 'migrated'; } catch (_) {}
+        asrSelectionPending = selectedId !== preferred || (migrated && saved === 'auto' && !localFirst);
         $('asr-selection-notice').hidden = !asrSelectionPending;
+        if (asrSelectionPending) {
+          const change = selectedId !== preferred ? '原识别渠道已停用。' : '自动识别的服务配置已改变。';
+          $('asr-selection-note').textContent = change + '请确认预选渠道或重新选择，再录音或导入。' +
+            (localFirst ? '自动模式优先使用自托管 Qwen3-ASR。' : '外部渠道会发送音频，可能产生费用。');
+        }
         renderModelChannels();
         const selected = select.options[select.selectedIndex];
         $('channel-label').textContent = selected ? selected.textContent.replace(/（.*?）/g, '').trim() : '自动识别';
@@ -6478,10 +7133,12 @@
         const response = await fetch('/api/realtime/models');
         if (!response.ok) throw new Error('模型列表不可用');
         const payload = await response.json();
-        const models = Array.isArray(payload.models) ? payload.models : [];
+        const models = Array.isArray(payload.models) ? payload.models.filter(model => storageMode !== 'guest' || model.id !== 'turn-chat') : [];
         if (!models.length) throw new Error('没有可用的实时模型');
         select.innerHTML = models.map((model) => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label || model.id)}</option>`).join('');
-        select.value = models.some((model) => model.id === previous) ? previous : payload.default || models[0].id;
+        if (isRealtimeActive() || activeConversationId) select.value = previous;
+        else select.value = models.some(model => model.id === payload.default) ? payload.default : models[0].id;
+        setRealtimeState(realtimeState);
       } catch (_) {
         if (!select.options.length) select.innerHTML = '<option value="qwen-audio-3.0-realtime-plus">Qwen Audio 3.0 Realtime Plus</option>';
       }
@@ -6545,6 +7202,8 @@
     });
     $('conversation-main').addEventListener('click', () => {
       if (!isRealtimeActive()) startRealtimeConversation();
+      else if (voiceTurn && realtimeState === 'speaking') nextVoiceTurn();
+      else if (voiceTurn && realtimeState === 'listening') submitTurnAudio();
       else if (realtimeState === 'speaking') {
         stopRealtimePlayback(true);
         setRealtimeState('listening', '已打断，可以继续说');
@@ -6553,12 +7212,15 @@
     $('conversation-mute').addEventListener('click', toggleRealtimeMute);
     $('conversation-end').addEventListener('click', endRealtimeConversation);
     $('conversation-export').addEventListener('click', exportCurrentConversation);
-    $('conversation-model').addEventListener('change', () => scheduleConversationSave());
+    $('conversation-model').addEventListener('change', () => {
+      if (realtimeState === 'turn-ready') endRealtimeConversation();
+      setRealtimeState(realtimeState);
+    });
     $('conversation-voice').addEventListener('change', () => scheduleConversationSave());
     document.querySelectorAll('[data-conversation-prompt]').forEach((button) => button.addEventListener('click', () => sendRealtimeTextPrompt(button.dataset.conversationPrompt)));
     $('new-meeting').addEventListener('click', () => {
       if (activeProductView === 'conversation') createNewConversation();
-      else if (switchProductView('meeting')) createNewMeeting();
+      else if (switchProductView('meeting')) afterRecording(() => createNewMeeting(), true);
     });
     $('meeting-search').addEventListener('input', renderSidebarIndex);
     $('meeting-groups').addEventListener('click', (event) => {
@@ -6567,9 +7229,17 @@
       const openConversationButton = event.target.closest('[data-conversation-id]');
       if (openConversationButton && activeProductView === 'conversation') { openConversation(openConversationButton.dataset.conversationId); return; }
       const deleteButton = event.target.closest('[data-delete-meeting]');
-      if (deleteButton) { deleteMeetingRecord(deleteButton.dataset.deleteMeeting); return; }
+      if (deleteButton) {
+        const id = deleteButton.dataset.deleteMeeting;
+        if (recorderState === 'finishing' || meetingCaptureFinalizing) {
+          showToast('录音已停止，保存完成后可以删除');
+          return;
+        }
+        deleteMeetingRecord(id);
+        return;
+      }
       const openButton = event.target.closest('[data-meeting-id]');
-      if (openButton && switchProductView('meeting')) openMeeting(openButton.dataset.meetingId);
+      if (openButton && switchProductView('meeting')) afterRecording(() => openMeeting(openButton.dataset.meetingId));
     });
     $('toggle-sidebar').addEventListener('click', () => {
       if (matchMedia('(max-width: 900px)').matches) document.body.classList.toggle('sidebar-open');
@@ -6601,14 +7271,16 @@
     $('record-toggle').addEventListener('click', async () => {
       if (recorderState === 'recording') pauseRecording();
       else if (recorderState === 'paused') resumeRecording();
+      else if (recorderState === 'ended' && meetingCaptureState !== 'blank') await createNewMeeting();
       else await startRecordingSession();
     });
+    $('retry-meeting-finish').addEventListener('click', finalizeMeetingCaptureState);
     $('finish-recording').addEventListener('click', () => finishRecording());
     $('audio-retention-mode').addEventListener('click', () => setAudioRetentionMode(audioRetentionMode === 'retain' ? 'discard' : 'retain'));
     $('import-meeting-audio').addEventListener('click', () => {
       if (!storageMode) { showEntryDialog(); return; }
       if (storageMode !== 'account') { $('meeting-import-status').textContent = '登录后才能导入音频。'; showToast($('meeting-import-status').textContent); return; }
-      if (meetingCreationRunning || meetingCaptureFinalizing || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) { showToast('请先结束录音或取消当前导入'); return; }
+      if (meetingOpening || deletingMeetingId || meetingCaptureStarting || meetingCreationRunning || meetingCaptureFinalizing || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) { showToast('请先结束录音或取消当前导入'); return; }
       $('meeting-import-file').click();
     });
     $('meeting-import-file').addEventListener('change', async (event) => {
@@ -6624,7 +7296,7 @@
     });
     $('reset-recording').addEventListener('click', requestResetSession);
     $('refresh-title').addEventListener('click', refreshMeetingTitle);
-    $('quick-new-meeting').addEventListener('click', () => createNewMeeting());
+    $('quick-new-meeting').addEventListener('click', () => afterRecording(() => createNewMeeting(), true));
     $('toggle-settings-menu').addEventListener('pointerdown', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -6666,7 +7338,10 @@
     function confirmAsrSelection() {
       asrSelectionPending = false;
       $('asr-selection-notice').hidden = true;
-      try { localStorage.setItem(asrPreferenceKey, $('asr-channel').value); } catch (_) {}
+      try {
+        localStorage.setItem(asrPreferenceKey, $('asr-channel').value);
+        if (localQwenAsr || localStorage.getItem(asrPreferenceKey + '.localQwen')) localStorage.setItem(asrPreferenceKey + '.localQwen', '1');
+      } catch (_) {}
       const option = $('asr-channel').options[$('asr-channel').selectedIndex];
       $('channel-label').textContent = option ? option.textContent.replace(/（.*?）/g, '').trim() : '自动识别';
       refreshAsrRouteStatus();
@@ -6674,6 +7349,12 @@
     $('asr-channel').addEventListener('change', confirmAsrSelection);
     $('confirm-asr-selection').addEventListener('click', confirmAsrSelection);
     $('open-recorder-channel').addEventListener('click', openRecorderChannels);
+    $('open-model-channels').addEventListener('click', () => openSettingsDialog('model-channels-section'));
+    $('model-channels').addEventListener('click', (event) => {
+      const probe = event.target.closest('[data-probe-channel]');
+      if (probe) return probeModelChannel(probe.dataset.probeChannel);
+      if (event.target.closest('[data-reload-channels]')) return loadModelChannels();
+    });
     $('probe-asr-plan').addEventListener('click', probeAsrPlan);
     $('library-filters').addEventListener('click', (event) => {
       const text = event.target.closest('[data-library-text]');
@@ -6834,7 +7515,8 @@
     }));
     $('copy-transcript').addEventListener('click', copyTranscriptText);
     window.addEventListener('beforeunload', (event) => {
-      if (!['recording', 'paused'].includes(recorderState) && !isRealtimeActive()) return;
+      if (!['connecting', 'recording', 'paused', 'finishing'].includes(recorderState) && !isRealtimeActive()
+          && !meetingCaptureStarting && !meetingCaptureFinalizing && !retainedAudioSaving && !meetingFinishFailed && !recoveryAudioUrl) return;
       event.preventDefault();
       event.returnValue = '';
     });

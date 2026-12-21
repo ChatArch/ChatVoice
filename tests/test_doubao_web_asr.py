@@ -197,8 +197,55 @@ def test_stream_timeout_and_wrong_sample_rate_are_explicit():
     asyncio.run(asyncio.wait_for(flow(), 3))
 
 
-def test_recording_commit_windows_use_native_doubao_without_cumulative_replay(audio_app, monkeypatch):
+def test_interim_hypotheses_replace_without_accumulating_or_becoming_finals():
     module = adapter()
+    async def flow():
+        stream = module.DoubaoStream()
+        stream.ws = FakeWS()
+        stream.session_started = True
+        for text, interim, expected in [
+            ('你', True, '你'), ('你好', True, '你好'), ('你好。', False, '你好。'),
+            ('下', True, '你好。下'), ('下一句。', False, '你好。下一句。'),
+        ]:
+            stream.ws.enqueue('ASRResponse', payload={'results': [{'text': text, 'is_interim': interim}]})
+            assert (await stream.receive()).text == expected
+        stream.ws.enqueue('ASRResponse', payload={'results': [{'text': '未确认', 'is_interim': True}]})
+        assert (await stream.receive()).text.endswith('未确认')
+        await stream.finish()
+        stream.ws.enqueue('ASREnded')
+        with pytest.raises(module.DoubaoError, match='protocol'):
+            await stream.receive()
+        await stream.close()
+    asyncio.run(asyncio.wait_for(flow(), 3))
+
+
+def test_live_pacing_catches_up_only_handshake_time(monkeypatch):
+    module = adapter()
+    clock = [1.25]
+    async def tick(delay):
+        clock[0] += delay
+    async def send(*args, **kwargs):
+        pass
+    monkeypatch.setattr(module, 'time', SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(module, 'asyncio', SimpleNamespace(sleep=tick))
+    async def flow():
+        stream = module.DoubaoStream(capture_started=0.0)
+        stream.session_started = True
+        stream._send = send
+        await stream.send_pcm(bytes(32000))
+        assert clock[0] == pytest.approx(1.75)  # Catch-up capped at 2x.
+        await stream.send_pcm(bytes(32000 * 3))
+        assert clock[0] == pytest.approx(4.0)
+        file_stream = module.DoubaoStream()
+        file_stream.session_started = True
+        file_stream._send = send
+        await file_stream.send_pcm(bytes(32000))
+        assert clock[0] == pytest.approx(5.0)
+    asyncio.run(flow())
+
+
+@pytest.mark.parametrize('mode', ['manual', 'auto', 'pause-finish', 'pause-resume-finish', 'disconnect'])
+def test_recording_commit_windows_use_native_doubao_without_cumulative_replay(audio_app, monkeypatch, mode):
     streams = []
     class Cloud:
         def __init__(self, **kwargs):
@@ -213,7 +260,9 @@ def test_recording_commit_windows_use_native_doubao_without_cumulative_replay(au
         async def finish(self):
             await self.events.put(SimpleNamespace(terminal=True, valid_terminal=True, text=f'豆包窗口{len(streams)}'))
         async def receive(self, *, timeout=15):
-            return await self.events.get()
+            response = await self.events.get()
+            await asyncio.sleep(0.001)  # Finish may arrive before the pause acknowledgement.
+            return response
         async def close(self):
             self.closed = True
     class Client:
@@ -224,20 +273,43 @@ def test_recording_commit_windows_use_native_doubao_without_cumulative_replay(au
             return await self.queue.get()
         async def send_json(self, payload):
             self.sent.append(payload)
-            if payload.get('demo_event') == 'asr.stream.done' and not payload.get('final'):
+            if mode == 'manual' and payload.get('demo_event') == 'asr.stream.done' and not payload.get('final'):
                 await self.queue.put({'bytes': b'\2\0' * 80})
                 await self.queue.put({'text': json.dumps({'type': 'asr.stream.finish'})})
     monkeypatch.setattr(audio_app, 'DoubaoStream', Cloud, raising=False)
     client = Client()
     async def flow():
-        await client.queue.put({'bytes': b'\1\0' * 80})
-        await client.queue.put({'text': json.dumps({'type': 'asr.stream.commit'})})
+        if mode == 'auto':
+            # No partial responses, no manual pause: split on quiet first, then
+            # at the hard limit for continuous speech, over the old 20 s cap.
+            for data in [bytes(32000 * 3)] + [b'\0\x10' * 16000] * 18:
+                await client.queue.put({'bytes': data})
+        else:
+            await client.queue.put({'bytes': b'\1\0' * 80})
+            if mode == 'disconnect':
+                await client.queue.put({'type': 'websocket.disconnect'})
+            else:
+                await client.queue.put({'text': json.dumps({'type': 'asr.stream.commit'})})
+                if mode == 'pause-resume-finish':
+                    await client.queue.put({'bytes': b'\2\0' * 80})
+        if mode not in {'manual', 'disconnect'}:
+            await client.queue.put({'text': json.dumps({'type': 'asr.stream.finish'})})
         return await audio_app._run_plan_stream(client, audio_app.AsrStreamSession(channel='doubao-web'), 'doubao-web')
     assert asyncio.run(asyncio.wait_for(flow(), 3)) is None
-    assert [stream.audio for stream in streams] == [[b'\1\0' * 80], [b'\2\0' * 80]]
+    assert audio_app._ASR_HEALTH['inflight'] == 0
     assert all(stream.closed for stream in streams)
+    if mode == 'disconnect':
+        assert not client.sent
+        return
+    if mode == 'auto':
+        assert [b''.join(stream.audio) for stream in streams] == [bytes(32000 * 3)] + [b'\0\x10' * 16000 * 6] * 3
+    else:
+        expected = [[b'\1\0' * 80]] if mode == 'pause-finish' else [[b'\1\0' * 80], [b'\2\0' * 80]]
+        assert [stream.audio for stream in streams] == expected
+    assert client.sent[-1]['demo_event'] == 'asr.stream.done' and client.sent[-1]['final']
+    assert not any(event['demo_event'] == 'asr.stream.error' for event in client.sent)
     outputs = [event['result'] for event in client.sent if event.get('demo_event') == 'asr.stream.result']
-    assert [r['raw_text'] for r in outputs] == ['豆包窗口1', '豆包窗口2']
+    assert [r['raw_text'] for r in outputs] == [f'豆包窗口{i + 1}' for i in range(len(streams))]
     assert all(r['meta']['actual_channel'] == 'doubao-web' for r in outputs)
 
 

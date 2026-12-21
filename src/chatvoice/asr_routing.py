@@ -83,7 +83,6 @@ class AsrRouter:
         self.reason: str | None = None
         self.checked_at: float | None = None
         self.expires_at: float | None = None
-        self.speech_verified = False
         # Channel-level backoff for the other automatic channels: channel -> (reason, until).
         self.backoff: dict[str, tuple[str, float]] = {}
 
@@ -103,7 +102,6 @@ class AsrRouter:
         self.state = "unavailable"
         self.checked_at = self.clock()
         self.expires_at = self.checked_at + (300 if self.reason in {"entitlement", "authentication", "quota"} else 60)
-        self.speech_verified = False
         self.health.record_failure(PLAN_CHANNEL, self.reason)
 
     def mark_available(self, *, speech_verified: bool = False, channel: str = PLAN_CHANNEL) -> None:
@@ -115,8 +113,10 @@ class AsrRouter:
         self.reason = None
         self.checked_at = self.clock()
         self.expires_at = self.checked_at + 300
-        self.speech_verified = self.speech_verified or speech_verified
-        self.health.record_ok(PLAN_CHANNEL)
+        if speech_verified:
+            self.health.record_ok(PLAN_CHANNEL)
+        else:
+            self.health.record_check(PLAN_CHANNEL, "connected")
 
     def enabled(self, channel: str) -> bool:
         return channel not in LOCAL_DEVICES or LOCAL_DEVICES[channel] in self.local_devices
@@ -167,6 +167,18 @@ class AsrRouter:
                 return Route("auto", channel, plan_reason)
         raise AsrUnavailable("暂无可用的自动识别通道，请检查识别服务或在设置中选择通道")
 
+    def effective_fallback(self, route: Route) -> str | None:
+        """Report failures of enabled channels, omitting intentionally unused providers."""
+        if route.selected != "auto" or route.fallback_reason not in {"configuration", "permission"}:
+            return route.fallback_reason
+        for candidate in self.auto_order():
+            if candidate == route.actual:
+                break
+            reason = self._skip_reason(candidate)
+            if reason and reason not in {"configuration", "permission"}:
+                return reason
+        return None
+
     def channel_health(self, channel: str) -> dict[str, object]:
         """Display health: only a fresh real call counts as available."""
         if channel != PLAN_CHANNEL:
@@ -175,7 +187,9 @@ class AsrRouter:
         recorded = self.health.view(channel)
         view = {"state": "unverified", "reason": None, "checked_at": self.checked_at, "last_ok_at": recorded.get("last_ok_at")}
         if state == "healthy":
-            view["state"] = "available"
+            if recorded["state"] == "available":
+                return recorded
+            view["state"] = "connected"
         elif state == "unavailable":
             view.update(state="failed", reason=self.reason)
         return view
@@ -183,7 +197,9 @@ class AsrRouter:
     def status(self, selected: str = "auto") -> dict[str, object]:
         try:
             route = self.resolve(selected)
-            actual, fallback = route.actual, route.fallback_reason
+            actual, fallback = route.actual, self.effective_fallback(route)
+            if actual == "api-server" and not self.api_server_configured:
+                actual, fallback = None, "configuration"
         except AsrUnavailable:
             actual, fallback = None, "unavailable"
         except ValueError:
@@ -203,6 +219,6 @@ class AsrRouter:
                 "expires_at": self.expires_at,
                 "ttl_seconds": max(0, round(self.expires_at - self.clock())) if self.expires_at is not None else 0,
                 "functional": self._state() == "healthy",
-                "speech_verified": self.speech_verified and self._state() == "healthy",
+                "speech_verified": self.channel_health(PLAN_CHANNEL)["state"] == "available",
             },
         }

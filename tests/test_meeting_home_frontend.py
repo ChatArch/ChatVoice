@@ -13,3 +13,11 @@ def test_meeting_home_controller_completes_under_normal_suite():
     lines = result.stdout.splitlines()
     for marker in ('# tests 4', '# pass 4', '# fail 0', '# cancelled 0'):
         assert lines.count(marker) == 1, result.stdout + result.stderr
+
+
+def test_finish_and_delete_races():
+    import subprocess
+    from pathlib import Path
+    result = subprocess.run(["node", "--test-reporter=tap", str(Path(__file__).with_name("nonbrowser_meeting_finish.cjs"))],
+                            capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0 and "# pass 11" in result.stdout, result.stdout + result.stderr

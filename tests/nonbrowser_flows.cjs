@@ -253,7 +253,14 @@ const cases = {
       socket.message({demo_event: 'asr.stream.done', final: true});
       await app.settle(() => app.run('meetingCaptureState') === 'finished');
     }
-    if (action === 'new') { await app.element('quick-new-meeting').click(); await app.settle(() => app.run('activeMeetingId') !== id); }
+    if (action === 'new') {
+      await app.element('quick-new-meeting').click();
+      if (state === 'recording' || state === 'paused') {
+        assert.equal(socket.sent.at(-1).type,'asr.stream.finish');
+        socket.message({demo_event:'asr.stream.done',final:true});
+      }
+      await app.settle(() => app.run('activeMeetingId') !== id);
+    }
     else if (action === 'delete') await app.run(`deleteMeetingRecord(${JSON.stringify(id)})`);
     else await app.element('reset-recording').click();
     assert.ok(socket.closed);
@@ -342,14 +349,18 @@ const cases = {
     await app.element('finish-recording').click();
     secondSocket.message({demo_event: 'asr.stream.done', final: true});
     await app.settle(() => app.run('meetingCaptureState') === 'finished');
-    await app.element('record-toggle').click();
-    assert.equal(app.sockets.length, ['constructor', 'captureAck'].includes(failure) ? 1 : 2, 'ended meeting cannot restart');
     assert.equal(app.run('meetingCaptureToken'), token);
     if (mode.startsWith('account')) assert.equal(starts.length, 2);
     if (mode === 'accountRetain') {
       assert.equal(app.recorders.length, 1);
       assert.match(app.element('meeting-audio-assets').innerHTML, /saved_after_permission/);
     }
+    await app.settle(() => !app.run('meetingCaptureFinalizing'));
+    assert.equal(app.element('record-toggle').getAttribute('aria-label'), '新建会议');
+    await app.element('record-toggle').click();
+    assert.equal(app.sockets.length, ['constructor', 'captureAck'].includes(failure) ? 1 : 2, 'ended meeting cannot restart');
+    assert.notEqual(app.run('activeMeetingId'), meetingId);
+    assert.equal(app.run('meetingCaptureState'), 'blank');
   },
   async recorderRecoveryContent() {
     const app = meeting();
@@ -610,7 +621,7 @@ const cases = {
       if (options.method === 'POST' && url.endsWith('/capture/finish')) return json({meeting:{capture_state:'finished'}});
       if (options.method === 'DELETE') return json({deleted: true});
       if (options.method === 'POST' && /\/audio$/.test(url)) {
-        if (action !== 'error') throw new Error('discarded recording must not upload');
+        if (!['new','error'].includes(action)) throw new Error('discarded recording must not upload');
         uploads += 1;
         if (uploads > 1) return json({detail: '此会议已有录音，请新建会议后再录音'}, 409);
         return json({audio: {id: 'saved_1'}}, 201);
@@ -623,7 +634,12 @@ const cases = {
     const recorder = app.recorders.at(-1);
     const lateData = recorder.ondataavailable;
     const lateStop = recorder.onstop;
-    if (action === 'new') await app.element('quick-new-meeting').click();
+    if (action === 'new') {
+      await app.element('quick-new-meeting').click();
+      assert.equal(socket.sent.at(-1).type,'asr.stream.finish');
+      socket.message({demo_event:'asr.stream.done',final:true});
+      await app.settle(() => app.run('meetingCaptureState') === 'blank');
+    }
     else if (action === 'delete') await app.run(`deleteMeetingRecord(${JSON.stringify(app.run('activeMeetingId'))})`);
     else if (action === 'error') socket.message({demo_event: 'asr.stream.error', message: 'offline failure'});
     else await app.element('reset-recording').click();
@@ -634,20 +650,20 @@ const cases = {
     lateStop?.();
     await new Promise(resolve => setImmediate(resolve));
     if (action !== 'error') {
-      assert.equal(uploads, 0);
+      assert.equal(uploads, action === 'new' ? 1 : 0);
       return;
     }
     await app.settle(() => !app.run('retainedAudioSaving'));
     assert.equal(uploads, 1, 'ASR failure after real capture must save the retained audio');
     assert.equal(app.run('retainedRecorderChunks.length'), 0, 'late data must not enter the next capture');
     assert.match(app.element('meeting-audio-assets').innerHTML, /saved_1/);
+    await app.settle(()=>!app.run('meetingCaptureFinalizing'));
+    assert.equal(app.run('meetingCaptureState'),'finished');
+    assert.equal(app.element('record-toggle').getAttribute('aria-label'),'新建会议');
     await app.element('record-toggle').click();
     assert.equal(app.sockets.length, 1, 'a retained recording cannot append a second audio asset');
     assert.equal(captureTokens.length, 1);
-    assert.match(app.element('toast').textContent, /新建会议/);
     assert.equal(uploads, 1);
-    assert.match(app.element('meeting-audio-assets').innerHTML, /saved_1/);
-    assert.equal(await app.run('createNewMeeting()'), true);
     assert.equal(app.run('meetingCaptureState'), 'blank');
     await app.element('record-toggle').click();
     assert.equal(app.sockets.length, 2, 'a new meeting may start its own capture');
@@ -701,8 +717,8 @@ const cases = {
  };
  await app.element('record-toggle').click();await app.sockets[0].open();app.sockets[0].message({demo_event:'asr.stream.started'});
  app.run("elapsedSeconds=7;retainedRecorder.ondataavailable({data:new Blob(['owned retained bytes'],{type:'audio/webm'})});retainedRecorder.onerror();");
- app.sockets[0].onerror();await app.settle(()=>!app.run('retainedAudioSaving'));
- await app.element('record-toggle').click();
+ app.sockets[0].onerror();await app.settle(()=>!app.run('retainedAudioSaving') && !app.run('meetingCaptureFinalizing'));
+ assert.equal(app.element('record-toggle').getAttribute('aria-label'),'新建会议');
  assert.equal(app.sockets.length,1,'post-start recorder error then ASR error must not open a second capture socket');
  assert.ok(uploads<=1,'same capture must never upload twice');
  assert.match(app.element('status-message').textContent,/新建会议/,'post-start failure must explain the one-shot boundary');
@@ -811,9 +827,11 @@ const cases = {
     await app.settle(() => app.requests.some(r => r.method === 'DELETE' && r.url.endsWith('/audio')) && !app.run('meetingAudioClearRunning'));
     assert.equal(app.run('meetingAudioAssets.length'),0);
     assert.equal(app.run('meetingAudioGeneration'),8);
+    assert.equal(app.run('meetingModeLocked'),true);
+    assert.equal(app.element('record-toggle').getAttribute('aria-label'), '新建会议');
     await app.element('record-toggle').click();
     assert.equal(app.sockets.length,0,'clear must not unlock a finished meeting');
-    assert.equal(app.run('meetingModeLocked'),true);
+    assert.notEqual(app.run('activeMeetingId'),'stored-audio');
   },
   async revision(mode = 'success', preset = '0', mutation) {
     const app = meeting(mutation);

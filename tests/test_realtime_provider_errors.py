@@ -17,13 +17,14 @@ def test_realtime_controller_preserves_provider_error_after_close():
     assert result.stdout.splitlines().count(expected) == 1, 'Realtime controller case did not complete: ' + result.stdout + result.stderr
 
 
+@pytest.mark.parametrize('envelope', ['flat', 'nested'])
 @pytest.mark.parametrize('code,expected', [
     ('AccessDenied.Unpurchased','套餐'),
     ('InvalidApiKey','鉴权'),
     ('QuotaExceeded','额度'),
     ('SomeUnknownProviderFailure','实时服务'),
 ])
-def test_realtime_flat_provider_error_is_actionable_sanitized_and_closes(flows_app, monkeypatch, code, expected):
+def test_realtime_flat_provider_error_is_actionable_sanitized_and_closes(flows_app, monkeypatch, code, expected, envelope):
     module=flows_app
     output=[];closed=[]
     class Client:
@@ -36,7 +37,8 @@ def test_realtime_flat_provider_error_is_actionable_sanitized_and_closes(flows_a
     class Upstream:
         def __aiter__(self): return self.events()
         async def events(self):
-            yield json.dumps({'code':code,'message':'credential secret-sentinel must not be relayed','request_id':'private-request'})
+            detail = {'code':code,'message':'credential secret-sentinel must not be relayed','request_id':'private-request'}
+            yield json.dumps(detail if envelope == 'flat' else {'type': 'error', 'error': detail})
         async def send(self, value): pass
         async def close(self): closed.append('upstream')
     async def connect(*args): return Upstream()
@@ -52,3 +54,38 @@ def test_realtime_flat_provider_error_is_actionable_sanitized_and_closes(flows_a
     assert expected in errors[0]['message']
     assert 'secret-sentinel' not in json.dumps(output)
     assert sorted(closed)==['client','upstream']
+
+
+def test_realtime_lifecycle_and_history():
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).with_name("nonbrowser_realtime_lifecycle.cjs")
+    result = subprocess.run(
+        ["node", "--test-reporter=tap", str(script)],
+        capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "# pass 9" in result.stdout.splitlines(), result.stdout
+
+
+def test_deleted_conversation_rejects_late_conditional_put(flows_app):
+    import httpx
+    from test_nonbrowser_routes import login
+
+    async def scenario():
+        app = flows_app
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url="https://app.example.test") as client:
+            csrf = await login(client, app, "late-write@example.test")
+            conditional = {**csrf, "If-Match": "*"}
+            url = "/api/conversations/conversation-12345"
+            data = {"created_at": "2026-01-01", "updated_at": "2026-01-02",
+                    "messages": [{"role": "user", "text": "你好"}]}
+            assert (await client.put(url, headers=csrf, json=data)).status_code == 200
+            assert (await client.put(url, headers=conditional, json=data)).status_code == 200
+            assert (await client.delete(url, headers=csrf)).status_code == 200
+            assert (await client.put(url, headers=conditional, json=data)).status_code == 412
+            assert (await client.get(url)).status_code == 404
+            assert (await client.get("/api/conversations")).json()["conversations"] == []
+
+    asyncio.run(scenario())

@@ -29,13 +29,13 @@ INDEX = "library.json"
 BUNDLE = "tts-listening-samples.zip"  # the Lab's "download all samples" archive
 # One sentence per engine; the old site's long research notes are not carried over.
 ENGINE_SUMMARIES = {
-    "volc": "火山语音合成，可以直接用来合成。",
-    "kokoro": "本地小模型的试听，暂未接入合成。",
+    "volc": "火山语音合成示例，实际可用性请在设置中检测。",
+    "kokoro": "本地中文合成示例，已接入的音色可用于合成。",
     "index": "IndexTTS 合成参考音，仅供试听。",
     "edge": "微软 Edge 在线语音的试听，暂未接入合成。",
 }
 # Library engine -> TTS provider whose channel can speak its voices.
-ENGINE_PROVIDERS = {"volc": "volcengine"}
+ENGINE_PROVIDERS = {"volc": "volcengine", "kokoro": "kokoro"}
 MEDIA_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac", ".m4a": "audio/mp4"}
 DOWNLOAD_TYPES = {".zip": "application/zip"}
 

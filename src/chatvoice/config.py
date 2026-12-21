@@ -53,6 +53,12 @@ class ChatVoiceConfig(BaseEnvConfig):
     CHATVOICE_TEOREAD_OWNER_ID = EnvField(
         "CHATVOICE_TEOREAD_OWNER_ID", desc="Only this account ID can use the worker's private reference voice."
     )
+    CHATVOICE_KOKORO_PYTHON = EnvField(
+        "CHATVOICE_KOKORO_PYTHON", desc="Absolute interpreter path for optional local Kokoro Chinese synthesis."
+    )
+    CHATVOICE_TURN_CHAT_ENABLED = EnvField(
+        "CHATVOICE_TURN_CHAT_ENABLED", default="0", desc="Enable signed-in turn-based voice chat via CRS Responses."
+    )
     CHATVOICE_TTS_API_TYPE = EnvField("CHATVOICE_TTS_API_TYPE", desc="Independent TTS protocol: volcengine, openai or qwen.")
     CHATVOICE_TTS_API_BASE = EnvField("CHATVOICE_TTS_API_BASE", desc="TTS root HTTP API base, or exact ws/wss endpoint for qwen.")
     CHATVOICE_TTS_API_KEY = EnvField("CHATVOICE_TTS_API_KEY", desc="Independent TTS credential; never borrowed from other services.", is_sensitive=True)
@@ -74,6 +80,10 @@ class ChatVoiceConfig(BaseEnvConfig):
     CHATVOICE_ASR_API_URL = EnvField(
         "CHATVOICE_ASR_API_URL",
         desc="HTTP endpoint for managed or self-hosted ASR API server",
+    )
+    CHATVOICE_ASR_API_ENGINE = EnvField(
+        "CHATVOICE_ASR_API_ENGINE",
+        desc="Set qwen3-asr for a loopback /asr endpoint with a read-only /healthz readiness check.",
     )
     CHATVOICE_ASR_API_KEY = EnvField(
         "CHATVOICE_ASR_API_KEY",
@@ -149,6 +159,11 @@ class ChatVoiceConfig(BaseEnvConfig):
         default="token-plan-chat-completions",
         desc="Meeting-notes backend: token-plan-chat-completions, crs-chat-completions, or crs-responses.",
     )
+    CHATVOICE_MEETING_TITLE_PROVIDER = EnvField(
+        "CHATVOICE_MEETING_TITLE_PROVIDER",
+        default="token-plan-chat-completions",
+        desc="Title backend when no independent title endpoint is configured. Explicit crs-responses or crs-chat-completions uses the meeting CRS profile.",
+    )
     CHATVOICE_MEETING_NOTES_CRS_PROFILE = EnvField(
         "CHATVOICE_MEETING_NOTES_CRS_PROFILE",
         desc="ChatEnv OpenAI profile name for CRS-backed meeting notes, for example apple.",
@@ -161,6 +176,10 @@ class ChatVoiceConfig(BaseEnvConfig):
         "CHATVOICE_MEETING_NOTES_CRS_API_KEY",
         desc="Explicit CRS API key for meeting notes. Prefer CHATVOICE_MEETING_NOTES_CRS_PROFILE.",
         is_sensitive=True,
+    )
+    CHATVOICE_MEETING_NOTES_CRS_DIRECT_MSS = EnvField(
+        "CHATVOICE_MEETING_NOTES_CRS_DIRECT_MSS",
+        desc="Optional TCP maximum segment size (536–1460) for direct HTTPS to trusted CRS on port 443. Leave empty to keep system proxy routing.",
     )
     CHATVOICE_MEETING_NOTES_API_BASE = EnvField(
         "CHATVOICE_MEETING_NOTES_API_BASE",
@@ -186,7 +205,7 @@ class ChatVoiceConfig(BaseEnvConfig):
     )
     CHATVOICE_MEETING_TITLE_MODEL = EnvField(
         "CHATVOICE_MEETING_TITLE_MODEL",
-        desc="Required for independent meeting titles; otherwise defaults to CHATVOICE_OPENAI_API_MODEL.",
+        desc="Required for independent meeting titles. Defaults to the selected provider's model for legacy routes.",
     )
     CHATVOICE_REALTIME_MODELS = EnvField(
         "CHATVOICE_REALTIME_MODELS",

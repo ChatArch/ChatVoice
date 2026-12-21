@@ -185,3 +185,38 @@ def test_second_distinct_audio_upload_cannot_append_during_capture(audio_app):
             assert second.status_code == 409, second.text
             assert len((await client.get(path)).json()["audio_assets"]) == 1
     asyncio.run(asyncio.wait_for(flow(), 15))
+
+
+def test_deleted_meeting_rejects_a_late_autosave_and_long_meetings_can_finish(audio_app):
+    async def flow():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=audio_app.app), base_url="https://app.example.test") as client:
+            csrf = await _login(client, audio_app, "late-write@example.test")
+            path = "/api/meetings/long-recording"
+            assert (await client.put(path, headers=csrf, json=_meeting_payload())).status_code == 200
+            capture = {"capture_token": "recording-with-many-segments"}
+            assert (await client.post(path + "/capture/start", headers=csrf,
+                                      json={**capture, "meeting_mode": "recognition"})).status_code == 200
+            update = {**csrf, "If-Match": "*"}
+            record = _meeting_payload(transcript_segments=[{"text": "一段转写"}] * 1500)
+            assert (await client.put(path, headers=update, json=record)).status_code == 200
+            assert (await client.post(path + "/capture/finish", headers=csrf, json=capture)).status_code == 200
+            assert (await client.delete(path, headers=csrf)).status_code == 200
+            assert (await client.put(path, headers=update, json=record)).status_code == 412
+            assert (await client.get(path)).status_code == 404
+    asyncio.run(asyncio.wait_for(flow(), 15))
+
+
+def test_self_hosted_qwen_uses_one_pass_per_utterance(audio_app, monkeypatch):
+    monkeypatch.setattr(audio_app, "QWEN_ASR", True)
+    session = audio_app.AsrStreamSession(channel="api-server", chunk_seconds=3)
+    for second in range(7):
+        session.append_pcm16(b"\0\x02" * 16000)
+        window = session.pop_ready_revision_wav()
+        if second < 6:
+            assert window is None
+    assert session.should_rotate_window
+    assert len(window[1]) == 7 * 32000 + 44
+    session.rotate_window()
+    session.append_pcm16(b"\0\x02" * 48000)
+    session.append_pcm16(bytes(3200))
+    assert session.pop_ready_revision_wav() and session.should_rotate_window
