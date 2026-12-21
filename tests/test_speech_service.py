@@ -36,6 +36,7 @@ def run(coro):
 def catalog():
     return {"providers": [
         {"id": "qwen3-tts-self", "managedConnection": True, "managedModel": "Qwen3-TTS-12Hz-1.7B-Base",
+         "managedLanguages": ["auto", "zh", "ja", "en", "ko", "de", "fr", "ru", "pt", "es", "it"],
          "managedVoices": [{"id": "rex-qr-06"}, {"id": "rex-qr-07"}]},
         {"id": "cosyvoice-self", "managedConnection": True, "managedModel": "Fun-CosyVoice3-0.5B-2512",
          "managedVoices": [{"id": "rex-magic-02"}]},
@@ -93,6 +94,34 @@ def test_default_rex_synthesis_pins_qwen_and_has_complete_metadata(lab):
                        "model": "Qwen3-TTS-12Hz-1.7B-Base", "voiceId": "rex-qr-07", "text": "你好", "instruction": ""}
 
 
+@pytest.mark.parametrize("language", service.QWEN_LANGUAGES)
+def test_optional_language_preserved_for_qwen_only(lab, language):
+    run(lab.synthesize("owner", "テスト", language=language, allow_builtin_rex=True))
+    assert lab.calls[-1][1]["language"] == language
+    lab.calls.clear()
+    with pytest.raises(SpeechError) as err:
+        run(lab.synthesize("owner", "テスト", model="cosyvoice3", language=language, allow_builtin_rex=True))
+    assert err.value.status == 400 and not lab.calls
+
+
+@pytest.mark.parametrize("languages", [None, ["zh"], "ja"])
+def test_explicit_language_fails_closed_on_legacy_lab(lab, languages, monkeypatch):
+    async def legacy():
+        row = catalog()["providers"][0]
+        if languages is None:
+            del row["managedLanguages"]
+        else:
+            row["managedLanguages"] = languages
+        return {row["id"]: row}
+
+    monkeypatch.setattr(lab, "_catalog", legacy)
+    with pytest.raises(SpeechError) as err:
+        run(lab.synthesize("owner", "テスト", language="ja", allow_builtin_rex=True))
+    assert err.value.code == "language_unavailable" and not lab.calls
+    run(lab.synthesize("owner", "你好", allow_builtin_rex=True))
+    assert "language" not in lab.calls[-1][1]
+
+
 @pytest.mark.parametrize("alias", ["qwen3-tts", "qwen3-tts-self", "Qwen3-TTS-12Hz-1.7B-Base", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"])
 def test_qwen_model_aliases_are_explicit(lab, alias):
     assert run(lab.synthesize("owner", "你好", model=alias, allow_builtin_rex=True)).provider == "qwen3-tts-self"
@@ -110,7 +139,8 @@ def test_rex_cosy_uses_only_controlled_reference_and_zero_shot(lab):
 
 
 @pytest.mark.parametrize("kwargs", [{"input": ""}, {"input": "字" * 1001}, {"response_format": "pcm"},
-                                     {"response_format": []}, {"voice": "../../other"}, {"model": "unknown"}])
+                                     {"response_format": []}, {"voice": "../../other"}, {"model": "unknown"},
+                                     {"language": "xx"}, {"language": []}, {"language": ""}])
 def test_invalid_synthesis_never_calls_model(lab, kwargs):
     with pytest.raises(SpeechError):
         run(lab.synthesize("owner", **{"input": "你好", "allow_builtin_rex": True, **kwargs}))

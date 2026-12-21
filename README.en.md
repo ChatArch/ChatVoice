@@ -24,7 +24,7 @@ ChatVoice is the ChatArch Python package behind the Speakr recording and meeting
 Python 3.10+ is required. Use a dedicated virtual environment.
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.3"
+python -m pip install "ChatVoice[web]==0.6.4"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
@@ -51,7 +51,7 @@ Use **Settings → speech recognition backend** to compare local FunASR, Volceng
 - A blank meeting has exactly two routes: recognition-only discards source audio with no replay; signed-in users may choose recording + recognition to retain and replay this meeting. First start locks the route permanently. Import requires login, always retains the source for replay, and supports files up to 128 MiB (over 12 MiB uses sequential 30-second ASR windows).
 - Summary generation, direct editing, conversation-based refinement and undo.
 - Explicit summary-to-Todo conversion, a separate Markdown editor and refinement conversation, copy and `.md` export. No automatic conversion or task execution.
-- Select a system voice or sign in to try Qwen3-TTS with an authorized sample and its transcript. Saving a result is optional.
+- Select a system voice or sign in to use Qwen3-TTS. Try an authorized recording once or save multiple references and transcripts in My Voices. Select Japanese or another available language on supported backends. Saving the generated clip is optional.
 - Qwen realtime voice conversations when the configured backend grants access.
 - Copilot is a parked internal beta: no app navigation or `/copilot` page. Backend and algorithm code remain for possible later development; internal experimental APIs stay off by default and material data is not deleted.
 - CLI and Python clients, scoped API tokens and single-file SQLite backup/restore.

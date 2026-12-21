@@ -1,6 +1,6 @@
 # Voice Cloning
 
-Any invited user can sign in and generate a WAV in **Speech synthesis**. ChatVoice sends the reference and transcript to self-hosted Qwen3-TTS for that request without enrolling a voice. The **Voice cloning** workbench and its private samples remain restricted to administrators. For reuse under a stable ID in other applications, see [Speech API and saved voices](speech-api.md).
+Any invited user can sign in and generate a WAV in **Speech synthesis**. One-shot cloning sends the authorized reference and transcript to self-hosted Qwen3-TTS for that request only. To reuse a voice, register it in **My Voices**. The web app and [Speech API](speech-api.md) share its stable ID. The **Voice cloning** workbench and its private samples remain restricted to administrators.
 
 ## Generate speech
 
@@ -32,6 +32,7 @@ The lab's `/api/catalog` must show an active managed connection for `qwen3-tts-s
 | `reference_audio` | Non-silent PCM16 WAV, 3–30 seconds, mono or stereo, 16–48 kHz, at most 4 MiB |
 | `prompt_text` | Exact reference transcript, 1–500 characters |
 | `text` | New speech, 1–1000 characters at the API |
+| `language` | Optional. Use `ja` for Japanese or `auto` for language detection. Omit for the backend default. See [Speech API](speech-api.md) for all codes |
 | `consent` | Explicit `true` required |
 | `save` | Optional `true` or `false`, defaults to `false` |
 

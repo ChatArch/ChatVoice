@@ -1,5 +1,12 @@
 # 更新日志
 
+## 0.6.4 - 2026-12-21
+
+- 登录后可在「我的音色」保存多条授权参考录音，试听、切换或删除。网页和 API 共用账号下的音色 ID。删除音色会保留已保存的作品。
+- 新增 `chatvoice speech register` 和 `chatvoice speech delete`，默认预览。Qwen3-TTS 支持通过网页、`speech gen --language ja` 或 API 的 `language` 参数指定日语等语种，需后端声明支持。
+- Signed-in users can save, preview, switch and delete multiple authorized voices. The web app and API share the same private IDs. Deleting a voice preserves saved clips.
+- Added `chatvoice speech register` and `chatvoice speech delete` with offline previews. Qwen3-TTS accepts explicit languages such as Japanese in the web app, `speech gen --language ja` and the API's `language` field when the backend advertises support.
+
 ## 0.6.3 - 2026-12-21
 
 - 新增 `chatvoice speech voices` 和 `chatvoice speech gen`。命令行可以列出账号可用音色，选择模型并输出 WAV 或 MP3。默认在本机预览参数，只有显式传入 `--submit` 才会请求合成。令牌从环境读取，拒绝重定向和覆盖文件。

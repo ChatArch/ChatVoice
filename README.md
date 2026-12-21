@@ -24,7 +24,7 @@ ChatVoice 是 ChatArch 的录音转写与会议工作区 Python 包，包含 Spe
 要求 Python 3.10 或更高版本，建议安装到独立虚拟环境。
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.3"
+python -m pip install "ChatVoice[web]==0.6.4"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
@@ -51,7 +51,7 @@ chatvoice speech gen "欢迎收听" --voice VOICE_ID --out welcome.wav
 - **录音导入**：登录后导入不超过 128 MiB 的已有音频；导入固定属于“录音+识别”，保留原文件并支持回放。超过 12 MiB 时顺序解码为 30 秒语音块复用当前 ASR 通道。
 - **摘要与纪要**：生成摘要，手动编辑纪要，或通过对话修改并撤销。
 - **Markdown Todo**：由用户点击“转为 Todo”，在独立页面继续编辑、对话完善、复制或下载 `.md`；不会自动转换或执行任务。
-- **声音工作室**：配置系统音色与输出格式；登录后用授权参考音和逐字稿生成 Qwen3-TTS 试听结果。仅勾选保存时写入我的作品。
+- **声音工作室**支持系统音色和 Qwen3-TTS。登录后可临时使用授权录音，也可将多条录音及逐字稿存入「我的音色」并切换使用。支持日语等语种的后端可指定朗读语言。勾选保存后，成品会出现在「我的作品」。
 - **实时对话**：对接当前支持的 Qwen 实时语音模型，需服务端配置和有效使用权限。
 - **会中助手（内部 beta）**：暂不提供网页导航或 `/copilot` 页面，后续按需求再开发；后端与算法保留，内部实验 API 默认关闭，材料数据不删除。
 - **程序化访问**：命令行、Python 客户端、受限 API Token，以及单文件数据库备份与恢复。

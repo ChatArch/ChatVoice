@@ -12,7 +12,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
-import fcntl
 import hashlib
 import io
 import json
@@ -36,6 +35,7 @@ MAX_AUDIO_BYTES = 16 * 1024 * 1024
 MAX_RESPONSE_BYTES = 24 * 1024 * 1024
 MAX_AUDIO_SECONDS = 300
 CUSTOM_ID = re.compile(r"usr-[0-9a-f]{32}\Z")
+QWEN_LANGUAGES = ("auto", "zh", "ja", "en", "ko", "de", "fr", "ru", "pt", "es", "it")
 MODELS = {
     "qwen3-tts": ("qwen3-tts-self", "Qwen3-TTS-12Hz-1.7B-Base"),
     "cosyvoice3": ("cosyvoice-self", "Fun-CosyVoice3-0.5B-2512"),
@@ -147,6 +147,20 @@ def _wav_info(data: bytes, *, reference: bool = False) -> tuple[float, int, int]
         raise SpeechError(502, "invalid_audio", "语音服务未返回完整、有效的音频。") from None
 
 
+def validate_reference(name: str, prompt: str, audio: bytes) -> None:
+    """Use identical file and metadata checks for offline CLI previews and registration."""
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or any(ord(c) < 32 for c in name):
+        raise _invalid("音色名称须为 1–80 字符。")
+    if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 500:
+        raise _invalid("参考逐字稿须为 1–500 字符。")
+    _wav_info(audio, reference=True)
+
+
+def _check_language(language: str | None) -> None:
+    if language is not None and language not in QWEN_LANGUAGES:
+        raise _invalid("language 必须是以下语种代码之一：" + ", ".join(QWEN_LANGUAGES))
+
+
 class SpeechService:
     def __init__(self, lab_url: str, store_root: Path, *, lab_origin: str | None = None,
                  cloud_adapter: Callable[[str, str, str], Awaitable[SpeechAudio]] | None = None,
@@ -183,6 +197,8 @@ class SpeechService:
 
     @contextmanager
     def _locked(self):
+        import fcntl
+
         _private_directory(self.root)
         descriptor = os.open(self.root / ".storage.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         try:
@@ -216,6 +232,7 @@ class SpeechService:
                     or record.get("model") != "qwen3-tts" or not isinstance(record.get("name"), str)
                     or not 1 <= len(record["name"]) <= 80 or not isinstance(record.get("prompt_text"), str)
                     or not 1 <= len(record["prompt_text"]) <= 500 or not isinstance(record.get("audio_bytes"), int)
+                    or not isinstance(record.get("created_at", ""), str)
                     or not 1 <= record["audio_bytes"] <= MAX_REFERENCE_BYTES
                     or not re.fullmatch(r"[0-9a-f]{64}", record.get("sha256", ""))):
                 raise _storage_error()
@@ -300,6 +317,27 @@ class SpeechService:
             return [self._record(directory, entry.name, owner_hash) for entry in sorted(directory.iterdir())
                     if CUSTOM_ID.fullmatch(entry.name)]
 
+    def personal_voices(self, owner_id: str) -> dict:
+        """Local-only library. Listing must work without contacting a model provider."""
+        try:
+            records = self._owned_records(owner_id)
+        except OSError:
+            raise _storage_error() from None
+        voices = [{"id": row["id"], "name": row["name"], "model": row["model"], "kind": "custom",
+                   "created_at": row.get("created_at", ""), "audio_bytes": row["audio_bytes"]}
+                  for row in records]
+        voices.sort(key=lambda item: item["created_at"], reverse=True)
+        return {"object": "list", "data": voices,
+                "quota": {"max_voices": self.max_voices, "max_bytes": self.max_owner_bytes,
+                          "used_bytes": sum(item["audio_bytes"] for item in voices)}}
+
+    def personal_reference(self, owner_id: str, voice_id: str) -> bytes:
+        """Preview only the signed-in owner's verified reference, never a provider preset."""
+        try:
+            return self._reference(owner_id, voice_id)[1]
+        except OSError:
+            raise _storage_error() from None
+
     async def list_voices(self, owner_id: str, *, allow_builtin_rex: bool = False) -> list[dict]:
         owned = await asyncio.to_thread(self._owned_records, owner_id)
         try:
@@ -320,17 +358,13 @@ class SpeechService:
         return result
 
     def _create_voice(self, owner_id: str, name: str, encoded: str, prompt: str) -> dict:
-        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80 or any(ord(c) < 32 for c in name):
-            raise _invalid("音色名称须为 1–80 字符。")
-        if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 500:
-            raise _invalid("参考逐字稿须为 1–500 字符。")
         if not isinstance(encoded, str) or not encoded or len(encoded) > 4 * ((MAX_REFERENCE_BYTES + 2) // 3):
             raise _invalid("参考音频不能超过 4 MiB，且须使用纯 Base64。")
         try:
             audio = base64.b64decode(encoded, validate=True)
         except (ValueError, binascii.Error):
             raise _invalid("参考音频须使用纯 Base64。") from None
-        _wav_info(audio, reference=True)
+        validate_reference(name, prompt, audio)
         with self._locked():
             directory, owner_hash = self._owner(owner_id)
             records = [self._record(directory, entry.name, owner_hash) for entry in directory.iterdir()
@@ -452,7 +486,9 @@ class SpeechService:
         raise SpeechError(502, "invalid_audio", "语音服务返回了不支持的音频格式。")
 
     async def synthesize(self, owner_id: str, input: str, voice: str = "rex-qr-07", model: str | None = None,
-                         response_format: str = "wav", *, allow_builtin_rex: bool = False) -> SpeechAudio:
+                         response_format: str = "wav", *, allow_builtin_rex: bool = False,
+                         language: str | None = None) -> SpeechAudio:
+        _check_language(language)
         if not isinstance(input, str) or not input.strip() or len(input) > 1000:
             raise _invalid("合成文本须为 1–1000 字符。")
         if not isinstance(response_format, str) or response_format not in {"wav", "mp3"}:
@@ -467,8 +503,6 @@ class SpeechService:
             raise SpeechError(403, "voice_forbidden", "该音色仅向本人授权账户开放。")
         if builtin:
             selected_model = builtin["model"]
-            if builtin.get("reference"):
-                record, reference = await self._builtin_reference(voice)
         elif builtins:
             raise _invalid("所选模型与音色不匹配。")
         elif CUSTOM_ID.fullmatch(voice):
@@ -480,6 +514,10 @@ class SpeechService:
             raise SpeechError(404, "voice_not_found", "未找到可用的音色与模型组合。")
         if model is not None and resolved != selected_model:
             raise _invalid("所选模型与音色不匹配。")
+        if language is not None and selected_model != "qwen3-tts":
+            raise _invalid("仅 Qwen3-TTS 支持指定 language。")
+        if builtin and builtin.get("reference"):
+            record, reference = await self._builtin_reference(voice)
         if selected_model == "yunzhou":
             if len(input) > 800:
                 raise _invalid("系统云舟语音每次最多 800 字符，请分段生成。")
@@ -499,14 +537,16 @@ class SpeechService:
             output_model, output_provider = result.model, result.provider
         else:
             return await self._lab_audio(input, voice, selected_model, response_format, reference,
-                                         record["prompt_text"] if record else "")
+                                         record["prompt_text"] if record else "", language)
         complete = await asyncio.to_thread(self._audio, audio, mime, response_format)
         return SpeechAudio(complete, "audio/wav" if response_format == "wav" else "audio/mpeg", output_model, voice, output_provider)
 
-    async def synthesize_once(self, text: str, reference_audio: bytes, prompt_text: str, *, consent: bool) -> SpeechAudio:
+    async def synthesize_once(self, text: str, reference_audio: bytes, prompt_text: str, *,
+                              consent: bool, language: str | None = None) -> SpeechAudio:
         """Use only this request's reference. Never register, fetch presets or fall back to a cloud voice."""
         if consent is not True:
             raise _invalid("请先确认已获得声音本人授权。")
+        _check_language(language)
         if not isinstance(text, str) or not text.strip() or len(text) > 1000:
             raise _invalid("合成文本须为 1–1000 字符。")
         if not isinstance(prompt_text, str) or not prompt_text.strip() or len(prompt_text) > 500:
@@ -515,16 +555,22 @@ class SpeechService:
         # The lab selects a managed default if voiceId is blank. A fresh, unsaved
         # custom ID uses the same zero-shot protocol as a registered reference.
         return await self._lab_audio(text.strip(), "usr-" + uuid.uuid4().hex, "qwen3-tts", "wav",
-                                     reference_audio, prompt_text.strip())
+                                     reference_audio, prompt_text.strip(), language)
 
     async def _lab_audio(self, input: str, voice: str, selected_model: str, response_format: str,
-                         reference: bytes | None, prompt_text: str) -> SpeechAudio:
+                         reference: bytes | None, prompt_text: str, language: str | None) -> SpeechAudio:
         catalog = await self._catalog()
         if not self._configured(catalog, selected_model, None if reference else voice):
             raise SpeechError(503, "model_unavailable", "所选自建模型或预置音色未配置。")
         provider, checkpoint = MODELS[selected_model]
         payload = {"provider": provider, "action": "tts", "consent": True, "credentials": {},
                    "model": checkpoint, "voiceId": voice, "text": input, "instruction": ""}
+        if language is not None:
+            # Older labs ignore unknown fields and would silently use their default language.
+            supported = catalog[provider].get("managedLanguages")
+            if not isinstance(supported, list) or language not in supported:
+                raise SpeechError(503, "language_unavailable", "当前自建语音服务未启用所选语种。")
+            payload["language"] = language
         if reference is not None:
             payload.update(audioBase64=base64.b64encode(reference).decode("ascii"), audioMime="audio/wav",
                            promptText=prompt_text, audioName="reference.wav")

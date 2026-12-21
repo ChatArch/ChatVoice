@@ -32,6 +32,7 @@ from chatvoice.health import get_status
 from chatvoice.migration import MigrationError, dump_runtime, load_runtime
 from chatvoice.paths import ensure_runtime_dirs, state_paths
 from chatvoice.service import render_service_plan, serve_app
+from chatvoice.speech_service import CUSTOM_ID, QWEN_LANGUAGES
 
 
 def _emit(payload: object, *, as_json: bool = False) -> None:
@@ -271,7 +272,7 @@ def load_command(archive: str, home: str | None, dry_run: bool, replace: bool,
 
 @main.group("speech")
 def speech_group() -> None:
-    """List voices and synthesize speech through a running ChatVoice service."""
+    """Manage personal voices and synthesize speech through a running ChatVoice service."""
 
 
 def _speech_options(timeout: float):
@@ -306,16 +307,77 @@ def speech_voices(url: str, token_env: str, timeout: float, as_json: bool) -> No
             click.echo("\t".join("".join(c for c in str(v) if c.isprintable()) for v in fields))
 
 
+@speech_group.command("register")
+@click.option("--name", required=True, help="Personal voice name (1–80 characters).")
+@click.option("--reference", required=True, type=click.Path(exists=True, dir_okay=False),
+              help="Authorized PCM16 WAV file, 3–30 seconds, at most 4 MiB.")
+@click.option("--prompt-text", required=True, help="Exact reference transcript (1–500 characters), or - for stdin.")
+@click.option("--consent", is_flag=True, help="Confirm permission from the owner of this voice.")
+@click.option("--submit", is_flag=True, help="Upload and store the reference once (requires voices:write).")
+@_speech_options(30.0)
+def speech_register(name: str, reference: str, prompt_text: str, consent: bool, submit: bool,
+                    url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """Validate a reference offline or register it with explicit consent."""
+    import base64
+    from pathlib import Path
+    from chatvoice.client import register_remote_voice, speech_origin
+    from chatvoice.speech_service import MAX_REFERENCE_BYTES, SpeechError, validate_reference
+
+    origin = _api_call(speech_origin, url)
+    if submit and not consent:
+        raise click.ClickException("Pass --consent only if you have the voice owner's permission")
+    if prompt_text == "-":
+        # Allow one terminal CRLF and read one extra character to detect truncation.
+        prompt_text = sys.stdin.read(503).removesuffix("\n").removesuffix("\r")
+        if len(prompt_text) > 500:
+            raise click.ClickException("Provide at most 500 transcript characters")
+    path = Path(reference)
+    if not path.is_file():
+        raise click.ClickException("Choose a regular WAV file")
+    try:
+        with path.open("rb") as stream:
+            audio = stream.read(MAX_REFERENCE_BYTES + 1)
+        validate_reference(name, prompt_text, audio)
+    except OSError:
+        raise click.ClickException("Cannot read the reference WAV file") from None
+    except SpeechError as exc:
+        raise click.ClickException(exc.message) from None
+    summary = {"submitted": submit, "bytes": len(audio), "characters": len(prompt_text.strip())}
+    if submit:
+        payload = {"name": name, "prompt_text": prompt_text.strip(), "consent": True,
+                   "reference_audio_base64": base64.b64encode(audio).decode("ascii")}
+        summary.update(_api_call(register_remote_voice, origin, _speech_token(token_env), payload, timeout=timeout))
+    _emit(summary, as_json=as_json)
+
+
+@speech_group.command("delete")
+@click.argument("voice_id")
+@click.option("--submit", is_flag=True, help="Delete this personal voice (requires voices:write).")
+@_speech_options(10.0)
+def speech_delete(voice_id: str, submit: bool, url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """Preview or delete a personal voice. Saved clips remain separate."""
+    from chatvoice.client import delete_remote_voice, speech_origin
+
+    origin = _api_call(speech_origin, url)
+    if not CUSTOM_ID.fullmatch(voice_id):
+        raise click.ClickException("Choose a personal voice ID from speech voices")
+    summary = {"id": voice_id, "submitted": submit, "deleted": False}
+    if submit:
+        summary.update(_api_call(delete_remote_voice, origin, _speech_token(token_env), voice_id, timeout=timeout))
+    _emit(summary, as_json=as_json)
+
+
 @speech_group.command("gen")
 @click.argument("text")
 @click.option("--voice", required=True, help="Voice ID from speech voices.")
 @click.option("--model", help="Model supported by this voice. Defaults to the voice's model.")
+@click.option("--language", type=click.Choice(QWEN_LANGUAGES), help="Qwen3-TTS output language. Omit for the service default.")
 @click.option("--out", required=True, type=click.Path(dir_okay=False), help="New .wav or .mp3 file.")
 @click.option("--format", "audio_format", type=click.Choice(["wav", "mp3"]), help="Defaults to the output suffix.")
 @click.option("--save", is_flag=True, help="Also save to the account library (requires audio:write).")
 @click.option("--submit", is_flag=True, help="Send one potentially billable request. Default is offline preview.")
 @_speech_options(180.0)
-def speech_gen(text: str, voice: str, model: str | None, out: str, audio_format: str | None, save: bool,
+def speech_gen(text: str, voice: str, model: str | None, language: str | None, out: str, audio_format: str | None, save: bool,
                submit: bool, url: str, token_env: str, timeout: float, as_json: bool) -> None:
     """Preview or submit speech synthesis. Pass - to read text from stdin."""
     from pathlib import Path
@@ -337,6 +399,8 @@ def speech_gen(text: str, voice: str, model: str | None, out: str, audio_format:
         raise click.ClickException("Choose a new output file in an existing directory")
     summary = {"submitted": submit, "voice": voice, "model": model, "characters": len(text),
                "format": suffix, "output": str(target), "save": save}
+    if language is not None:
+        summary["language"] = language
     if not submit:
         _emit(summary, as_json=as_json)
         return
@@ -344,6 +408,8 @@ def speech_gen(text: str, voice: str, model: str | None, out: str, audio_format:
     payload = {"input": text, "voice": voice, "response_format": suffix, "save": save}
     if model:
         payload["model"] = model
+    if language is not None:
+        payload["language"] = language
     try:
         # Reserve a private, new file before any potentially billable request.
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

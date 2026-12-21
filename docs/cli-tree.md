@@ -22,7 +22,7 @@ chatvoice
 ├── paths [--json]  # 只读解析后的运行目录
 ├── serve  # 启动网页服务
 ├── service  # 查看部署计划
-├── speech  # 查询可用音色，预览或提交语音合成
+├── speech  # 管理个人音色，预览或提交语音合成
 └── tokens  # 管理远端 API Token
 ```
 
@@ -92,11 +92,13 @@ chatvoice service
 
 ```text
 chatvoice speech
-├── gen <TEXT> [--voice VOICE] [--model MODEL] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览合成，传入 --submit 后生成。用 - 从标准输入读取正文
+├── delete <VOICE-ID> [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览删除操作，提交后只删除个人音色，保留已保存的作品
+├── gen <TEXT> [--voice VOICE] [--model MODEL] [--language LANGUAGE] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览合成，传入 --submit 后生成。用 - 从标准输入读取正文
+├── register [--name NAME] [--reference REFERENCE] [--prompt-text PROMPT-TEXT] [--consent] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 在本机检查参考音，确认授权后提交注册
 └── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出当前 Token 可访问的音色
 ```
 
-`gen` 需指定 `--voice` 和 `--out`。详见[语音 API](speech-api.md)中的 Token 权限、预览和提交示例。
+`register` 需提供 `--name`、`--reference` 和 `--prompt-text`。仅在持有授权时添加 `--consent --submit` 上传参考音。`gen` 需指定 `--voice` 和 `--out`，可用 `--language ja` 选择 Qwen3-TTS 日语朗读。`gen` 和 `delete` 默认预览，添加 `--submit` 后才会执行。详见[语音 API](speech-api.md)。
 
 ## `tokens`
 

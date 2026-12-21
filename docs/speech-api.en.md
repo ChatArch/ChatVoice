@@ -17,11 +17,11 @@ Sign in to Voice and open **API Token** in settings. Give the token a purpose an
 
 Most clients need only the first two. Existing tokens do not gain scopes automatically. The complete token is shown once; store it in your client's secret manager. The server stores a hash. Do not embed tokens in frontend code, URLs, Git or shared screenshots.
 
-Tokens inherit their account's access. Revoked or expired tokens and disabled accounts are rejected. A member cannot access an administrator's private voice by selecting more scopes. Browser cookies do not substitute for Bearer authentication on these routes.
+Tokens inherit their account's access. Revoked or expired tokens and disabled accounts are rejected. Private voices belong to a single account. The `/v1/*` routes require Bearer authentication.
 
 ## Speech CLI
 
-Install `ChatVoice==0.6.3` on the client. Set `VOICE_BASE_URL` to the trusted service origin and inject `VOICE_API_TOKEN` through your secret manager. Use `--url` to override the origin and `--token-env` to name another environment variable. Remote origins require HTTPS. HTTP is accepted only for loopback development, defaulting to `http://127.0.0.1:18087`. Redirects are rejected.
+Install `ChatVoice==0.6.4` on the client. Set `VOICE_BASE_URL` to the trusted service origin and inject `VOICE_API_TOKEN` through your secret manager. Use `--url` to override the origin and `--token-env` to name another environment variable. Remote origins require HTTPS. HTTP is accepted only for loopback development, defaulting to `http://127.0.0.1:18087`. Redirects are rejected.
 
 ```bash
 chatvoice speech voices --json
@@ -29,6 +29,26 @@ chatvoice speech gen "Welcome" --voice VOICE_ID --out welcome.wav --json
 ```
 
 Use an ID from the list. Preview works offline and creates no file. Add `--submit` once you accept any model charges. Choose a new `.wav` or `.mp3` path in an existing directory. Pass `-` for text on stdin, `--model` to choose a supported model, or `--save` to also keep the clip in your account with `audio:write`. Check the service before retrying a timed-out request.
+
+### Register a voice and generate Japanese narration
+
+Prepare an authorized recording and its transcript. These commands preview locally by default. Pass `--prompt-text -` to read the transcript from stdin and keep it out of shell history.
+
+```bash
+chatvoice speech register --name "Narrator" --reference narration.wav --prompt-text - < transcript.txt
+chatvoice speech gen "今日はいい天気ですね。" --voice VOICE_ID --language ja --out narration-ja.wav
+chatvoice speech delete VOICE_ID
+```
+
+1. Run the first command to validate the file. Once you have permission, add `--consent --submit` before `< transcript.txt` to register the voice. Keep the returned `id`.
+2. Replace `VOICE_ID` in the second command with that ID. Add `--submit` to generate Japanese audio. Reuse the ID across clips.
+3. To remove a voice, replace the placeholder in the last command, check the ID, then add `--submit`. Registration and deletion both require `voices:write`.
+
+## Select a language
+
+Qwen3-TTS accepts an optional `language` field on `POST /v1/audio/speech`. A Japanese request can use `{"input":"おはようございます。","voice":"VOICE_ID","language":"ja"}`. Supply the text in the target language. The service does not translate it. The reference transcript must still match the original recording.
+
+Use `zh` for Chinese, `ja` for Japanese, `en` for English, `ko` for Korean, `de` for German, `fr` for French, `ru` for Russian, `pt` for Portuguese, `es` for Spanish, `it` for Italian or `auto` for detection. Omit the field for the backend default or when using CosyVoice or system voices. Unknown codes and incompatible models return 400. When the lab does not advertise the selected language, ChatVoice returns 503 with `language_unavailable` before sending a synthesis request.
 
 ## Generate speech
 
@@ -118,6 +138,20 @@ Use `DELETE /v1/voices/{id}` with `voices:write` to remove your reference and tr
 
 [One-shot cloning](voice-cloning.md) uses the reference and transcript only for that request. Saving its output never enrolls a reusable voice. Its clip metadata may include a temporary `voice` ID that cannot be reused for synthesis.
 
+### My Voices in the web app
+
+The web app, CLI and API share each account's private voice IDs. These browser routes require a signed-in session and an `X-CSRF-Token` header on writes. Bearer tokens alone cannot download the original reference, even with `voices:read`.
+
+| Browser route | Purpose |
+| --- | --- |
+| `GET /api/my-voices` | List private voices and quotas without contacting the inference service |
+| `POST /api/my-voices` | Register using the same JSON as `POST /v1/voices` with a name of 1–80 characters |
+| `GET /api/my-voices/{id}/reference` | Play the original WAV reference as its owner |
+| `POST /api/my-voices/speech` | Use `/v1/audio/speech` parameters with a required personal voice ID from this account |
+| `DELETE /api/my-voices/{id}` | Remove the original reference and transcript |
+
+One-shot cloning uses `POST /api/voice-clone/speech` and accepts the same optional `language` codes in its multipart form.
+
 ## Routes and errors
 
 | Route | Scope | Result |
@@ -130,7 +164,7 @@ Use `DELETE /v1/voices/{id}` with `voices:write` to remove your reference and tr
 | `GET /v1/audio/{id}` | `audio:read` | Saved audio bytes |
 | `DELETE /v1/audio/{id}` | `audio:write` | Delete a saved clip |
 
-Speech input is limited to 1000 characters for self-hosted models and 800 for Yunzhou; each catalog entry exposes `max_input_characters`. Split long scripts at sentence boundaries. Cache by text, voice ID, model and format so a new voice never reuses an old recording. Rate and concurrency limits apply per account, including across multiple tokens.
+Speech input is limited to 1000 characters for self-hosted models and 800 for Yunzhou. Each catalog entry exposes `max_input_characters`. Split long scripts at sentence boundaries. Cache by text, voice ID, model, language and format. Rate and concurrency limits apply per account, including across multiple tokens.
 
 | Status | Meaning |
 | --- | --- |
@@ -146,7 +180,7 @@ A timeout may not cancel GPU inference already in progress. Do not automatically
 
 ## Deployment
 
-Install `ChatVoice[web]==0.6.3` or a newer release to use `/v1/voices`, `/v1/audio/speech` and the audio library. PyPI version 0.5.3 lacks these routes.
+Install `ChatVoice[web]==0.6.4` or a newer release. For explicit language selection, verify that the `qwen3-tts-self` provider in the lab's `/api/catalog` lists its codes in a `managedLanguages` array and that the lab forwards `language` from `/api/action` to the inference service.
 
 The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by `CHATVOICE_CLONE_LAB_URL`, using `CHATVOICE_CLONE_LAB_ORIGIN` and its managed models. Do not expose model ports or their internal credentials publicly.
 

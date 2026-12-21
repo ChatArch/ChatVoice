@@ -420,6 +420,10 @@
     .studio-select-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .studio-channel-detail { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; margin: 9px 0 16px; }
     .studio-channel-detail p { flex: 1; min-width: 0; margin: 0; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
+    #open-my-voices { flex-shrink: 0; }
+    #speech-language-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 16px; }
+    #speech-language-row label { margin: 0; }
+    #speech-language { width: auto; min-height: 38px; }
     #clone-reference-text { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; padding: 10px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); resize: vertical; }
     @media (max-width: 600px) { .studio-selectors { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
     .voice-note { margin: 8px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-size: 12.5px; }
@@ -497,6 +501,27 @@
     .library-head, .library-stats, .library-toolbar, .library-grid, .library-texts { max-width: 1080px; margin-left: auto; margin-right: auto; }
     .library-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; }
     .library-head h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .library-head h2 { margin: 0; font-size: 16px; }
+    #my-voices { margin: 16px auto 24px; max-width: 1080px; }
+    #my-voices .library-head { align-items: center; }
+    #my-voices-status, #my-voice-hint { font-size: 13px; color: var(--text-2); margin: 8px 0 0; overflow-wrap: anywhere; }
+    #my-voices-status:empty { margin: 0; }
+    #my-voices-status.error, .voice-actions .danger { color: var(--danger); }
+    .voice-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    #my-voice-form { margin-top: 14px; border-radius: var(--radius); background: var(--surface-2); padding: 14px; }
+    #my-voice-form .studio-selectors { align-items: center; margin-top: 0; }
+    #my-voice-form .clone-field { margin-top: 10px; }
+    #my-voice-name, #my-voice-prompt { width: 100%; min-width: 0; font: inherit; color: var(--text); background: var(--surface); padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); resize: vertical; }
+    #my-voice-submit { margin-top: 12px; }
+    #my-voices audio { width: 100%; min-width: 0; height: 38px; }
+    #my-voice-preview { margin-top: 10px; }
+    .personal-voice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) auto; gap: 12px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .personal-voice strong { font-size: 14px; overflow-wrap: anywhere; }
+    .personal-voice small { display: block; color: var(--text-3); font-weight: 400; }
+    @media (max-width: 760px) {
+      .personal-voice { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      #my-voices .btn, #my-voices .link-button { min-height: 40px; }
+    }
     .library-head p { margin: 2px 0 0; color: var(--text-2); font-size: 13.5px; }
     .library-stats { margin-top: 6px; margin-bottom: 0; color: var(--text-3); font-size: 12.5px; }
     .library-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; margin-bottom: 14px; }
@@ -1147,6 +1172,7 @@
           <p id="studio-description">选渠道和音色，输入文字，生成后试听或下载。</p>
         </div>
         <span class="studio-model-badge" id="tts-model-badge">TTS</span>
+        <button class="btn" id="open-my-voices" type="button">我的音色</button>
       </header>
 
       <div class="studio-grid">
@@ -1224,6 +1250,16 @@
               <p class="clone-help" id="clone-help">参考音将发送到克隆服务，不会保存为个人音色。</p>
             </div>
 
+            <div class="studio-select-field" id="speech-language-row" hidden>
+              <label for="speech-language">朗读语言</label>
+              <select id="speech-language" autocomplete="off">
+                <option value="">默认（中文）</option><option value="auto">自动识别</option><option value="zh">普通话</option><option value="ja">日语</option>
+                <option value="en">英语</option><option value="ko">韩语</option><option value="de">德语</option>
+                <option value="fr">法语</option><option value="ru">俄语</option><option value="pt">葡萄牙语</option>
+                <option value="es">西班牙语</option><option value="it">意大利语</option>
+              </select>
+              <button type="button" id="speech-example" class="link-button">填入日语例句</button>
+            </div>
             <div class="studio-text-wrap">
               <textarea id="tts-text" maxlength="800" aria-label="要朗读的文字" placeholder="输入要朗读的文字">欢迎使用 voice。输入任意文字，就能生成语音。</textarea>
               <span class="studio-count"><b id="tts-char-count">0</b> / 800</span>
@@ -1287,8 +1323,34 @@
       <header class="library-head">
         <div>
           <h1>音色库</h1>
-          <p id="library-summary">同一段文字，不同的声音。先听，再选。</p>
+          <p id="library-summary">管理个人音色，试听系统预设。</p>
         </div>
+      </header>
+      <section id="my-voices" class="studio-card" aria-labelledby="my-voices-title" tabindex="-1">
+        <header class="library-head">
+          <div><h2 id="my-voices-title">我的音色</h2><p id="my-voices-quota">登录后可保存和使用自己的音色。</p></div>
+          <div class="voice-actions">
+            <button type="button" class="btn" id="my-voices-login">登录</button>
+            <button type="button" class="btn" id="my-voices-refresh" hidden>刷新</button>
+            <button type="button" class="btn primary" id="my-voice-add" aria-controls="my-voice-form" aria-expanded="false" hidden>添加音色</button>
+          </div>
+        </header>
+        <form id="my-voice-form" autocomplete="off" hidden>
+          <div class="studio-selectors">
+            <div class="clone-field"><label for="my-voice-name">音色名称</label><input type="text" id="my-voice-name" placeholder="例如 我的旁白" maxlength="80" required /></div>
+            <div class="clone-field"><label for="my-voice-file">参考音（3–30 秒，最多 8 MiB）</label><input id="my-voice-file" type="file" accept="audio/*" aria-describedby="my-voice-hint" required /></div>
+          </div>
+          <p id="my-voice-hint">建议选 10–20 秒清晰的单人录音。WAV、MP3 等浏览器可读取的音频会在本机转换为 WAV。</p>
+          <audio id="my-voice-preview" controls preload="metadata" aria-label="试听待上传的参考音" hidden></audio>
+          <div class="clone-field"><label for="my-voice-prompt">参考音逐字稿</label><textarea id="my-voice-prompt" maxlength="500" rows="2" placeholder="按录音中的原语言逐字填写，最多 500 字" required></textarea></div>
+          <label class="clone-consent-row"><input id="my-voice-consent" type="checkbox" autocomplete="off" required />这是我的声音，或我已获得本人授权，同意在本账号保存参考音和逐字稿并用于语音合成。</label>
+          <button class="btn primary" id="my-voice-submit" type="submit" disabled>保存音色</button>
+        </form>
+        <p id="my-voices-status" role="status"></p>
+        <div id="my-voices-list"></div>
+      </section>
+      <header class="library-head" id="public-voices" tabindex="-1">
+        <h2>公开试听</h2>
         <a class="btn" id="library-bundle" href="#" download hidden>下载全部试听</a>
       </header>
       <p class="library-stats" id="library-engine-note"></p>
@@ -1662,6 +1724,12 @@
     let selectedTtsVoice = '';
     let selectedTtsFormat = 'mp3';
     let voiceSource = 'system';
+    const PERSONAL_CHANNEL = 'my-voices';
+    let myVoices = [];
+    let myVoicesQuota = null;
+    let myVoicesRequest = null;
+    let myVoicePreviewUrl = null;
+    let myVoicePreviewReady = false;
     let teoreadAccessEpoch = 0;
     let teoreadAccess = null;
     let teoreadActive = false;
@@ -2039,7 +2107,11 @@
       if (activeProductView === 'copilot' && view !== 'copilot') stopCopilotAudio();
       if (activeProductView === 'library' && view !== 'library') stopLibraryPlayback();
       activeProductView = view;
-      if (view === 'library') loadVoiceLibrary();
+      if (view === 'library') {
+        loadVoiceLibrary();
+        void loadMyVoices();
+      }
+      if (view === 'studio' && !requestTeoread && !myVoicesQuota) void loadMyVoices();
       if (view === 'studio') void loadTeoreadAccess(requestTeoread);
       if (view === 'clone') void loadCloneArea();
       else clearCloneLocation();
@@ -2069,6 +2141,7 @@
         const payload = await response.json();
         if (typeof payload.detail === 'string') return payload.detail;
         if (payload.detail && payload.detail.message) return payload.detail.message;
+        if (typeof payload.error?.message === 'string') return payload.error.message;
         if (payload.message) return payload.message;
       } catch (_) {}
       return fallback;
@@ -2220,7 +2293,7 @@
         : '选渠道和音色，输入文字，生成后试听或下载。';
       $('save-output-label').hidden = blocked || storageMode !== 'account' || !authUser;
       $('synthesize-voice').hidden = blocked;
-      $('studio-compare').hidden = teoreadActive || voiceSource === 'clone';
+      $('studio-compare').hidden = teoreadActive || voiceSource !== 'system';
       resetVoiceButtonLabel();
       updateVoiceSubmitState();
     }
@@ -2260,13 +2333,14 @@
         const channel = currentAudioChannel();
         if (channel && !channel.voices.some((item) => item.id === voice)) return;
         if (voice !== selectedTtsVoice) invalidateAudioSelection();
-        voiceSource = channel?.capability === 'voiceclone' || voice === 'clone' ? 'clone' : 'system';
+        voiceSource = channel?.id === PERSONAL_CHANNEL ? 'personal'
+          : channel?.capability === 'voiceclone' || voice === 'clone' ? 'clone' : 'system';
         selectedTtsVoice = voice;
       }
       $('tts-voice-select').value = voice;
-      $('system-format-row').hidden = voiceSource !== 'system';
+      $('system-format-row').hidden = voiceSource === 'clone';
       $('clone-panel').hidden = voiceSource !== 'clone';
-      $('studio-compare').hidden = teoreadActive || voiceSource === 'clone';
+      $('studio-compare').hidden = teoreadActive || voiceSource !== 'system';
       resetVoiceButtonLabel();
       updateVoiceSubmitState();
     }
@@ -2312,11 +2386,20 @@
       }
       selectedAudioChannel = id;
       $('audio-channel').value = id;
-      voiceSource = channel.capability === 'voiceclone' ? 'clone' : 'system';
+      voiceSource = id === PERSONAL_CHANNEL ? 'personal' : channel.capability === 'voiceclone' ? 'clone' : 'system';
       const voices = Array.isArray(channel.voices) ? channel.voices : [];
-      if (!voices.some((item) => item.id === selectedTtsVoice)) selectedTtsVoice = voices.find((item) => item.id === channel.default_voice)?.id || voices[0]?.id || '';
+      if (!voices.some((item) => item.id === selectedTtsVoice)) {
+        selectedTtsVoice = voiceSource === 'personal' ? '' : voices.find((item) => item.id === channel.default_voice)?.id || voices[0]?.id || '';
+      }
       const select = $('tts-voice-select');
       select.querySelectorAll('option').forEach((item) => item.remove());
+      if (voiceSource === 'personal' && voices.length) {
+        const prompt = document.createElement('option');
+        prompt.value = '';
+        prompt.disabled = true;
+        prompt.textContent = '请选择个人音色';
+        select.appendChild(prompt);
+      }
       (voices.length ? voices : [{ id: '', label: channel.reason || '没有可用音色' }]).forEach((voice) => {
         const option = document.createElement('option');
         option.value = voice.id;
@@ -2324,7 +2407,7 @@
         select.appendChild(option);
       });
       select.value = selectedTtsVoice;
-      select.disabled = !channel.selectable || voices.length < 2;
+      select.disabled = !channel.selectable || (voiceSource !== 'personal' && voices.length < 2);
       systemTtsKeyConfigured = Boolean(channel.selectable && channel.capability === 'tts');
       const healthLabels = { available: '可用', failed: '调用异常', unverified: '未验证', unconfigured: '未配置', unintegrated: '未接入' };
       const detail = channel.reason || (channel.capability === 'voiceclone' ? '上传参考音后生成' : `${voices.length} 个音色`);
@@ -2332,12 +2415,14 @@
       $('tts-model-badge').textContent = channel.model || 'TTS';
       $('system-key-status').textContent = channel.reason || '当前渠道暂不可用';
       $('system-key-status').hidden = Boolean(channel.selectable);
-      $('system-format-row').hidden = voiceSource !== 'system';
+      $('system-format-row').hidden = voiceSource === 'clone';
       $('clone-panel').hidden = voiceSource !== 'clone';
+      $('speech-language-row').hidden = !supportsSpeechLanguage();
+      updateSpeechExample();
       $('clone-consent-label').textContent = channel.kind === 'api'
         ? `我已获得声音本人授权，同意将参考音发送至${channel.provider}进行本次合成`
         : '我已获得声音本人授权，同意使用本地服务生成';
-      $('studio-compare').hidden = teoreadActive || voiceSource === 'clone';
+      $('studio-compare').hidden = teoreadActive || voiceSource !== 'system';
       if (!cloneGenerating) $('clone-help').textContent = cloneReferenceBlob ? `参考音：${cloneReferenceName} · ${humanBytes(cloneReferenceBlob.size)}` : '上传或录 10–20 秒参考音，生成结果可试听和下载。';
       renderCompareVoices(voiceSource === 'system' && channel.selectable ? voices : []);
       resetVoiceButtonLabel();
@@ -2346,7 +2431,13 @@
 
     function renderAudioChannels(payload) {
       if (!payload || !Array.isArray(payload.channels)) return;
-      audioChannels = payload.channels.map((item) => ({ ...item, voices: Array.isArray(item.voices) ? item.voices : [] }));
+      audioChannels = payload.channels.filter((item) => item.id !== PERSONAL_CHANNEL)
+        .map((item) => ({ ...item, voices: Array.isArray(item.voices) ? item.voices : [] }));
+      if (myVoices.length || selectedAudioChannel === PERSONAL_CHANNEL) {
+        audioChannels.push({ id: PERSONAL_CHANNEL, capability: 'personal', provider: '我的音色', kind: 'local', model: 'Qwen3-TTS',
+          selectable: Boolean(myVoices.length), reason: myVoices.length ? '' : '请先添加音色',
+          voices: myVoices.map((voice) => ({ id: voice.id, label: voice.name })) });
+      }
       const select = $('audio-channel');
       select.querySelectorAll('option').forEach((item) => item.remove());
       audioChannels.forEach((channel) => {
@@ -2359,13 +2450,50 @@
       });
       const next = audioChannels.find((item) => item.id === selectedAudioChannel)
         || audioChannels.find((item) => item.id === payload.default_channel)
-        || audioChannels.find((item) => item.selectable)
+        || audioChannels.find((item) => item.selectable && item.id !== PERSONAL_CHANNEL)
         || audioChannels[0];
       if (next) selectAudioChannel(next.id);
     }
 
     function selectedVoiceId() {
       return selectedTtsVoice;
+    }
+
+    function supportsSpeechLanguage() {
+      return selectedAudioChannel === PERSONAL_CHANNEL || selectedAudioChannel === 'voice-clone-qwen3';
+    }
+
+    const SPEECH_EXAMPLES = {
+      zh: '今天天气不错，一起去散步吧。', ja: 'はい、残りは半分こ。一緒に食べよう。',
+      en: 'What a lovely day. Shall we go for a walk?', ko: '오늘 날씨가 좋네요. 같이 산책할까요?',
+      de: 'Heute ist das Wetter schön. Gehen wir zusammen spazieren?', fr: 'Il fait beau. On va se promener ?',
+      ru: 'Сегодня прекрасная погода. Давай прогуляемся.', pt: 'Está um lindo dia. Vamos passear?',
+      es: 'Hace un día precioso. ¿Damos un paseo?', it: 'Che bella giornata. Facciamo una passeggiata?',
+    };
+
+    function speechLanguage() {
+      const value = $('speech-language').value;
+      return supportsSpeechLanguage() && (value === 'auto' || Object.hasOwn(SPEECH_EXAMPLES, value)) ? value : '';
+    }
+
+    function updateSpeechExample() {
+      const language = speechLanguage();
+      $('speech-example').textContent = !language || language === 'auto' || language === 'ja' ? '填入日语例句' : '填入例句';
+      $('tts-text').placeholder = SPEECH_EXAMPLES[language] || '输入要朗读的文字';
+      $('tts-text').lang = language === 'auto' ? '' : language || 'zh';
+    }
+
+    function insertSpeechExample() {
+      if (!supportsSpeechLanguage()) return;
+      const language = speechLanguage() || 'ja';
+      const text = $('tts-text');
+      if (text.value.trim() && text.value !== text.defaultValue && !Object.values(SPEECH_EXAMPLES).includes(text.value)
+          && !confirm('用例句替换当前文字？')) return;
+      $('speech-language').value = language;
+      updateSpeechExample();
+      text.value = SPEECH_EXAMPLES[language] || SPEECH_EXAMPLES.ja;
+      updateTtsCount();
+      text.focus();
     }
 
     function updateTtsCount() {
@@ -2798,7 +2926,10 @@
         return requestStudioAudio({ text, mode, label, format: 'wav', voice: 'teoread-' + mode });
       }
       if (voiceSource === 'clone') { await createClonedVoice(); return; }
-      if (!systemTtsKeyConfigured) { showToast(currentAudioChannel()?.reason || '当前渠道暂不可用'); return; }
+      if (voiceSource === 'personal' ? !canUseMyVoice(selectedTtsVoice) : !systemTtsKeyConfigured) {
+        showToast(currentAudioChannel()?.reason || (voiceSource === 'personal' ? '请先选择个人音色' : '当前渠道暂不可用'));
+        return;
+      }
       const text = $('tts-text').value.trim();
       const voice = selectedVoiceId();
       if (!text) { showToast('请先输入要生成的文字'); return; }
@@ -2812,8 +2943,11 @@
 
     async function requestStudioAudio({ text, voice, format, label, channelId, mode }) {
       const privateVoice = teoreadActive;
+      const personal = !privateVoice && channelId === PERSONAL_CHANNEL;
+      const useSession = privateVoice || personal;
       if (privateVoice && (!canUseTeoread() || !['literary', 'colloquial'].includes(mode))) return;
-      if (privateVoice) clearStudioResult();
+      if (personal && !canUseMyVoice(voice)) return;
+      if (useSession) clearStudioResult();
       const epoch = audioSelectionEpoch;
       const controller = new AbortController();
       ttsRequestController = controller;
@@ -2821,14 +2955,16 @@
       updateVoiceSubmitState();
       $('synthesize-voice').textContent = '正在生成…';
       $('result-empty').textContent = '正在把文字转换成声音…';
-      const timeout = privateVoice ? setTimeout(() => controller.abort(), 150000) : null;
+      // Personal synthesis can include catalog lookup, 160 s of inference and transcoding.
+      const timeout = useSession ? setTimeout(() => controller.abort(), personal ? 240000 : 150000) : null;
       try {
         const save = wantsSavedAudio();
         const payload = privateVoice ? { text, mode, save }
+          : personal ? { input: text, voice, response_format: format, language: speechLanguage() || undefined, save }
           : { text, voice, format, ...(save ? { save: true } : {}), ...(channelId ? { channel: channelId } : {}) };
-        const response = await fetch(privateVoice ? '/api/teoread' : '/api/tts', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', ...(save || privateVoice ? { 'X-CSRF-Token': csrfToken } : {}) },
-          signal: controller.signal, body: JSON.stringify(payload), ...(privateVoice ? { redirect: 'error', cache: 'no-store' } : {}),
+        const response = await fetch(privateVoice ? '/api/teoread' : personal ? '/api/my-voices/speech' : '/api/tts', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...(save || useSession ? { 'X-CSRF-Token': csrfToken } : {}) },
+          signal: controller.signal, body: JSON.stringify(payload), ...(useSession ? { redirect: 'error', cache: 'no-store' } : {}),
         });
         if (!response.ok) throw new Error(await responseError(response, '声音生成服务暂不可用'));
         const audio = await response.blob();
@@ -2841,6 +2977,9 @@
           if ((actualChannel && actualChannel !== 'teoread') || (actualVoice && actualVoice !== mode)) {
             throw new Error('返回的渠道或读法与选择不一致');
           }
+        } else if (personal) {
+          if (actualVoice !== voice) throw new Error('返回音色与选择的个人音色不一致');
+          if (audio.type !== (format === 'wav' ? 'audio/wav' : 'audio/mpeg')) throw new Error('返回的音频格式与选择不一致');
         } else if ((actualChannel && channelId && actualChannel !== channelId) || (actualVoice && actualVoice !== voice)) {
           throw new Error('返回音色与所选渠道不一致');
         }
@@ -2859,7 +2998,8 @@
         notifyAudioResult(response, save);
       } catch (error) {
         if (epoch !== audioSelectionEpoch) return;
-        $('result-empty').textContent = error.name === 'AbortError' ? '生成超时，请稍后重试。' : `生成失败：${error.message || String(error)}`;
+        const timeoutMessage = personal ? '生成超时，请先确认任务是否完成，避免重复生成。' : '生成超时，请稍后重试。';
+        $('result-empty').textContent = error.name === 'AbortError' ? timeoutMessage : `生成失败：${error.message || String(error)}`;
         $('studio-result').classList.remove('ready');
       } finally {
         if (timeout !== null) clearTimeout(timeout);
@@ -2891,6 +3031,9 @@
       if (teoreadActive) {
         btn.disabled = !canUseTeoread() || ttsGenerating;
         btn.title = '用自己的声音生成潮汕话';
+      } else if (voiceSource === 'personal') {
+        btn.disabled = ttsGenerating || !canUseMyVoice(selectedTtsVoice);
+        btn.title = selectedTtsVoice ? '用所选个人音色朗读' : '请先选择个人音色';
       } else if (voiceSource === 'clone') {
         btn.disabled = cloneGenerating || !cloneReady;
         btn.title = cloneReady ? '先选参考音并确认授权' : channel?.reason || '克隆服务暂不可用';
@@ -2902,6 +3045,7 @@
         btn.title = systemTtsKeyConfigured ? '使用当前渠道与音色生成' : channel?.reason || '当前渠道暂不可用';
       }
       $('record-clone-reference').disabled = cloneGenerating || !cloneReady;
+      $('speech-language').disabled = $('speech-example').disabled = ttsGenerating || cloneGenerating;
     }
 
     function resetVoiceButtonLabel() {
@@ -3063,6 +3207,7 @@
       if (cloneGenerating) return;
       const save = wantsSavedAudio();
       const generationEpoch = ++cloneGenerationEpoch;
+      const language = speechLanguage();
       const controller = new AbortController();
       cloneController = controller;
       cloneGenerating = true;
@@ -3078,6 +3223,7 @@
         form.append('prompt_text', prompt);
         form.append('text', text);
         form.append('consent', 'true');
+        if (language) form.append('language', language);
         if (save) form.append('save', 'true');
         setCloneProgress(.5, 'Qwen3-TTS 正在生成…');
         const response = await fetch('/api/voice-clone/speech', {
@@ -4632,6 +4778,7 @@
         teoreadAccessEpoch++;
         teoreadAccess = null;
         teoreadActive = false;
+        resetMyVoices();
         $('teoread-text').value = '';
         $('teoread-voice').textContent = '';
         setTeoreadReading('literary');
@@ -4678,7 +4825,8 @@
         if (storageMode && activeConversationId && await saveActiveConversation() === false) return;
         await Promise.all([meetingSaveChain, conversationSaveChain]);
         stopCopilotAudio();
-        location.assign('/login?next=' + encodeURIComponent(teoreadLinkRequested() ? '/?area=studio&mode=teoread' : '/'));
+        const next = activeProductView === 'library' ? '/?area=library' : teoreadLinkRequested() ? '/?area=studio&mode=teoread' : '/';
+        location.assign('/login?next=' + encodeURIComponent(next));
       } catch (error) {
         showToast(error.message || '当前记录尚未保存，请重试。');
       }
@@ -5943,6 +6091,214 @@
       history.replaceState(null, '', '/?area=clone&path=' + encodeURIComponent(cloneLabPath(event.data.path)));
     });
 
+    function hasVoiceSession() {
+      return Boolean(storageMode === 'account' && authUser?.id && csrfToken);
+    }
+
+    function canUseMyVoice(id) {
+      return hasVoiceSession() && myVoices.some((item) => item.id === id);
+    }
+
+    function myVoicesStatus(message, error = false) {
+      $('my-voices-status').textContent = message;
+      $('my-voices-status').classList.toggle('error', error);
+    }
+
+    function updateMyVoiceControls() {
+      const busy = Boolean(myVoicesRequest);
+      const visible = hasVoiceSession();
+      const full = myVoicesQuota && (myVoices.length >= myVoicesQuota.max_voices
+        || myVoicesQuota.used_bytes >= myVoicesQuota.max_bytes);
+      $('my-voices-login').hidden = visible;
+      $('my-voices-refresh').hidden = $('my-voice-add').hidden = !visible;
+      $('my-voices-refresh').disabled = busy;
+      $('my-voice-add').disabled = busy || ($('my-voice-form').hidden && (!myVoicesQuota || full));
+      $('my-voices-list').querySelectorAll('button').forEach((button) => { button.disabled = busy; });
+      for (const field of ['name', 'file', 'prompt', 'consent']) $('my-voice-' + field).disabled = busy;
+      $('my-voice-submit').disabled = busy || !visible || !myVoicesQuota || full || $('my-voice-form').hidden
+        || !$('my-voice-name').value.trim() || !$('my-voice-prompt').value.trim() || !$('my-voice-consent').checked
+        || !myVoicePreviewReady || !$('my-voice-file').files?.[0];
+    }
+
+    function clearMyVoicePreview() {
+      myVoicePreviewReady = false;
+      releasePlayer($('my-voice-preview'));
+      $('my-voice-preview').hidden = true;
+      if (myVoicePreviewUrl) URL.revokeObjectURL(myVoicePreviewUrl);
+      myVoicePreviewUrl = null;
+      $('my-voice-consent').checked = false;
+    }
+
+    function toggleMyVoiceForm(open) {
+      $('my-voice-form').hidden = !open;
+      $('my-voice-add').textContent = open ? '取消添加' : '添加音色';
+      $('my-voice-add').setAttribute('aria-expanded', String(open));
+      clearMyVoicePreview();
+      for (const field of ['name', 'file', 'prompt']) $('my-voice-' + field).value = '';
+      myVoicesStatus('');
+      updateMyVoiceControls();
+      if (open) $('my-voice-name').focus();
+    }
+
+    function setMyVoiceFile() {
+      if (myVoicePreviewUrl) $('my-voice-prompt').value = '';
+      clearMyVoicePreview();
+      const file = $('my-voice-file').files?.[0];
+      myVoicesStatus('');
+      if (file && (!file.size || file.size > 8 * 1024 * 1024)) {
+        myVoicesStatus('请选择非空且不超过 8 MiB 的音频。', true);
+      } else if (file) {
+        myVoicePreviewUrl = URL.createObjectURL(file);
+        $('my-voice-preview').src = myVoicePreviewUrl;
+        $('my-voice-preview').hidden = false;
+        myVoicesStatus('正在读取录音时长…');
+      }
+      updateMyVoiceControls();
+    }
+
+    function checkMyVoiceDuration() {
+      const player = $('my-voice-preview');
+      if (!myVoicePreviewUrl || player.src !== myVoicePreviewUrl) return;
+      myVoicePreviewReady = Number.isFinite(player.duration) && player.duration >= 3 && player.duration <= 30;
+      myVoicesStatus(myVoicePreviewReady ? '' : '请选择时长为 3–30 秒的录音。', !myVoicePreviewReady);
+      updateMyVoiceControls();
+    }
+
+    function renderMyVoices() {
+      const list = $('my-voices-list');
+      list.querySelectorAll('audio').forEach(releasePlayer);
+      Array.from(list.children).forEach((row) => row.remove());
+      const quota = myVoicesQuota;
+      $('my-voices-quota').textContent = !hasVoiceSession() ? '登录后可保存和使用自己的音色。'
+        : !quota ? '仅当前账号可用' : ['仅当前账号可用', myVoices.length + ' / ' + quota.max_voices + ' 个',
+          (quota.used_bytes ? humanBytes(quota.used_bytes) : '0 KB') + ' / ' + humanBytes(quota.max_bytes)].join(' · ');
+      for (const voice of myVoices) {
+        const row = document.createElement('div');
+        row.className = 'personal-voice';
+        const title = document.createElement('strong');
+        title.textContent = voice.name;
+        const meta = document.createElement('small');
+        meta.textContent = '参考原音 · ' + humanBytes(voice.audio_bytes);
+        title.appendChild(meta);
+        const player = document.createElement('audio');
+        player.controls = true;
+        player.preload = 'none';
+        player.setAttribute('aria-label', '试听参考原音 ' + voice.name);
+        player.src = '/api/my-voices/' + voice.id + '/reference';
+        player.addEventListener('error', () => {
+          if (list.contains(player)) myVoicesStatus('无法试听原音，请刷新音色列表后重试。', true);
+        });
+        const actions = document.createElement('div');
+        actions.className = 'voice-actions';
+        const use = document.createElement('button');
+        use.type = 'button';
+        use.className = 'btn';
+        use.textContent = '用此音色合成';
+        use.addEventListener('click', () => {
+          if (!canUseMyVoice(voice.id) || !switchProductView('studio')) return;
+          setStudioMode(false);
+          selectAudioChannel(PERSONAL_CHANNEL);
+          selectTtsVoice(voice.id);
+          $('tts-text').focus();
+        });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'link-button danger';
+        remove.textContent = '删除';
+        remove.setAttribute('aria-label', '删除音色 ' + voice.name);
+        remove.addEventListener('click', () => loadMyVoices('delete', voice));
+        actions.append(use, remove);
+        row.append(title, player, actions);
+        list.appendChild(row);
+      }
+      if (voiceSource === 'personal' && selectedTtsVoice && !canUseMyVoice(selectedTtsVoice)) {
+        invalidateAudioSelection();
+        clearStudioResult();
+      }
+      renderAudioChannels({ channels: audioChannels });
+      updateMyVoiceControls();
+    }
+
+    function resetMyVoices() {
+      myVoicesRequest?.abort();
+      myVoicesRequest = null;
+      myVoices = [];
+      myVoicesQuota = null;
+      if (voiceSource === 'personal') {
+        $('tts-text').value = '';
+        updateTtsCount();
+      }
+      $('speech-language').value = '';
+      toggleMyVoiceForm(false);
+      renderMyVoices();
+      if (activeProductView === 'library' || (activeProductView === 'studio' && !teoreadLinkRequested())) void loadMyVoices();
+    }
+
+    async function loadMyVoices(action = 'list', voice = null) {
+      if (!hasVoiceSession() || myVoicesRequest) return;
+      if (action === 'create' && $('my-voice-submit').disabled) return;
+      if (action === 'delete' && (!canUseMyVoice(voice.id)
+          || !confirm('删除「' + voice.name + '」的参考音和逐字稿？此操作无法撤销，不影响已保存的作品。'))) return;
+      const controller = new AbortController();
+      myVoicesRequest = controller;
+      const options = { signal: controller.signal, cache: 'no-store', redirect: 'error' };
+      const headers = { 'X-CSRF-Token': csrfToken };
+      const timer = setTimeout(() => controller.abort(), 30000);
+      const current = () => myVoicesRequest === controller;
+      updateMyVoiceControls();
+      let success = '';
+      try {
+        if (action === 'create') {
+          myVoicesStatus('正在转换并保存参考音…');
+          const wav = await cloneWav($('my-voice-file').files[0]);
+          const bytes = new Uint8Array(await wav.arrayBuffer());
+          if (!current() || !$('my-voice-consent').checked) return;
+          controller.signal.throwIfAborted();
+          const response = await fetch('/api/my-voices', {
+            ...options, method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: $('my-voice-name').value.trim(), prompt_text: $('my-voice-prompt').value.trim(),
+              reference_audio_base64: bytesToBase64(bytes), consent: true }),
+          });
+          if (!response.ok) throw new Error(await responseError(response, '音色保存失败，请重试。'));
+          if (!current()) return;
+          toggleMyVoiceForm(false);
+          success = '已保存音色。';
+        } else if (action === 'delete') {
+          myVoicesStatus('正在删除…');
+          const response = await fetch('/api/my-voices/' + voice.id, { ...options, method: 'DELETE', headers });
+          if (!response.ok) throw new Error(await responseError(response, '音色删除失败，请重试。'));
+          if (!current()) return;
+          myVoices = myVoices.filter((item) => item.id !== voice.id);
+          renderMyVoices();
+          success = '已删除音色。';
+        }
+        myVoicesStatus(success + '正在读取音色…');
+        const response = await fetch('/api/my-voices', options);
+        if (!response.ok) throw new Error(await responseError(response, '音色列表读取失败，请刷新。'));
+        const { data, quota } = await response.json();
+        if (!current()) return;
+        if (!Array.isArray(data) || !quota || data.some((item) => !/^usr-[0-9a-f]{32}$/.test(item.id)
+            || typeof item.name !== 'string')) throw new Error('无法读取音色列表，请刷新。');
+        myVoices = data;
+        myVoicesQuota = quota;
+        renderMyVoices();
+        const full = data.length >= quota.max_voices || quota.used_bytes >= quota.max_bytes;
+        myVoicesStatus(success + (full ? '已达到音色上限，请先删除不用的音色。'
+          : data.length ? '' : '添加一段授权录音后，就能在语音合成中重复使用。'));
+      } catch (error) {
+        if (!current()) return;
+        const message = controller.signal.aborted ? '请求超时，请刷新列表确认。'
+          : error.name === 'EncodingError' ? '无法转换录音，请换用 WAV 或 MP3。' : error.message;
+        myVoicesStatus(success + (message || '操作失败，请刷新后重试。'), true);
+      } finally {
+        clearTimeout(timer);
+        if (current()) {
+          myVoicesRequest = null;
+          updateMyVoiceControls();
+        }
+      }
+    }
+
     async function loadVoiceLibrary(force = false) {
       if (voiceLibrary && !force) { renderVoiceLibrary(); return voiceLibrary; }
       if (voiceLibraryLoading) return voiceLibraryLoading;
@@ -5962,6 +6318,7 @@
     }
 
     function stopLibraryPlayback() {
+      $('my-voices').querySelectorAll('audio').forEach((player) => player.pause());
       $('library-grid').querySelectorAll('audio').forEach((item) => { try { item.pause(); } catch (_) {} });
     }
 
@@ -6003,7 +6360,7 @@
     }
 
     async function generateComparison() {
-      if (teoreadActive) return;
+      if (teoreadActive || voiceSource !== 'system') return;
       const text = $('tts-text').value.trim();
       const voices = compareVoices.filter((voice) => compareSelection.has(voice.id));
       if (!text) { showToast('先在上面输入要朗读的文字'); return; }
@@ -6156,6 +6513,16 @@
       input.focus();
     });
     $('audio-channel').addEventListener('change', () => selectAudioChannel($('audio-channel').value));
+    $('speech-language').addEventListener('change', () => {
+      const text = $('tts-text');
+      const language = speechLanguage();
+      if (language !== 'auto' && (text.value === text.defaultValue || Object.values(SPEECH_EXAMPLES).includes(text.value))) {
+        text.value = SPEECH_EXAMPLES[language] || text.defaultValue;
+        updateTtsCount();
+      }
+      updateSpeechExample();
+    });
+    $('speech-example').addEventListener('click', insertSpeechExample);
     $('tts-voice-select').addEventListener('change', () => selectTtsVoice($('tts-voice-select').value));
     document.querySelectorAll('.format-button').forEach((button) => button.addEventListener('click', () => {
       selectedTtsFormat = button.dataset.format;
@@ -6336,7 +6703,27 @@
       if (box) toggleCompareVoice(box.dataset.compareVoice, box.checked);
     });
     $('compare-generate').addEventListener('click', generateComparison);
-    $('open-library-from-studio').addEventListener('click', () => switchProductView('library'));
+    $('open-library-from-studio').addEventListener('click', () => {
+      if (switchProductView('library')) $('public-voices').focus();
+    });
+    $('open-my-voices').addEventListener('click', () => {
+      if (switchProductView('library')) $('my-voices').focus();
+    });
+    $('my-voices-login').addEventListener('click', openSharedLogin);
+    $('my-voices-refresh').addEventListener('click', () => loadMyVoices());
+    $('my-voice-add').addEventListener('click', () => toggleMyVoiceForm($('my-voice-form').hidden));
+    $('my-voice-file').addEventListener('change', setMyVoiceFile);
+    $('my-voice-preview').addEventListener('loadedmetadata', checkMyVoiceDuration);
+    $('my-voice-preview').addEventListener('error', () => {
+      myVoicePreviewReady = false;
+      if (myVoicePreviewUrl) myVoicesStatus('无法读取这段音频，请换用 WAV 或 MP3。', true);
+      updateMyVoiceControls();
+    });
+    $('my-voice-form').addEventListener('input', updateMyVoiceControls);
+    $('my-voice-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      return loadMyVoices('create');
+    });
     $('home-new-meeting').addEventListener('click', () => createNewMeeting());
     $('meeting-home-recent').addEventListener('click', (event) => {
       const item = event.target.closest('[data-meeting-id]');

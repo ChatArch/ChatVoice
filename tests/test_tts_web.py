@@ -16,6 +16,8 @@ def app_module(monkeypatch, tmp_path):
     monkeypatch.setenv('HOME', str(tmp_path))
     monkeypatch.setenv('CHATARCH_HOME', str(tmp_path / 'chatarch'))
     monkeypatch.setenv('CHATVOICE_HOME', str(tmp_path / 'voice'))
+    # Service-plan tests can leave a database override that takes precedence over CHATVOICE_HOME.
+    monkeypatch.setenv('MEETING_DB_PATH', str(tmp_path / 'accounts.sqlite'))
     monkeypatch.setenv('CHATVOICE_ASR_CHANNEL', 'stub-local')
     monkeypatch.setenv('CHATVOICE_ASR_PREWARM', '0')
     monkeypatch.setenv('CHATVOICE_OPENAI_API_KEY', 'unrelated-secret')
