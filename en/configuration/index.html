@@ -1804,6 +1804,11 @@
 <td>Complete transcription endpoint</td>
 </tr>
 <tr>
+<td><code>CHATVOICE_ASR_API_ENGINE</code></td>
+<td>Empty</td>
+<td>For self-hosted Qwen3-ASR, use <code>qwen3-asr</code> with <code>http://127.0.0.1:&lt;port&gt;/asr</code>. The check reads only <code>GET /healthz</code> on the same port and expects a boolean <code>ready</code> field. Leave empty for other HTTP providers</td>
+</tr>
+<tr>
 <td><code>CHATVOICE_ASR_API_KEY</code></td>
 <td>Empty</td>
 <td>Optional sensitive Bearer credential</td>
@@ -1824,6 +1829,9 @@
 <p>Auto tries Volcengine Agent Plan, configured HTTP ASR, enabled FunASR GPU and enabled FunASR CPU in order. Agent Plan needs complete configuration, user-audio permission and no active failure backoff. Auto skips unavailable channels and excludes Doubao web and the test stub. Automatic transcription returns HTTP 503 if no channel is available. A fixed channel reports its own failure.</p>
 <p>Public <code>GET /api/asr/health</code> reads cached/configuration state only. Signed-in, CSRF-protected <code>POST /api/asr/health/probe</code> also requires the permission switch, is rate limited and has an 8-second deadline; it sends synthetic silence. A valid terminal inference response verifies function/entitlement only, while successful real recognition separately verifies speech. Status distinguishes unknown, healthy, unavailable and stale. Confirm provider permission for using a personal Plan in a multi-user service before production use.</p>
 <h2 id="tts">System TTS<a class="headerlink" href="#tts" title="Permanent link">&para;</a></h2>
+<p>Set <code>CHATVOICE_TURN_CHAT_ENABLED=1</code> to enable turn-based conversation. It is off by default and requires sign-in and the <code>crs-responses</code> notes provider. Configure automatic recognition with local Qwen3-ASR or FunASR and disable external recognition. Turn-based chat refuses other recognition channels. The configured CRS model handles one answer at a time per account, with up to ten requests per minute.</p>
+<p>Optionally set <code>CHATVOICE_KOKORO_PYTHON</code> to the absolute path of a dedicated <code>venv/bin/python</code>. The web studio and <code>POST /api/tts</code> requests without a channel then default to local <code>tts-kokoro</code>. If it fails, the text stays local. Explicit channel choices remain in effect. Leave the field empty to keep existing defaults. This setting does not change model selection for <code>/v1/audio/speech</code>.</p>
+<p>Install <code>kokoro-onnx</code>, <code>onnxruntime</code>, Chinese-capable <code>misaki</code> and MP3-capable <code>soundfile</code> in that environment. Place <code>kokoro-v1.1-zh.onnx</code>, <code>voices-v1.1-zh.bin</code> and <code>config.json</code> in <code>models/kokoro-1.1-zh/</code> alongside the <code>venv/</code> directory. The service never downloads weights. Six Chinese presets support WAV and MP3, up to 80 characters per request. Each web process admits one child at a time with two CPU inference threads and a 50-second deadline. Text and audio travel over pipes. The child exits after generation. Saving audio to the library remains opt-in.</p>
 <table>
 <thead>
 <tr>
@@ -1959,8 +1967,12 @@
 <td>Legacy notes selector; defaults to <code>token-plan-chat-completions</code></td>
 </tr>
 <tr>
+<td><code>CHATVOICE_MEETING_TITLE_PROVIDER</code></td>
+<td>Title selector, defaults to <code>token-plan-chat-completions</code></td>
+</tr>
+<tr>
 <td><code>CHATVOICE_MEETING_NOTES_CRS_PROFILE</code></td>
-<td>Legacy external configuration reference</td>
+<td>ChatEnv OpenAI profile for purposes explicitly configured to use CRS</td>
 </tr>
 <tr>
 <td><code>CHATVOICE_MEETING_NOTES_CRS_API_BASE</code></td>
@@ -1970,8 +1982,13 @@
 <td><code>CHATVOICE_MEETING_NOTES_CRS_API_KEY</code></td>
 <td>Sensitive legacy key override</td>
 </tr>
+<tr>
+<td><code>CHATVOICE_MEETING_NOTES_CRS_DIRECT_MSS</code></td>
+<td>Leave empty for system proxy routing. If a path MTU issue stalls large requests and direct access is allowed, set 536–1460 bytes. This enables direct HTTPS on port 443 only for trusted CRS hosts, with hostname and certificate verification</td>
+</tr>
 </tbody>
 </table>
+<p>Deployments with an existing CRS can set each <code>PROVIDER</code> independently to <code>crs-responses</code> or <code>crs-chat-completions</code>. Both use the same trusted HTTPS endpoint and CRS credential. Use each purpose's <code>MODEL</code> to select its model. Notes, revisions and Todo use the notes selector. Opt in separately for titles.</p>
 <p>Independent text configuration takes precedence and fails if partial; it does not borrow these fields. Plan quota, API protocol and entitlement are separate concerns. Do not switch to usage-billed endpoints as an implicit exhaustion fallback.</p>
 
 
