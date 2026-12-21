@@ -1625,7 +1625,7 @@
 </code></pre></div>
 <p>转写若交给独立服务，可将上述设备与通道分别改为 <code>none</code> 和 <code>api-server</code>，在 ChatEnv 填写 <code>CHATVOICE_ASR_API_URL</code> 和按需设置的密钥。分别管理网页、转写服务、克隆工作台和合成引擎的进程。检查网页可用性后，再独立测试需要的推理通道。</p>
 <h2 id="_3">安装和预检<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ChatVoice[web]==0.6.5"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ChatVoice[web]==0.6.6"</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chatvoice<span class="w"> </span>paths<span class="w"> </span>--json
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>chatvoice<span class="w"> </span>doctor<span class="w"> </span>--json
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>chatvoice<span class="w"> </span>service<span class="w"> </span>plan<span class="w"> </span>--ensure-dirs<span class="w"> </span>--json

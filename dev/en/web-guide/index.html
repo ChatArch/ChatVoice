@@ -624,6 +624,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Record and transcribe">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Continue recording in the same meeting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recognition-channels-and-interruptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recognition channels and interruptions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1595,6 +1623,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Record and transcribe">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Continue recording in the same meeting
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recognition-channels-and-interruptions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recognition channels and interruptions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1817,15 +1873,56 @@
 <h2 id="recording">Record and transcribe<a class="headerlink" href="#recording" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Select <strong>Auto</strong> or a fixed channel in <strong>Recording &amp; transcription → Recognition channel</strong>. A new browser uses the server default. If a saved channel is disabled, confirm the suggested choice or choose another before recording or importing. <strong>Check channels</strong> opens model status and failure details.</li>
-<li>A blank meeting defaults to <strong>transcript-only</strong>, discarding source audio without replay. Signed-in users may switch <strong>Keep recording</strong> (保留录音：开/关) on and off freely before start; when on, this meeting's audio is retained for replay. Starting a capture (or importing) locks the mode and the button shows "locked". Guests are recognition-only. Grant microphone access over HTTPS remotely.</li>
-<li>Pause and let the current recognition window commit; resuming continues the same meeting.</li>
-<li>Starting locks the mode permanently for this meeting. Finish and wait for the last recognition result; in recording-and-transcription, also wait for the audio-save confirmation before replay/download.</li>
+<li>Select <strong>New meeting</strong>. The default <strong>transcript-only</strong> mode discards audio after processing. Signed-in users can enable <strong>Keep recording</strong> before the first recording. Guests use transcript-only mode. Starting the recording locks this choice.</li>
+<li>Press the record button at the bottom and allow microphone access. Remote access requires HTTPS.</li>
+<li>Select <strong>End</strong> to release the microphone immediately. Wait for the transcript to save and, if you chose to keep the recording, for the upload to finish. If saving fails, select <strong>Retry save</strong>.</li>
 </ol>
+<h3 id="resume">Continue recording in the same meeting<a class="headerlink" href="#resume" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Taking a break</td>
+<td>Select <strong>Pause</strong> and press the same button when you return. This keeps one segment and excludes the pause from the recorded duration.</td>
+</tr>
+<tr>
+<td>Just finished</td>
+<td>After saving, select <strong>Continue recording</strong> (续录) at the bottom. New text follows the previous transcript. The timer starts from the saved duration.</td>
+</tr>
+<tr>
+<td>Returning after closing or refreshing the page</td>
+<td>Sign in with the same account or choose guest mode in the original browser. Open the meeting from the sidebar and select <strong>Continue recording</strong>. Opening a meeting leaves the microphone off.</td>
+</tr>
+<tr>
+<td>Network or microphone interrupted</td>
+<td>Check the saved text and recordings. After restoring connectivity or microphone access, retry in the same meeting. If prompted about an unfinished recording, check that no other window is recording this meeting before confirming.</td>
+</tr>
+<tr>
+<td>Editing an interrupted meeting without recording</td>
+<td>The meeting opens in read-only mode. Check that no other window is recording it, select <strong>Resume editing only</strong> (只恢复编辑) and confirm. You can now edit and save with the microphone off.</td>
+</tr>
+<tr>
+<td>Switching to another meeting</td>
+<td>Select another meeting in the sidebar and confirm that you want to finish and save the current recording. When you return, open the original meeting and select <strong>Continue recording</strong>.</td>
+</tr>
+<tr>
+<td>Another window updated the meeting</td>
+<td>Copy any text you want to keep from this page, then select <strong>Reopen</strong> (重新打开) to review the latest saved record.</td>
+</tr>
+</tbody>
+</table>
+<p>Transcript-only meetings continue to save text without audio. With retention enabled, the owner can play or download <strong>Recording 1</strong>, <strong>Recording 2</strong> and subsequent files individually. Each file can be up to 128 MiB. If an upload fails and the <strong>Download unsent recording</strong> link appears, download the file before continuing or leaving the page. Reloading restores only saved content.</p>
+<p>Continuing preserves the title, tags, edited notes and to-dos. Select <strong>New meeting</strong> to start a separate record or change the retention setting. <strong>Clear</strong> removes meeting content and all associated recordings while keeping the setting locked. Deleting the meeting also removes its recordings.</p>
+<h3 id="recognition-channels-and-interruptions">Recognition channels and interruptions<a class="headerlink" href="#recognition-channels-and-interruptions" title="Permanent link">&para;</a></h3>
 <p>The selector lists enabled channels and stays locked during recording and import. Self-hosted Qwen3-ASR looks for pauses in windows of about 3–7 seconds and automatically submits uninterrupted speech. Display time includes model loading, inference and network latency. FunASR CPU is primarily for debugging and fallback.</p>
 <p><strong>Doubao web (experimental)</strong> requires manual selection. Audio goes to Doubao through its web visitor protocol without an API key. That protocol can change. Speech is submitted automatically in windows of about 3–6 seconds. Keep speaking without pressing Pause. Some results arrive only when a window closes. Each window is sent once and the server confirms its final transcript. Opening Settings sends no audio.</p>
-<p>Auto tries authorized Volcengine recognition, configured Recognition API, enabled local FunASR GPU and enabled local FunASR CPU in order. It skips disabled devices and excludes Doubao web. External channels receive audio and may incur charges. A channel-level failure (missing configuration, authentication, quota, network, model that cannot load) skips that channel for a while; a bad audio file never triggers a channel switch. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through the next channel in that order. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel displays its failure reason and does not fall back to Auto or another channel. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.</p>
-<p>Edit or refresh the title, add tags, and open saved history. Copying a transcript does not export raw audio. Clearing, creating or deleting an active meeting interrupts recording resources; confirm that you intend to discard the active state.</p>
-<p>The mode cannot switch after starting or finishing. Recognition-only cannot gain audio later, and a recording-and-transcription meeting cannot become recognition-only. A further recording requires a new meeting; pause/resume stays in the same capture. Clearing audio does not unlock the mode; deleting a meeting removes its associated files. Only the owner can replay/download audio. Archives are limited to 128 MiB.</p>
+<p>Auto tries authorized Volcengine recognition, configured Recognition API, enabled local FunASR GPU and enabled local FunASR CPU in order. It skips disabled devices and excludes Doubao web. External channels receive audio and may incur charges. A channel-level failure (missing configuration, authentication, quota, network, model that cannot load) skips that channel for a while. A bad audio file never triggers a channel switch. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through the next channel in that order. After text has appeared, an interruption preserves it without replaying confirmed audio. A fixed channel displays its failure reason. You may then select another channel manually and continue in the same meeting. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.</p>
+<p>Edit or refresh the title, add tags, and open saved history. Copying a transcript does not export raw audio.</p>
 <h2 id="channels">Model channels<a class="headerlink" href="#channels" title="Permanent link">&para;</a></h2>
 <p>Choose <strong>Check channels</strong> on the recording page or open <strong>Settings → Model channels</strong>. The list covers recognition, synthesis, notes, titles, realtime conversation and cloning. Sign in to check each configured channel once per minute per account. External checks require confirmation and may use credits or incur charges. Checks use fixed test inputs and never read the microphone, recordings or meeting history.</p>
 <ul>
@@ -1840,7 +1937,7 @@
 <li>WAV, MP3, WebM, Ogg, M4A/MP4 and FLAC are accepted up to 128 MiB per file; the configured ASR channel must support decoding the selected format.</li>
 <li>The page shows upload/recognition status and a cancel control. Import always creates a recording-and-transcription meeting with retained, replayable original audio; continue with titles, summaries, note refinement and Todo.</li>
 </ol>
-<p>An imported meeting is locked and cannot gain a second recording; an existing recognition-only meeting cannot be converted by import. Empty, invalid, oversized, failed or cancelled imports create no new meeting. Check history instead of resubmitting if cancellation was not confirmed; model computation may still need to finish normally. See <a href="../recording-storage/">retention and backup</a>.</p>
+<p>To add spoken comments to the imported meeting, select <strong>Continue recording</strong>. The original file stays in place and the new audio is saved separately. Importing another file creates a separate meeting. Empty, invalid, oversized, failed or cancelled imports create no new meeting. If cancellation was not confirmed, check history before resubmitting. The model may still be processing the file. See <a href="../recording-storage/">retention and backup</a>.</p>
 <h2 id="summary">Summarize and refine<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
 <p>The summary view supports update and copy. Note refinement provides an editable canvas and a conversation panel for audience changes, emphasis, action items and omissions. Manually or conversationally customized notes are not automatically overwritten by resumed recording. Explicit regeneration still needs review.</p>
 <p>Failed or incomplete revision streams preserve the prior canvas. Undo restores the text before the latest model revision. Notes and titles can use different configured text models; missing text settings are not filled from voice credentials.</p>

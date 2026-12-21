@@ -1296,6 +1296,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Meeting-audio retention and import">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#continue-a-meeting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Continue a meeting
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1545,6 +1562,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Meeting-audio retention and import">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#continue-a-meeting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Continue a meeting
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1776,6 +1810,10 @@
 <td>JSON <code>meeting_mode</code>, <code>capture_token</code>; atomically lock a blank meeting and own its capture</td>
 </tr>
 <tr>
+<td><code>POST /api/meetings/{id}/capture/resume</code></td>
+<td>Continue with the same <code>meeting_mode</code>, a fresh <code>capture_token</code>, <code>expected_generation</code> and <code>expected_updated_at</code>. Taking over an unfinished capture also requires <code>recover: true</code>.</td>
+</tr>
+<tr>
 <td><code>POST /api/meetings/{id}/capture/finish</code></td>
 <td>JSON <code>capture_token</code>; mark the matching started capture finished, idempotently</td>
 </tr>
@@ -1807,6 +1845,14 @@
 </table>
 <p>Meeting writes return <code>meeting_mode</code>, <code>mode_locked</code> and <code>capture_state</code> (<code>mode_locked</code> is false for a blank meeting and true once capture starts or content exists); legacy <code>audio_retention</code> still maps to the two modes, and omitted mode fields preserve the current choice. Explicit reverse mutation after lock returns 409. Details also include <code>audio_assets</code> and read-only <code>audio_generation</code>. Recognition-only has no audio asset/replay. Recording uploads validate both capture ownership and generation; stale uploads after clear return 409.</p>
 <p>Import requires an account, never overwrites a meeting, and returns a locked, finished recording + recognition meeting with replayable source. Even legacy <code>retain_audio=false</code> cannot downgrade it. Repeating a completed token returns the existing result; cancelled/failed tokens cannot silently recognize again. Empty files return 400, size limits 413, invalid container/MIME 415, conflicts/cancellation 409, invalid model output 502, storage failure 503, and ASR timeout 504. Failures create no half-finished meeting.</p>
+<h3 id="continue-a-meeting">Continue a meeting<a class="headerlink" href="#continue-a-meeting" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Open a finished or imported meeting. Copy its <code>audio_generation</code> and <code>updated_at</code> into <code>expected_generation</code> and <code>expected_updated_at</code>. Send these values and a fresh <code>capture_token</code> to <code>/capture/resume</code>. A paused recorder can resume its current segment without a new request.</li>
+<li>For a meeting still marked <code>started</code>, check whether another page is recording. Send <code>recover: true</code> only after the user confirms a takeover. Audio that never reached the server cannot be recovered by this endpoint.</li>
+<li>The response contains the full <code>meeting</code> and <code>duplicate</code>. A fresh segment increments <code>audio_generation</code> and preserves the prior record and media. If the acknowledgement was lost, retry the identical request before finishing this segment. The server returns <code>duplicate: true</code> and keeps the same generation.</li>
+<li>Use the latest returned version for each save. Include <code>If-Match: *</code> and both expected values in updates to existing meetings. Include the active <code>capture_token</code> during recording. Submit the cumulative duration and transcript and retain manual edits. For retained recordings, upload this segment with the new <code>generation</code> before calling <code>/capture/finish</code>. Each segment accepts one audio file. Retry with the same <code>upload_token</code>.</li>
+<li>To clear all audio, supply both expected values as DELETE query parameters. Missing or stale generations after continuation or clearing, stale capture tokens and late import cancellations return 409. Reload the meeting after a conflict. A conditional PUT to a deleted record returns 412.</li>
+</ol>
 <h2 id="text">Text processing<a class="headerlink" href="#text" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

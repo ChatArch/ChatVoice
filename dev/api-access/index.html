@@ -1296,6 +1296,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="会议录音保存与导入">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在原会议中继续录音
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1545,6 +1562,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="会议录音保存与导入">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在原会议中继续录音
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1776,6 +1810,10 @@
 <td>JSON：<code>meeting_mode</code>、<code>capture_token</code>；仅空白会议，原子锁定路线与本次采集</td>
 </tr>
 <tr>
+<td><code>POST /api/meetings/{id}/capture/resume</code></td>
+<td>原会议续录。提交原 <code>meeting_mode</code>、新 <code>capture_token</code>、<code>expected_generation</code> 和 <code>expected_updated_at</code>，接管未结束的录音另需 <code>recover: true</code></td>
+</tr>
+<tr>
 <td><code>POST /api/meetings/{id}/capture/finish</code></td>
 <td>JSON：<code>capture_token</code>；把匹配的已开始采集标记为完成，可幂等重试</td>
 </tr>
@@ -1807,6 +1845,14 @@
 </table>
 <p>会议保存返回 <code>meeting_mode</code>、<code>mode_locked</code>、<code>capture_state</code>（空白会议 <code>mode_locked</code> 为 false，开始采集或已有内容后为 true）；旧 <code>audio_retention</code> 字段继续映射两种模式，省略模式字段会保留既有选择。锁定后显式反向修改返回 409。详情还返回 <code>audio_assets</code> 和只读 <code>audio_generation</code>。纯识别无音频资产/回放；录音上传同时校验采集身份与代次，清空后的旧上传返回 409。</p>
 <p>导入要求账号且不覆盖已有会议，固定返回已锁定、已完成的录音+识别 <code>meeting</code> 并保留可回放原文件；旧客户端提交 <code>retain_audio=false</code> 也不会降级。相同完成 token 返回既有结果。取消或失败 token 不能静默重复识别。空文件 400、超限 413、容器/MIME 错误 415、冲突/取消 409、无效模型结果 502、存储失败 503、识别超时 504；失败时不留下半成品会议。</p>
+<h3 id="_1">在原会议中继续录音<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h3>
+<ol>
+<li>打开已完成或已导入的会议。将详情中的 <code>audio_generation</code> 和 <code>updated_at</code> 原样填入 <code>expected_generation</code> 和 <code>expected_updated_at</code>。每段生成新的 <code>capture_token</code>，通过 <code>/capture/resume</code> 申请续录。当前录音只是暂停时，继续沿用同一段，无需申请。</li>
+<li>如果服务器仍标记为 <code>started</code>，请先确认其他页面已停止录音。只有用户明确接管后才传 <code>recover: true</code>。此前未上传的声音无法通过此接口恢复。</li>
+<li>成功响应含完整 <code>meeting</code> 和 <code>duplicate</code>。新段将 <code>audio_generation</code> 加一，原有记录和文件不变。若未收到确认，在本段结束前可原样重发同一请求，返回 <code>duplicate: true</code>，不会再创建一段。</li>
+<li>保存时使用最新返回的版本。已有会议的 PUT 请求带 <code>If-Match: *</code> 和上述两个预期值，采集时另带当前 <code>capture_token</code>。提交完整的累计时长和转写，保留已有手工内容。保留录音时先用新代次作为 <code>generation</code> 上传本段，再调用 <code>/capture/finish</code>。每段可上传一个原音，重试沿用本段的 <code>upload_token</code>。</li>
+<li>清空全部音频时，将两个预期值放入 DELETE 查询参数。续录或清空后，缺失或过期的代次、错误的录音标识及旧导入取消请求返回 409。遇到版本冲突应重读详情。已删除的记录收到条件 PUT 时返回 412。</li>
+</ol>
 <h2 id="text">文本处理<a class="headerlink" href="#text" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
