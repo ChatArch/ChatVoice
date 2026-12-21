@@ -22,6 +22,7 @@ chatvoice
 ├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
 ├── serve  # Start packaged ChatVoice services; long-running side effects.
 ├── service  # Plan and inspect ChatVoice service deployment.
+├── speech  # List voices and synthesize speech through a running ChatVoice service.
 └── tokens  # Manage service API tokens; remote credential side effects.
 ```
 
@@ -86,6 +87,16 @@ chatvoice service
 ```
 
 Service plan neither installs systemd units nor restarts a service. Only explicit `--ensure-dirs` creates runtime directories.
+
+## `speech`
+
+```text
+chatvoice speech
+├── gen <TEXT> [--voice VOICE] [--model MODEL] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit speech synthesis. Pass - to read text from stdin.
+└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List the voices accessible to this token.
+```
+
+Use `--voice` and `--out` with `gen`. See [Speech API](speech-api.md) for token scopes, preview and submission.
 
 ## `tokens`
 

@@ -6,6 +6,7 @@ import json as jsonlib
 import os
 import shlex
 import sqlite3
+import sys
 import tarfile
 import zlib
 
@@ -266,6 +267,104 @@ def load_command(archive: str, home: str | None, dry_run: bool, replace: bool,
 
     _migration_call(load_runtime, archive, as_json, home=home, dry_run=dry_run,
                     replace=replace, password_env=password_env)
+
+
+@main.group("speech")
+def speech_group() -> None:
+    """List voices and synthesize speech through a running ChatVoice service."""
+
+
+def _speech_options(timeout: float):
+    def decorate(fn):
+        fn = click.option("--json", "as_json", is_flag=True, help="Print JSON output.")(fn)
+        fn = click.option("--timeout", default=timeout, show_default=True, type=float, help="HTTP timeout in seconds.")(fn)
+        fn = click.option("--token-env", default="VOICE_API_TOKEN", show_default=True, help="Environment variable name only.")(fn)
+        return click.option("--url", envvar="VOICE_BASE_URL", default="http://127.0.0.1:18087",
+                            show_default=True, help="HTTPS service origin or local loopback URL.")(fn)
+    return decorate
+
+
+def _speech_token(name: str) -> str:
+    if not name.isidentifier() or not os.getenv(name):
+        raise click.ClickException("Set VOICE_API_TOKEN or name a populated variable with --token-env")
+    return os.environ[name]
+
+
+@speech_group.command("voices")
+@_speech_options(10.0)
+def speech_voices(url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """List the voices accessible to this token."""
+    from chatvoice.client import list_remote_voices
+
+    payload = _api_call(list_remote_voices, url, _speech_token(token_env), timeout=timeout)
+    if as_json:
+        _emit(payload, as_json=True)
+    else:
+        click.echo("ID\tName\tDefault model\tModels\tAvailable")
+        for row in payload["data"]:
+            fields = [row["id"], row.get("name"), row.get("default_model"), row.get("models"), row.get("available")]
+            click.echo("\t".join("".join(c for c in str(v) if c.isprintable()) for v in fields))
+
+
+@speech_group.command("gen")
+@click.argument("text")
+@click.option("--voice", required=True, help="Voice ID from speech voices.")
+@click.option("--model", help="Model supported by this voice. Defaults to the voice's model.")
+@click.option("--out", required=True, type=click.Path(dir_okay=False), help="New .wav or .mp3 file.")
+@click.option("--format", "audio_format", type=click.Choice(["wav", "mp3"]), help="Defaults to the output suffix.")
+@click.option("--save", is_flag=True, help="Also save to the account library (requires audio:write).")
+@click.option("--submit", is_flag=True, help="Send one potentially billable request. Default is offline preview.")
+@_speech_options(180.0)
+def speech_gen(text: str, voice: str, model: str | None, out: str, audio_format: str | None, save: bool,
+               submit: bool, url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """Preview or submit speech synthesis. Pass - to read text from stdin."""
+    from pathlib import Path
+    from chatvoice.client import generate_remote_speech, speech_origin
+
+    origin = _api_call(speech_origin, url)
+    if text == "-":
+        text = sys.stdin.read(1001)
+    limit = 800 if model == "yunzhou" else 1000
+    if not text.strip() or len(text) > limit:
+        raise click.ClickException(f"Provide 1 to {limit} characters")
+    if not voice.strip() or len(voice) > 100 or (model is not None and not 1 <= len(model.strip()) <= 256):
+        raise click.ClickException("Invalid voice or model")
+    target = Path(out)
+    suffix = target.suffix.lower().lstrip(".")
+    if suffix not in {"wav", "mp3"} or (audio_format and audio_format != suffix):
+        raise click.ClickException("Use a new .wav or .mp3 file matching the requested format")
+    if not target.parent.is_dir() or os.path.lexists(target):
+        raise click.ClickException("Choose a new output file in an existing directory")
+    summary = {"submitted": submit, "voice": voice, "model": model, "characters": len(text),
+               "format": suffix, "output": str(target), "save": save}
+    if not submit:
+        _emit(summary, as_json=as_json)
+        return
+    token = _speech_token(token_env)
+    payload = {"input": text, "voice": voice, "response_format": suffix, "save": save}
+    if model:
+        payload["model"] = model
+    try:
+        # Reserve a private, new file before any potentially billable request.
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except OSError:
+        raise click.ClickException("Cannot create a new output file") from None
+    reserved = os.fstat(fd)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            audio, metadata = _api_call(generate_remote_speech, origin, token, payload, timeout=timeout)
+            stream.write(audio)
+    except BaseException as exc:
+        # The user may have moved or replaced the file during synthesis.
+        try:
+            if os.path.samestat(reserved, target.lstat()):
+                target.unlink()
+        except FileNotFoundError:
+            pass
+        if isinstance(exc, OSError):
+            raise click.ClickException("Audio write failed. Check the service before submitting again.") from None
+        raise
+    _emit({**summary, **metadata, "bytes": len(audio)}, as_json=as_json)
 
 
 @main.group("data")

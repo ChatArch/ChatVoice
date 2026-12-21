@@ -19,6 +19,17 @@
 
 Token 继承所属账号的权限与状态。撤销、过期或账号停用后不能继续调用；普通成员不能靠勾选权限访问管理员的私人音色。网页 Cookie 不能代替以下接口的 Bearer Token。
 
+## 命令行合成
+
+客户端安装 `ChatVoice==0.6.3`。将 `VOICE_BASE_URL` 指向可信的服务根地址，通过凭据系统注入 `VOICE_API_TOKEN`。也可以用 `--url` 指定地址，用 `--token-env` 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 `http://127.0.0.1:18087`。客户端拒绝重定向。
+
+```bash
+chatvoice speech voices --json
+chatvoice speech gen "欢迎收听" --voice VOICE_ID --out welcome.wav --json
+```
+
+将 `VOICE_ID` 替换成音色列表中的 ID。预览不会联网或写文件。确认模型可能产生的费用后，追加 `--submit` 执行一次合成。输出文件需位于已有目录，扩展名为 `.wav` 或 `.mp3`，已有文件不会被覆盖。把正文参数改为 `-` 可读取标准输入。可用 `--model` 指定音色支持的模型，或用 `--save` 同步保存到账号作品库，后者需要 `audio:write`。若请求超时，请先确认服务端状态再重试。
+
 ## 从文字生成音频
 
 下面以 `VOICE_BASE_URL` 表示你的 Voice HTTPS 根地址。示例凭据从环境变量读取；在长期脚本中应由 ChatEnv、系统钥匙串或应用的秘密管理器注入。
@@ -139,7 +150,7 @@ with urlopen(request, timeout=30) as response:
 
 ## 部署者接入
 
-使用 `ChatVoice[web]==0.6.2` 或更新版本即可使用 `/v1/voices`、`/v1/audio/speech` 和成品库。PyPI 的 0.5.3 版本不含这些接口。
+使用 `ChatVoice[web]==0.6.3` 或更新版本即可使用 `/v1/voices`、`/v1/audio/speech` 和成品库。PyPI 的 0.5.3 版本不含这些接口。
 
 网页登录和 API Token 使用同一账号库；`/v1/*` 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 `CHATVOICE_CLONE_LAB_URL` 指定的回环实验室服务，沿用 `CHATVOICE_CLONE_LAB_ORIGIN` 与受管模型配置。模型服务和它们的内部 Token 不对外开放。
 

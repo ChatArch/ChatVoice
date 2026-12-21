@@ -24,13 +24,24 @@ ChatVoice is the ChatArch Python package behind the Speakr recording and meeting
 Python 3.10+ is required. Use a dedicated virtual environment.
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.2"
+python -m pip install "ChatVoice[web]==0.6.3"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
 ```
 
 Installation neither starts a service nor downloads GPU models. The quick start separates a model-free UI trial from real transcription.
+
+## Synthesize from the terminal
+
+Set `VOICE_BASE_URL` to your trusted ChatVoice HTTPS origin. Inject `VOICE_API_TOKEN` with `voices:read` and `speech:generate` scopes. Replace `VOICE_ID` with an ID from the list.
+
+```bash
+chatvoice speech voices --json
+chatvoice speech gen "Welcome" --voice VOICE_ID --out welcome.wav
+```
+
+The second command previews locally. Add `--submit` to generate audio, which can incur charges. [Speech CLI guide](docs/speech-api.en.md).
 
 ## Capabilities
 
