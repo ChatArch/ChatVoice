@@ -2955,7 +2955,8 @@
       updateVoiceSubmitState();
       $('synthesize-voice').textContent = '正在生成…';
       $('result-empty').textContent = '正在把文字转换成声音…';
-      const timeout = useSession ? setTimeout(() => controller.abort(), 150000) : null;
+      // Personal synthesis can include catalog lookup, 160 s of inference and transcoding.
+      const timeout = useSession ? setTimeout(() => controller.abort(), personal ? 240000 : 150000) : null;
       try {
         const save = wantsSavedAudio();
         const payload = privateVoice ? { text, mode, save }
@@ -2997,7 +2998,8 @@
         notifyAudioResult(response, save);
       } catch (error) {
         if (epoch !== audioSelectionEpoch) return;
-        $('result-empty').textContent = error.name === 'AbortError' ? '生成超时，请稍后重试。' : `生成失败：${error.message || String(error)}`;
+        const timeoutMessage = personal ? '生成超时，请先确认任务是否完成，避免重复生成。' : '生成超时，请稍后重试。';
+        $('result-empty').textContent = error.name === 'AbortError' ? timeoutMessage : `生成失败：${error.message || String(error)}`;
         $('studio-result').classList.remove('ready');
       } finally {
         if (timeout !== null) clearTimeout(timeout);

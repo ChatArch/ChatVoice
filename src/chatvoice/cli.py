@@ -327,7 +327,10 @@ def speech_register(name: str, reference: str, prompt_text: str, consent: bool, 
     if submit and not consent:
         raise click.ClickException("Pass --consent only if you have the voice owner's permission")
     if prompt_text == "-":
-        prompt_text = sys.stdin.read(501)
+        # Allow one terminal CRLF and read one extra character to detect truncation.
+        prompt_text = sys.stdin.read(503).removesuffix("\n").removesuffix("\r")
+        if len(prompt_text) > 500:
+            raise click.ClickException("Provide at most 500 transcript characters")
     path = Path(reference)
     if not path.is_file():
         raise click.ClickException("Choose a regular WAV file")

@@ -55,3 +55,25 @@ def test_offline_enrollment_and_deletion_are_opt_in(tmp_path, monkeypatch):
     preview = CliRunner().invoke(main, ["speech", "delete", "usr-" + "a" * 32, "--json"])
     assert preview.exit_code == 0 and not json.loads(preview.output)["submitted"]
     assert CliRunner().invoke(main, ["speech", "delete", "rex-qr-07"]).exit_code != 0
+
+
+def test_register_stdin_does_not_truncate_at_whitespace(tmp_path, monkeypatch):
+    from test_speech_service import wav
+
+    path = tmp_path / "reference.wav"
+    path.write_bytes(wav())
+    args = ["speech", "register", "--name", "private", "--reference", str(path),
+            "--prompt-text", "-", "--json"]
+    runner = CliRunner()
+    transcript = "声" * 500
+    for ending in ("", "\n", "\r\n"):
+        preview = runner.invoke(main, args, input=transcript + ending)
+        assert preview.exit_code == 0 and json.loads(preview.output)["characters"] == 500
+
+    monkeypatch.setenv("VOICE_API_TOKEN", "synthetic-token")
+    calls = []
+    monkeypatch.setattr("chatvoice.client.register_remote_voice", lambda *a, **kw: calls.append(a) or {})
+    for separator in (" ", "\n", "\r\n"):
+        result = runner.invoke(main, args + ["--submit", "--consent"], input=transcript + separator + "后文")
+        assert result.exit_code != 0 and "500" in result.output
+    assert not calls

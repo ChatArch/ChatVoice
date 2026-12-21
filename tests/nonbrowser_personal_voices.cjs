@@ -173,6 +173,32 @@ test('using a private voice sends only the chosen ID, speech, format, language a
   assert.ok(!('language' in JSON.parse(app.requests.at(-1).body)));
 });
 
+test('personal speech allows for model discovery, inference and transcoding before aborting', async () => {
+  const app = studio();
+  await select(app);
+  const schedule = app.context.setTimeout;
+  let deadline;
+  app.context.setTimeout = (callback, delay) => {
+    const id = schedule(callback, delay);
+    deadline = {id, delay, callback};
+    return id;
+  };
+  app.respond = (_url, {signal}) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), {once:true});
+  });
+  const task = app.run('synthesizeVoice()');
+  const signal = app.requests.at(-1).signal;
+  const {id, delay, callback} = deadline;
+  assert.equal(delay, 240000);
+  assert.equal(signal.aborted, false);
+  callback();
+  assert.equal(signal.aborted, true);
+  await task;
+  assert.match(app.element('result-empty').textContent, /超时/);
+  assert.equal(app.timers.has(id), false);
+  assert.equal(app.requests.filter(req => req.method === 'POST').length, 1);
+});
+
 test('default omits language, explicit auto stays explicit and unsupported languages never retry on a cloud channel',async () => {
   const app = studio();
   await select(app);
