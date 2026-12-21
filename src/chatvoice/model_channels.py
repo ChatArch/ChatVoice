@@ -22,8 +22,20 @@ CAPABILITIES: tuple[tuple[str, str], ...] = (
     ("realtime", "实时对话"),
     ("voice-clone", "声音克隆"),
 )
-HEALTH_STATES = ("available", "failed", "unverified", "unconfigured", "unintegrated")
+HEALTH_STATES = ("available", "connected", "idle", "failed", "unverified", "unconfigured", "unintegrated")
 LONG_FAILURES = {"entitlement", "authentication", "quota"}
+
+
+def provider_failure(description: str, status: int | None = None) -> str:
+    """Collapse vendor errors to safe categories. Never retain or return the body."""
+    lowered = description[:4096].lower()
+    if any(code in lowered for code in ("invalidsubscription", "accessdenied.unpurchased", "access to model denied")):
+        return "entitlement"
+    if status in {401, 403} or "invalidapikey" in lowered:
+        return "authentication"
+    if status == 402 or "quotaexceeded" in lowered or "insufficient_quota" in lowered:
+        return "quota"
+    return f"http-{status}" if isinstance(status, int) else "request"
 
 
 class HealthBook:
@@ -49,6 +61,17 @@ class HealthBook:
         with self._lock:
             record = self._records.setdefault(channel_id, {})
             record.update(state="failed", reason=str(reason or "error")[:40], checked_at=now, expires_at=now + ttl)
+
+    def record_check(self, channel_id: str, state: str) -> None:
+        """An open session, silence or readiness check cannot certify inference."""
+        if state not in {"connected", "idle"}:
+            raise ValueError("invalid check state")
+        now = self.clock()
+        with self._lock:
+            record = self._records.setdefault(channel_id, {})
+            if state == "connected" and record.get("state") == "available" and now < record["expires_at"]:
+                return  # Do not refresh a real success with a weaker check.
+            record.update(state=state, reason=None, checked_at=now, expires_at=now + self.fail_ttl)
 
     def view(self, channel_id: str) -> dict[str, Any]:
         with self._lock:

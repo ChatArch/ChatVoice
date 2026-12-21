@@ -84,6 +84,7 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | `CHATVOICE_ASR_PLAN_RESOURCE_ID` | `volc.seedasr.sauc.duration` | Agent Plan 资源标识，与模型名分离 |
 | `CHATVOICE_ASR_PLAN_USER_AUDIO_ALLOWED` | `0` | 确认当前套餐有效、已开启 ASR 套餐抵扣、允许此服务处理用户音频且未开启超额后付费后，才设为 `1` |
 | `CHATVOICE_ASR_API_URL` | 空 | `api-server` 的完整转写地址 |
+| `CHATVOICE_ASR_API_ENGINE` | 空 | 自托管 Qwen3-ASR 使用 `qwen3-asr` 和 `http://127.0.0.1:<port>/asr`。检测只读取同端口的 `GET /healthz`，响应需含布尔值 `ready`。其他 HTTP 服务留空 |
 | `CHATVOICE_ASR_API_KEY` | 空 | 可选 Bearer 密钥，敏感；按 ASR 服务要求配置 |
 | `CHATVOICE_ASR_PREWARM` | `1` | 启动时预热选中的本地 FunASR 渠道。`0` 表示按需加载。预热失败时网页仍可启动 |
 | `CHATVOICE_FUNASR_ALLOW_SUBPROCESS_WORKER` | `0` | 调试兼容开关；允许短命子进程反复加载模型，不建议生产启用 |
@@ -95,6 +96,12 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 公开 `GET /api/asr/health` 只读缓存与配置；登录、带 CSRF 且许可开关已启用的 `POST /api/asr/health/probe` 有每账号限频和 8 秒截止时间，会发送合成静音。有效终止推理回执只证明功能/权益，不能证明真实语音识别质量；真实识别成功才会标记语音已验证。状态区分未知、健康、不可用与过期。生产使用前还需单独确认个人套餐在多用户服务中的供应商许可。
 
 ## 系统语音合成 {#tts}
+
+分轮对话可用 `CHATVOICE_TURN_CHAT_ENABLED=1` 开启，默认关闭。该功能需要登录和 `crs-responses` 纪要渠道。将自动识别配置为本机 Qwen3-ASR 或 FunASR，关闭外部识别。分轮对话拒绝向其他识别渠道发送语音。文字回答使用已配置的 CRS 模型，每个账号一次一个请求，每分钟最多 10 次。
+
+可选的 `CHATVOICE_KOKORO_PYTHON` 指向独立运行环境中 `venv/bin/python` 的绝对路径。设置后，网页和未指定渠道的 `POST /api/tts` 默认选本地 `tts-kokoro`，失败时不会把文字转发到云端。显式选择其他渠道仍按原渠道处理。留空沿用原有合成配置。该项不改变 `/v1/audio/speech` 的模型选择。
+
+运行环境需要 `kokoro-onnx`、`onnxruntime`、带中文支持的 `misaki` 和支持 MP3 的 `soundfile`。在与 `venv/` 同级的 `models/kokoro-1.1-zh/` 中放置 `kokoro-v1.1-zh.onnx`、`voices-v1.1-zh.bin`、`config.json`。服务不会自动下载模型。六种中文预设音色支持 WAV 与 MP3，单次最多 80 字。每个 Web 进程同时仅运行一个合成子进程，使用两个 CPU 推理线程，50 秒超时。子进程通过管道读写正文和音频，生成结束后退出。未勾选保存时，合成结果不会写入作品库。
 
 | 字段 | 用途 |
 | --- | --- |
@@ -136,8 +143,12 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 | `CHATVOICE_OPENAI_API_KEY` | 原有系统 TTS / 实时语音密钥，敏感，要求 `sk-sp` |
 | `CHATVOICE_OPENAI_API_MODEL` | 未配置独立文本接口时的旧默认文本模型，默认 `qwen3.7-plus` |
 | `CHATVOICE_MEETING_NOTES_PROVIDER` | 旧纪要后端选择，默认 `token-plan-chat-completions` |
-| `CHATVOICE_MEETING_NOTES_CRS_PROFILE` | 旧纪要后端的外部配置引用 |
+| `CHATVOICE_MEETING_TITLE_PROVIDER` | 标题后端选择，默认 `token-plan-chat-completions` |
+| `CHATVOICE_MEETING_NOTES_CRS_PROFILE` | 仅显式选择 CRS 的用途读取此 ChatEnv OpenAI 配置 |
 | `CHATVOICE_MEETING_NOTES_CRS_API_BASE` | 旧纪要后端的显式地址覆盖 |
 | `CHATVOICE_MEETING_NOTES_CRS_API_KEY` | 旧纪要后端的显式密钥覆盖，敏感 |
+| `CHATVOICE_MEETING_NOTES_CRS_DIRECT_MSS` | 留空时沿用系统代理策略。若路径 MTU 导致大请求失败，且允许直连，可填 536–1460 字节。仅对受信任的 CRS 主机 HTTPS 443 直连生效，保留证书与主机名校验 |
+
+已有 CRS 的部署可分别将纪要和标题的 `PROVIDER` 设为 `crs-responses` 或 `crs-chat-completions`。两者共用受信任的 HTTPS 入口和 CRS 凭据，模型可通过各自的 `MODEL` 指定。纪要、改写和待办共用纪要设置。标题需单独选择 CRS。
 
 显式独立文本配置优先，配置不完整时返回错误，不借用这些兼容字段。套餐额度、接口协议与账户权限是不同概念；不要用更换按量入口来掩盖套餐耗尽。

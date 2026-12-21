@@ -15,6 +15,8 @@ from urllib.parse import urlsplit
 import urllib.error
 import urllib.request
 
+from chatvoice.model_channels import provider_failure
+
 
 class TextConfigurationError(ValueError):
     """Independent text configuration is incomplete or unsafe (HTTP 503)."""
@@ -23,9 +25,22 @@ class TextConfigurationError(ValueError):
 class TextRequestError(RuntimeError):
     """Upstream text request failed; message is safe for public responses."""
 
-    def __init__(self, message: str, *, status: int | None = None):
+    def __init__(self, message: str, *, status: int | None = None, reason: str | None = None):
         super().__init__(message)
         self.status = status  # upstream HTTP status when known, for channel health only
+        self.reason = reason or provider_failure("", status)
+
+
+def _http_failure(error: urllib.error.HTTPError) -> TextRequestError:
+    try:
+        with error:
+            description = error.read(4096).decode("utf-8", "replace")
+    except Exception:
+        description = ""
+    reason = provider_failure(description, error.code)
+    message = ("模型套餐未开通或已到期，请检查订阅。" if reason == "entitlement"
+               else "Text service request failed or returned an invalid response")
+    return TextRequestError(message, status=error.code, reason=reason)
 
 
 @dataclass(frozen=True)
@@ -134,7 +149,7 @@ def complete_text(settings: TextSettings, messages: list[dict[str, str]], *, tim
     except TextRequestError:
         raise
     except urllib.error.HTTPError as exc:
-        raise TextRequestError('Text service request failed or returned an invalid response', status=exc.code) from None
+        raise _http_failure(exc) from None
     except Exception:
         raise TextRequestError('Text service request failed or returned an invalid response') from None
 
@@ -288,6 +303,8 @@ def stream_text(
             raise TextRequestError('Text service returned empty or incomplete content')
     except TextRequestError:
         raise
+    except urllib.error.HTTPError as exc:
+        raise _http_failure(exc) from None
     except Exception:
         raise TextRequestError('Text service stream failed or returned an invalid response') from None
     finally:

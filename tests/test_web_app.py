@@ -413,10 +413,11 @@ def test_meeting_notes_can_use_crs_chat_completions_profile_without_reusing_toke
                 json.dumps({"choices": [{"delta": {"content": "稳定"}}]}).encode("utf-8"),
                 json.dumps({"choices": [{"delta": {"content": "纪要"}}]}).encode("utf-8"),
                 json.dumps({"usage": {"output_tokens": 2}, "choices": [{"delta": {}}]}).encode("utf-8"),
+                b"[DONE]",
             ]
             return _FakeSseResponse(events)
 
-        monkeypatch.setattr(legacy_app.urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(legacy_app, "_open_crs_request", fake_urlopen)
         result = legacy_app._meeting_notes_blocking(legacy_app.MeetingNotesRequest(transcript="会议讨论稳定模型", instruction="输出纪要"))
 
         assert result["provider"] == "crs-chat-completions"
@@ -492,9 +493,10 @@ def test_meeting_notes_revision_stream_can_use_crs_chat_completions(monkeypatch,
             return _FakeSseResponse([
                 json.dumps({"choices": [{"delta": {"content": "新纪要"}}]}).encode("utf-8"),
                 json.dumps({"usage": {"output_tokens": 3}, "choices": [{"delta": {}}]}).encode("utf-8"),
+                b"[DONE]",
             ])
 
-        monkeypatch.setattr(legacy_app.urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(legacy_app, "_open_crs_request", fake_urlopen)
         events = "".join(
             legacy_app._meeting_notes_revision_stream(
                 legacy_app.MeetingNotesReviseRequest(transcript="会议", current_summary="旧纪要", instruction="润色")

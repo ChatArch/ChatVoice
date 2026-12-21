@@ -24,7 +24,7 @@ ChatVoice is the ChatArch Python package behind the Speakr recording and meeting
 Python 3.10+ is required. Use a dedicated virtual environment.
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.4"
+python -m pip install "ChatVoice[web]==0.6.5"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
@@ -45,7 +45,9 @@ The second command previews locally. Add `--submit` to generate audio, which can
 
 ## Capabilities
 
-Use **Settings → speech recognition backend** to compare local FunASR, Volcengine Agent Plan and experimental Doubao web ASR in the same recorder/import workflow. Auto skips disabled devices and tries Volcengine Plan, a configured HTTP ASR API, FunASR GPU, then FunASR CPU; only channel failures trigger fallback, never bad input. Doubao remains manual-only, needs no account API key, sends audio to Doubao and relies on an unofficial protocol that may change. See the [web guide](docs/web-guide.en.md). This is available in a subsequent release containing this change.
+Choose a recognition channel on the recording page. Use **Check channels** to see recent results or sign in to run individual checks. Automatic selection tries enabled providers in order, starting with Volcengine Plan, followed by the HTTP ASR service, FunASR GPU and FunASR CPU. A self-hosted Qwen3-ASR service can process short utterances with CPU as a fallback. Selecting experimental Doubao web sends audio to Doubao in short windows over an unofficial protocol. See the [web guide](docs/web-guide.en.md).
+
+**End** releases the microphone immediately. Switch views while the last segment is confirmed or queue a new meeting after saving. If the connection closes early, the recorder keeps the text on screen and flags the unconfirmed tail. Failed saves can be retried.
 
 - Meeting recording, live transcription, pause/resume, titles, tags and history. Audio is discarded by default; account users may explicitly retain recordings for owner-protected playback and download.
 - A blank meeting has exactly two routes: recognition-only discards source audio with no replay; signed-in users may choose recording + recognition to retain and replay this meeting. First start locks the route permanently. Import requires login, always retains the source for replay, and supports files up to 128 MiB (over 12 MiB uses sequential 30-second ASR windows).

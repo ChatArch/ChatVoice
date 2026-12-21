@@ -25,14 +25,14 @@ Account and guest data do not automatically migrate between modes. Sending audio
 
 ## Record and transcribe {#recording}
 
-1. Before recording, select Auto or a fixed channel in **Recording & transcription → Recognition channel**. A browser without a saved preference uses the server’s initial selection. If the previous channel was disabled, confirm the suggested channel or choose another before recording or importing. The page shows the actual route and any fallback reason. **Settings → Speech recognition** links to the selector and the health check. Testing Volcengine requires sign-in and a manual click. Refreshing only reads status.
+1. Select **Auto** or a fixed channel in **Recording & transcription → Recognition channel**. A new browser uses the server default. If a saved channel is disabled, confirm the suggested choice or choose another before recording or importing. **Check channels** opens model status and failure details.
 2. A blank meeting defaults to **transcript-only**, discarding source audio without replay. Signed-in users may switch **Keep recording** (保留录音：开/关) on and off freely before start; when on, this meeting's audio is retained for replay. Starting a capture (or importing) locks the mode and the button shows "locked". Guests are recognition-only. Grant microphone access over HTTPS remotely.
 3. Pause and let the current recognition window commit; resuming continues the same meeting.
 4. Starting locks the mode permanently for this meeting. Finish and wait for the last recognition result; in recording-and-transcription, also wait for the audio-save confirmation before replay/download.
 
-You can select Volcengine recognition, experimental Doubao web, and any local GPU or CPU enabled by the server. **Recognition API** requires the administrator to configure the HTTP ASR endpoint. Channel selection stays locked for the duration of a recording or import. The preference is saved only in this browser.
+The selector lists enabled channels and stays locked during recording and import. Self-hosted Qwen3-ASR looks for pauses in windows of about 3–7 seconds and automatically submits uninterrupted speech. Display time includes model loading, inference and network latency. FunASR CPU is primarily for debugging and fallback.
 
-Doubao needs no account API key, but sends audio to Doubao's servers. It uses a normal web visitor and an unofficial speech protocol that may change or become unavailable; it does not guarantee low latency, long-term stability, timestamps or diarization. Recording audio is sent once per commit window, with explicit final-result and session-completion checks rather than cumulative replay. Merely opening Settings never probes Doubao or sends audio. Availability is established by the actual recognition request.
+**Doubao web (experimental)** requires manual selection. Audio goes to Doubao through its web visitor protocol without an API key. That protocol can change. Speech is submitted automatically in windows of about 3–6 seconds. Keep speaking without pressing Pause. Some results arrive only when a window closes. Each window is sent once and the server confirms its final transcript. Opening Settings sends no audio.
 
 Auto tries authorized Volcengine recognition, configured Recognition API, enabled local FunASR GPU and enabled local FunASR CPU in order. It skips disabled devices and excludes Doubao web. External channels receive audio and may incur charges. A channel-level failure (missing configuration, authentication, quota, network, model that cannot load) skips that channel for a while; a bad audio file never triggers a channel switch. Before cloud text has been shown, Auto may recover bounded unconfirmed audio through the next channel in that order. If cloud text has already been shown, an interruption keeps that text and instructs you to create a new meeting to continue; confirmed audio is never replayed. A fixed channel displays its failure reason and does not fall back to Auto or another channel. Before Agent Plan use, an administrator must confirm active entitlement, disabled paid overage and provider permission for multi-user service use.
 
@@ -42,9 +42,13 @@ The mode cannot switch after starting or finishing. Recognition-only cannot gain
 
 ## Model channels {#channels}
 
-**Settings → Model channels** lists every model integration: speech recognition, speech synthesis, notes, titles, realtime conversation and voice cloning. Each row shows the kind (API / local), provider and model, health, whether it takes part in automatic routing ("auto #N" or "manual only") and whether it is in effect.
+Choose **Check channels** on the recording page or open **Settings → Model channels**. The list covers recognition, synthesis, notes, titles, realtime conversation and cloning. Sign in to check each configured channel once per minute per account. External checks require confirmation and may use credits or incur charges. Checks use fixed test inputs and never read the microphone, recordings or meeting history.
 
-For most channels, **available** means a call succeeded in the last 5 minutes. **Failed** shows the last failure reason, **unconfigured** means settings are missing, and **unverified** indicates no recent success. Volcengine recognition also supports a manual silence probe. Verify transcription quality separately with real speech. The list contains no secrets. See [`GET /api/channels`](api-access.md#audio).
+- **Available** means a call succeeded within the last five minutes. Synthesis checks validate test audio. Notes and title checks generate text from short fixed prompts.
+- **Connected** means that a silence check, session configuration or readiness check succeeded. Verify performance with actual speech. Self-hosted Qwen3-ASR and cloning readiness checks leave GPU models stopped. Only administrators can check the cloning workbench itself.
+- **Not ready** indicates a model that is still unavailable. **Failed** includes a reason. **Unverified** means no recent result. Unconfigured or unintegrated channels cannot be checked.
+
+See [audio processing endpoints](api-access.md#audio).
 
 ## Import existing audio {#audio-import}
 
@@ -105,6 +109,8 @@ The voice library plays installed sample clips. **By source** lets you select an
 The audio is not in the repository or the wheel. Deployment copies the release into `data/voice-library/` under the data root (each clip SHA256-checked); the page reads it through read-only routes with Range support.
 
 ## Realtime conversation {#realtime}
+
+When enabled, signed-in users can select **Turn-based chat** in the model menu. Speak and pause for about 1.2 seconds, or click **Submit turn**. Each recording lasts up to 30 seconds. The site transcribes speech locally and sends up to seven recent messages to CRS, each limited to 500 characters. The account saves text only. The microphone closes before playback. The browser reads the answer with a local Chinese voice when available and otherwise displays text. Click **Continue speaking** to reopen the microphone or **End** to stop the conversation.
 
 Choose an allowed model and voice, then start the conversation. Saved text can be reviewed and exported. The current realtime proxy targets Qwen audio interfaces, not arbitrary text models.
 

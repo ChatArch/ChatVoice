@@ -141,7 +141,7 @@ def test_title_refresh_quick_new_and_reset_confirmation_are_exposed():
     assert "resetSession(" in reset_body
 
     assert "refresh-title').addEventListener('click', refreshMeetingTitle" in source
-    assert "quick-new-meeting').addEventListener('click', () => createNewMeeting()" in source
+    assert "quick-new-meeting').addEventListener('click', () => afterRecording(() => createNewMeeting(), true)" in source
     assert "reset-recording').addEventListener('click', requestResetSession" in source
 
 
@@ -179,7 +179,7 @@ def test_destructive_meeting_actions_interrupt_active_recording_resources_first(
     assert "请先结束当前录音" not in create_body
     assert active_guard in create_body
     assert "interruptActiveRecording({ reason: 'new-meeting'" in create_body
-    assert create_body.index("interruptActiveRecording({ reason: 'new-meeting'") < create_body.index("if (activeMeetingId && !showingDemo) await saveActiveMeeting()")
+    assert create_body.index("interruptActiveRecording({ reason: 'new-meeting'") < create_body.index("if (activeMeetingId && !showingDemo && await saveActiveMeeting()")
 
     delete_body = _function_body(source, "deleteMeetingRecord")
     assert active_guard in delete_body

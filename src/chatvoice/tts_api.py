@@ -20,6 +20,8 @@ import urllib.error
 import urllib.request
 import wave
 
+from chatvoice.model_channels import provider_failure
+
 
 FIELDS = ('API_TYPE', 'API_BASE', 'API_KEY', 'MODEL', 'RESOURCE_ID', 'VOICES')
 MAX_RESPONSE_BYTES = 24 * 1024 * 1024
@@ -38,6 +40,10 @@ class TTSConfigurationError(ValueError):
 
 class TTSRequestError(RuntimeError):
     """Safe upstream failure (HTTP 502)."""
+
+    def __init__(self, message: str, *, reason: str = "request"):
+        super().__init__(message)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -368,7 +374,7 @@ def synthesize(settings: TTSSettings, text: str, *, voice: str | None = None, fo
                         if len(audio) > MAX_AUDIO_BYTES:
                             raise TTSRequestError(REQUEST_ERROR)
                     else:
-                        raise TTSRequestError(REQUEST_ERROR)
+                        raise TTSRequestError(REQUEST_ERROR, reason=provider_failure(str(event.get("message", ""))))
                 if not terminal:
                     raise TTSRequestError(REQUEST_ERROR)
             else:
@@ -391,7 +397,9 @@ def synthesize(settings: TTSSettings, text: str, *, voice: str | None = None, fo
                 'request_id': None, 'sha256_12': hashlib.sha256(audio).hexdigest()[:12]}
     except urllib.error.HTTPError as error:
         error.close()
-        raise TTSRequestError(REQUEST_ERROR) from None
+        raise TTSRequestError(REQUEST_ERROR, reason=provider_failure("", error.code)) from None
+    except TTSRequestError:
+        raise
     except Exception:
         raise TTSRequestError(REQUEST_ERROR) from None
 

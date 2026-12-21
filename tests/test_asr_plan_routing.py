@@ -334,7 +334,8 @@ def test_upload_auto_falls_back_only_before_plan_text(audio_app, monkeypatch):
         audio_app.transcribe_audio_bytes("volcengine-plan", b"RIFFfake", "test.wav")
 
 
-def test_live_plan_failure_recovers_only_unconfirmed_audio(audio_app, monkeypatch):
+@pytest.mark.parametrize("finish_pending", [False, True])
+def test_live_plan_failure_recovers_only_unconfirmed_audio(audio_app, monkeypatch, finish_pending):
     import asyncio
     import base64
     import io
@@ -374,10 +375,15 @@ def test_live_plan_failure_recovers_only_unconfirmed_audio(audio_app, monkeypatc
     monkeypatch.setattr(audio_app, "_send_asr_stream_result", local_result)
     client = Client()
     sample = b"\1\0" * 80
+    finish = {"text": json.dumps({"type": "asr.stream.finish"})}
     async def flow():
         await client.messages.put({"text": json.dumps({"type": "asr.stream.append", "audio": base64.b64encode(sample).decode()})})
+        if finish_pending:
+            await client.messages.put(finish)
         local_session = await audio_app._run_plan_stream(client, audio_app.AsrStreamSession(channel="volcengine-plan"), "auto")
         assert local_session.channel == "funasr-gpu"
+        if finish_pending:
+            assert (local_session.pending_message or client.messages.get_nowait()) == finish
     asyncio.run(asyncio.wait_for(flow(), 4))
     assert sent == [sample]
     assert recovered == [sample]
