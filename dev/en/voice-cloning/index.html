@@ -1540,7 +1540,7 @@
 
 
 <h1 id="voice-cloning">Voice Cloning<a class="headerlink" href="#voice-cloning" title="Permanent link">&para;</a></h1>
-<p>Any invited user can sign in and generate a WAV in <strong>Speech synthesis</strong>. ChatVoice sends the reference and transcript to self-hosted Qwen3-TTS for that request without enrolling a voice. The <strong>Voice cloning</strong> workbench and its private samples remain restricted to administrators. For reuse under a stable ID in other applications, see <a href="../speech-api/">Speech API and saved voices</a>.</p>
+<p>Any invited user can sign in and generate a WAV in <strong>Speech synthesis</strong>. One-shot cloning sends the authorized reference and transcript to self-hosted Qwen3-TTS for that request only. To reuse a voice, register it in <strong>My Voices</strong>. The web app and <a href="../speech-api/">Speech API</a> share its stable ID. The <strong>Voice cloning</strong> workbench and its private samples remain restricted to administrators.</p>
 <h2 id="generate-speech">Generate speech<a class="headerlink" href="#generate-speech" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Open <strong>Speech synthesis → Audio channel</strong> and select <strong>一次性声音克隆 · Qwen3-TTS</strong>.</li>
@@ -1577,6 +1577,10 @@
 <tr>
 <td><code>text</code></td>
 <td>New speech, 1–1000 characters at the API</td>
+</tr>
+<tr>
+<td><code>language</code></td>
+<td>Optional. Use <code>ja</code> for Japanese or <code>auto</code> for language detection. Omit for the backend default. See <a href="../speech-api/">Speech API</a> for all codes</td>
 </tr>
 <tr>
 <td><code>consent</code></td>
