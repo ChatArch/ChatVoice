@@ -1,3 +1,4 @@
+import base64
 import http.client
 import json
 from contextlib import nullcontext
@@ -59,6 +60,39 @@ def test_voice_list(service):
     assert result.exit_code == 0
     assert service.calls == [("GET", "/v1/voices", None)]
     assert json.loads(result.output)["data"][0]["id"] == "example"
+
+
+def test_register_and_delete_require_explicit_submission_and_consent(tmp_path, service):
+    from test_speech_service import wav
+
+    path = tmp_path / "private.wav"
+    path.write_bytes(wav())
+    args = ["register", "--name", "private", "--reference", str(path), "--prompt-text", "transcript"]
+    assert run(*args, "--submit").exit_code != 0
+    assert run(*args, "--consent").exit_code == 0
+    assert not service.calls
+    key = "usr-" + "b" * 32
+    service.status = 201
+    service.headers = {"Content-Type": "application/json"}
+    service.body = json.dumps({"id": key, "name": "private", "kind": "custom"}).encode()
+    result = run(*args, "--submit", "--consent")
+    assert result.exit_code == 0 and json.loads(result.output)["id"] == key
+    assert "private" not in result.output and "transcript" not in result.output
+    assert service.calls == [("POST", "/v1/voices", {"name": "private", "prompt_text": "transcript",
+                             "reference_audio_base64": base64.b64encode(wav()).decode(), "consent": True})]
+    assert run("delete", key).exit_code == 0 and len(service.calls) == 1
+    service.status = 200
+    service.body = json.dumps({"id": key, "deleted": True}).encode()
+    assert run("delete", key, "--submit").exit_code == 0
+    assert service.calls[-1] == ("DELETE", "/v1/voices/" + key, None)
+
+
+def test_speech_language_flag_is_validated_and_forwarded(tmp_path, service):
+    args = ["gen", "こんにちは", "--voice", "demo", "--out", str(tmp_path / "ja.wav"), "--submit", "--language"]
+    assert run(*args, "invalid").exit_code != 0 and not service.calls
+    result = run(*args, "ja")
+    assert result.exit_code == 0 and json.loads(result.output)["language"] == "ja"
+    assert service.calls[0][2]["language"] == "ja"
 
 
 @pytest.mark.parametrize("fmt", ["wav", "mp3"])

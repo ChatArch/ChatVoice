@@ -33,4 +33,25 @@ def test_speech_tree_and_brief():
     for flag in ("--tree", "--tree-brief"):
         tree = CliRunner().invoke(main, [flag]).output
         assert "── speech " in tree and "── voices " in tree and "── gen " in tree
-        assert ("--submit" in tree) == (flag == "--tree")
+        assert "── register " in tree and "── delete " in tree
+        for option in ("--submit", "--language", "--reference", "--prompt-text", "--consent"):
+            assert (option in tree) == (flag == "--tree")
+
+
+def test_offline_enrollment_and_deletion_are_opt_in(tmp_path, monkeypatch):
+    from test_speech_service import wav
+
+    monkeypatch.delenv("VOICE_API_TOKEN", raising=False)
+    path = tmp_path / "reference.wav"
+    path.write_bytes(wav())
+    args = ["speech", "register", "--name", "private", "--reference", str(path), "--prompt-text", "-", "--json"]
+    output = CliRunner().invoke(main, args, input="sensitive words")
+    assert output.exit_code == 0 and not json.loads(output.output)["submitted"]
+    assert "sensitive" not in output.output and "private" not in output.output
+    for extras in (["--submit"], ["--submit", "--consent"]):
+        assert CliRunner().invoke(main, args + extras, input="text").exit_code != 0
+    path.write_bytes(wav(silent=True))
+    assert CliRunner().invoke(main, args, input="text").exit_code != 0
+    preview = CliRunner().invoke(main, ["speech", "delete", "usr-" + "a" * 32, "--json"])
+    assert preview.exit_code == 0 and not json.loads(preview.output)["submitted"]
+    assert CliRunner().invoke(main, ["speech", "delete", "rex-qr-07"]).exit_code != 0

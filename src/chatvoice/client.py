@@ -194,7 +194,7 @@ def speech_origin(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}"
 
 
-def _speech_request(url: str, token: str, timeout: float, *, payload: dict | None = None):
+def _speech_request(url: str, token: str, timeout: float, method: str, path: str, *, payload: dict | None = None):
     """One authenticated request. A redirect or failure never replays a paid POST."""
     import http.client
     import math
@@ -210,16 +210,16 @@ def _speech_request(url: str, token: str, timeout: float, *, payload: dict | Non
     limit = 1024 * 1024
     if payload is not None:
         body = json.dumps(payload, ensure_ascii=False).encode()
-        headers.update({"Content-Type": "application/json", "Accept": "audio/wav, audio/mpeg"})
+        headers["Content-Type"] = "application/json"
+    if path == "/v1/audio/speech":
+        headers["Accept"] = "audio/wav, audio/mpeg"
         limit = 16 * 1024 * 1024
+    expected_status = 201 if (method, path) == ("POST", "/v1/voices") else 200
     conn = connection(parts.hostname, parts.port, timeout=timeout)
     try:
-        if body is None:
-            conn.request("GET", "/v1/voices", headers=headers)
-        else:
-            conn.request("POST", "/v1/audio/speech", body=body, headers=headers)
+        conn.request(method, path, body=body, headers=headers)
         with conn.getresponse() as response:
-            if response.status != 200:
+            if response.status != expected_status:
                 raise ChatVoiceApiError("Speech request rejected. Check the origin, token scopes and model.",
                                         status_code=response.status)
             raw = response.read(limit + 1)
@@ -241,7 +241,7 @@ def _speech_request(url: str, token: str, timeout: float, *, payload: dict | Non
 
 
 def list_remote_voices(base_url: str, token: str, *, timeout: float = 10.0) -> dict:
-    mime, raw, _ = _speech_request(base_url, token, timeout)
+    mime, raw, _ = _speech_request(base_url, token, timeout, "GET", "/v1/voices")
     try:
         result = json.loads(raw)
     except (ValueError, RecursionError):
@@ -254,9 +254,43 @@ def list_remote_voices(base_url: str, token: str, *, timeout: float = 10.0) -> d
     return {"object": "list", "data": rows}
 
 
+def _voice_result(mime: str, raw: bytes, token: str, *, deleted_id: str | None = None) -> dict:
+    from chatvoice.speech_service import CUSTOM_ID
+
+    try:
+        result = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise ChatVoiceApiError("Invalid voice response") from None
+    key = result.get("id") if isinstance(result, dict) else None
+    if mime != "application/json" or not isinstance(key, str) or not CUSTOM_ID.fullmatch(key) or token in key:
+        raise ChatVoiceApiError("Invalid voice response")
+    if deleted_id is not None:
+        if key != deleted_id or result.get("deleted") is not True:
+            raise ChatVoiceApiError("Voice deletion could not be verified")
+        return {"id": key, "deleted": True}
+    return {"id": key}
+
+
+def register_remote_voice(base_url: str, token: str, payload: dict, *, timeout: float = 30.0) -> dict:
+    """Register an authorized reference once. Only return the stable voice ID."""
+    if payload.get("consent") is not True:
+        raise ChatVoiceApiError("Explicit consent is required")
+    mime, raw, _ = _speech_request(base_url, token, timeout, "POST", "/v1/voices", payload=payload)
+    return _voice_result(mime, raw, token)
+
+
+def delete_remote_voice(base_url: str, token: str, voice_id: str, *, timeout: float = 10.0) -> dict:
+    from chatvoice.speech_service import CUSTOM_ID
+
+    if not isinstance(voice_id, str) or not CUSTOM_ID.fullmatch(voice_id):
+        raise ChatVoiceApiError("Invalid personal voice ID")
+    mime, raw, _ = _speech_request(base_url, token, timeout, "DELETE", "/v1/voices/" + voice_id)
+    return _voice_result(mime, raw, token, deleted_id=voice_id)
+
+
 def generate_remote_speech(base_url: str, token: str, payload: dict, *, timeout: float = 180.0) -> tuple[bytes, dict]:
     """Submit a single synthesis request and return validated audio and selected headers."""
-    mime, raw, metadata = _speech_request(base_url, token, timeout, payload=payload)
+    mime, raw, metadata = _speech_request(base_url, token, timeout, "POST", "/v1/audio/speech", payload=payload)
     if payload["response_format"] == "wav":
         valid = mime == "audio/wav" and raw.startswith(b"RIFF") and raw[8:12] == b"WAVE"
     else:
@@ -270,6 +304,8 @@ __all__ = [
     "speech_origin",
     "generate_remote_speech",
     "list_remote_voices",
+    "register_remote_voice",
+    "delete_remote_voice",
     "ChatVoiceApiError",
     "ChatVoiceClient",
     "create_remote_token",
