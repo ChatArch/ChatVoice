@@ -26,7 +26,7 @@ export CHATVOICE_ASR_PREWARM=0
 ## 安装和预检
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.6"
+python -m pip install "ChatVoice[web]==0.6.7"
 chatvoice paths --json
 chatvoice doctor --json
 chatvoice service plan --ensure-dirs --json

@@ -89,3 +89,14 @@ def test_deleted_conversation_rejects_late_conditional_put(flows_app):
             assert (await client.get("/api/conversations")).json()["conversations"] == []
 
     asyncio.run(scenario())
+
+
+def test_mobile_voice_controller():
+    import subprocess
+    from pathlib import Path
+
+    result = subprocess.run(
+        ["node", "--test-reporter=tap", str(Path(__file__).with_name("nonbrowser_mobile_voice.cjs"))],
+        capture_output=True, text=True, timeout=20,
+    )
+    assert result.returncode == 0 and "# pass 8" in result.stdout.splitlines(), result.stdout + result.stderr

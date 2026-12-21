@@ -765,6 +765,8 @@ const cases = {
     await firstSocket.open();
     assert.equal(app.run('recorderState'), 'error');
     assert.equal(uploads, 0);
+    assert.ok(app.tracks.every(track => track.stopped));
+    assert.ok(app.graphs.every(graph => graph.closed));
     await app.element('record-toggle').click();
     assert.equal(app.sockets.length, 2, 'pre-audio device start failure must permit same-meeting retry');
     assert.equal(app.run('activeMeetingId'), meetingId);
@@ -777,8 +779,9 @@ const cases = {
     assert.equal(app.recorders[0].state, 'inactive');
     assert.equal(app.recorders[0].ondataavailable, null);
     assert.ok(firstSocket.closed);
-    assert.ok(app.tracks.every(track => track.stopped));
-    assert.ok(app.graphs.every(graph => graph.closed));
+    assert.equal(app.tracks.length,2,'retry requests its own track on the user gesture');
+    assert.ok(app.tracks[0].stopped && !app.tracks[1].stopped);
+    assert.ok(app.graphs[0].closed && !app.graphs[1].closed);
     assert.equal(app.run('timerId'), null);
     const retrySocket = app.sockets[1];
     await retrySocket.open();

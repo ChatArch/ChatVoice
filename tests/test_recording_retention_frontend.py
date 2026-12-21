@@ -69,8 +69,8 @@ def test_no_save_path_has_no_media_recorder_buffer_and_active_mode_is_locked():
     assert "请先登录" in set_body
 
     start_body = _function_body(source, "startRecordingSession")
-    assert start_body.index("/capture/start") < start_body.index("new WebSocket")
-    assert start_body.index("/capture/resume") < start_body.index("new WebSocket")
+    assert start_body.index("/capture/start") < start_body.index("openAsrTransport(")
+    assert start_body.index("/capture/resume") < start_body.index("openAsrTransport(")
     assert "expected_generation" in start_body and "expected_updated_at" in start_body
 
 

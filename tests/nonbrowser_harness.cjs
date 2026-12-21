@@ -183,6 +183,7 @@ function harness(mutation) {
     async settle(predicate) { for (let turn = 0; turn < 100; turn++) { if (predicate()) return; await new Promise(resolve => setImmediate(resolve)); } assert.fail('async barrier not reached'); },
   };
   vm.runInContext(fs.readFileSync(path.join(root, 'transcript-state.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'mobile-audio.js'), 'utf8'), context);
   let script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
   const bootstrap = script.lastIndexOf('\n    updateTtsCount();');
   assert.ok(bootstrap > 0);

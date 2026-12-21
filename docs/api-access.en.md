@@ -158,6 +158,7 @@ The response contains complete `content`, short `reply`, and `model`. Summary/cu
 | `GET /api/voice-library/audio/{path}` | Read-only listening clips (only files listed in the manifest), Range supported; `?download=1` downloads as an attachment |
 | `GET /api/asr/channels` | Available recognition channels |
 | `POST /api/asr` | Multipart `file`, optional `channel`/`correct`; returns `raw_text`, `corrected_text`, `channel`, `meta` |
+| `POST /api/asr/segment` | Guests and signed-in users can submit short HTTPS segments. Returns `text`, the actual `channel` and `fallback_reason` |
 | `WS /ws/asr/stream` | Bounded PCM16 protocol used by the browser, not a generic cloud-ASR protocol |
 | `POST /api/tts` | JSON `text` and optional `channel`, `voice`, `format` (`mp3` or `wav`) and boolean `save` |
 | `GET /api/voice-clone/status` | Configuration and health for `voice-clone-qwen3`. Check channel health separately from `configured` or `ok` |
@@ -167,6 +168,10 @@ The response contains complete `content`, short `reply`, and `model`. Summary/cu
 | `DELETE /api/audio-library/{id}` | Delete a clip using `X-CSRF-Token` |
 | `GET /api/realtime/models` | Model selection list, not entitlement proof |
 | `WS /ws/realtime?model={id}` | Current Qwen realtime proxy |
+
+**Short microphone segments over HTTPS**. Read `stream_policy.http_segments` and `segment_channel` in `GET /api/asr/channels` to check support for the automatic recording route. Send one nonempty segment at a time to `POST /api/asr/segment?channel=auto`. Use `Content-Type: application/octet-stream` with raw 16 kHz mono signed little-endian PCM16 bytes. Omit the WAV header. Each segment may contain up to 8 seconds (256,000 bytes). This endpoint neither stores recordings nor creates meetings.
+
+`auto` uses only the configured self-hosted Qwen3-ASR loopback service and enabled FunASR devices. Set `channel` to `api-server` (that loopback service only), `funasr-gpu` or `funasr-cpu` to pin a recognizer without fallback. The response may contain an empty `text` string. `fallback_reason` is `null` when the selected recognizer succeeds directly. Submit segments in order. Each web process runs up to four concurrent segment inferences. Invalid requests return 400, 413 or 415. An upload timeout returns 408, a busy or unavailable service returns 503, and an inference timeout returns 504.
 
 Read channel IDs and their voices from `GET /api/audio/channels`. With an explicit `channel`, an unknown channel, a non-TTS channel or a `voice` outside that channel returns 400. An unconfigured or unintegrated channel returns 503; there is no silent fallback. Omitting `channel` retains the existing active server TTS configuration and default-voice behavior.
 
