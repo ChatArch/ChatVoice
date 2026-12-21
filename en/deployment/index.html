@@ -1625,7 +1625,7 @@
 </code></pre></div>
 <p>For a separate inference service, choose <code>none</code> and <code>api-server</code> instead, then configure <code>CHATVOICE_ASR_API_URL</code> and any required key in ChatEnv. Keep the ASR worker, clone workbench and TTS engines on separate service lifecycles. Check web availability and each inference path independently.</p>
 <h2 id="install-and-inspect">Install and inspect<a class="headerlink" href="#install-and-inspect" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ChatVoice[web]==0.6.2"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"ChatVoice[web]==0.6.3"</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chatvoice<span class="w"> </span>paths<span class="w"> </span>--json
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>chatvoice<span class="w"> </span>doctor<span class="w"> </span>--json
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>chatvoice<span class="w"> </span>service<span class="w"> </span>plan<span class="w"> </span>--ensure-dirs<span class="w"> </span>--json

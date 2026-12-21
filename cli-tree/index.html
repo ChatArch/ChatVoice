@@ -1315,6 +1315,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#speech" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        speech
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1603,6 +1614,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#speech" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        speech
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1668,7 +1690,8 @@
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── paths [--json]  # 只读解析后的运行目录
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── serve  # 启动网页服务
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── service  # 查看部署计划
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>└── tokens  # 管理远端 API Token
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── speech  # 查询可用音色，预览或提交语音合成
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>└── tokens  # 管理远端 API Token
 </code></pre></div>
 <p>顶层 <a href="../migration/">dump 与 load</a> 迁移账号元数据和业务文本，排除凭据和媒体。<code>load</code> 的 <code>--force</code> 也可写成 <code>--backup-existing</code>。按 <code>load --help</code> 提示，<code>--password-env ACCOUNT ENV</code> 需要账号和环境变量名两个参数。</p>
 <h2 id="accounts"><code>accounts</code><a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h2>
@@ -1707,11 +1730,17 @@
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>└── plan [--host HOST] [--port PORT] [--workers WORKERS] [--ensure-dirs] [--json]  # 展示计划；--ensure-dirs 会创建目录
 </code></pre></div>
 <p><code>service plan</code> 不安装 systemd、不重启服务；只有显式 <code>--ensure-dirs</code> 创建运行目录。</p>
+<h2 id="speech"><code>speech</code><a class="headerlink" href="#speech" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>chatvoice speech
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>├── gen &lt;TEXT&gt; [--voice VOICE] [--model MODEL] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览合成，传入 --submit 后生成。用 - 从标准输入读取正文
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出当前 Token 可访问的音色
+</code></pre></div>
+<p><code>gen</code> 需指定 <code>--voice</code> 和 <code>--out</code>。详见<a href="../speech-api/">语音 API</a>中的 Token 权限、预览和提交示例。</p>
 <h2 id="tokens"><code>tokens</code><a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>chatvoice tokens
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>├── create [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--name NAME] [--expires-days EXPIRES-DAYS] [--scope SCOPES] [--timeout TIMEOUT] [--json]  # 创建 Token；密钥仅展示一次
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>├── list [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 只读 Token 元数据
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>└── revoke &lt;TOKEN-ID&gt; [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 撤销指定 Token
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>chatvoice tokens
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>├── create [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--name NAME] [--expires-days EXPIRES-DAYS] [--scope SCOPES] [--timeout TIMEOUT] [--json]  # 创建 Token；密钥仅展示一次
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>├── list [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 只读 Token 元数据
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>└── revoke &lt;TOKEN-ID&gt; [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 撤销指定 Token
 </code></pre></div>
 <p>这些命令先以账号登录远端服务。创建结果含一次性密钥，不要写入公共日志；撤销立即使该 Token 失效。</p>
 <h2 id="_2">常用路径<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
