@@ -169,7 +169,7 @@ def test_clone_routes_lifecycle(flows_app, monkeypatch, lab, mode, expected):
             files = {"reference_audio": ("private.wav", reference, "audio/wav")}
             data = {"text": "synthetic", "prompt_text": "test words", "consent": "true"}
             if mode in {"save", "full"}:
-                data["save"] = "true"
+                data.update(save="true", language="ja")
             result = await client.post(path, data=data, files=files, headers=csrf)
             assert result.status_code == expected, result.text[:100]
             health = flows_app._CHANNEL_HEALTH.view("voice-clone-qwen3")["state"]
@@ -183,6 +183,7 @@ def test_clone_routes_lifecycle(flows_app, monkeypatch, lab, mode, expected):
             assert action["provider"] == "qwen3-tts-self" and action["model"] == "Qwen3-TTS-12Hz-1.7B-Base"
             assert base64.b64decode(action["audioBase64"]) == reference and action["audioName"] == "reference.wav"
             assert action["promptText"] == data["prompt_text"] and action["text"] == data["text"]
+            assert action.get("language") == data.get("language")
             assert action["consent"] is True and not action["instruction"] and not action["credentials"]
             if expected != 200:
                 assert health == "failed" and "test words" not in result.text

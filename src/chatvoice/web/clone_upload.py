@@ -25,7 +25,7 @@ class _ReferenceForm(MultiPartParser):
         super().on_end()
 
 
-async def read_reference_form(request: Request) -> tuple[str, bytes, str, bool]:
+async def read_reference_form(request: Request) -> tuple[str, bytes, str, bool, str | None]:
     length = request.headers.get("content-length")
     if length is not None:
         if len(length) > 20 or not length.isascii() or not length.isdigit():
@@ -44,7 +44,7 @@ async def read_reference_form(request: Request) -> tuple[str, bytes, str, bool]:
             yield chunk
 
     try:
-        parser = _ReferenceForm(request.headers, bounded_stream(), max_files=1, max_fields=4)
+        parser = _ReferenceForm(request.headers, bounded_stream(), max_files=1, max_fields=5)
         form = await parser.parse()
     except _TooLarge as exc:
         raise HTTPException(413, exc.message) from None
@@ -53,7 +53,7 @@ async def read_reference_form(request: Request) -> tuple[str, bytes, str, bool]:
     try:
         required = {"reference_audio", "text", "prompt_text", "consent"}
         if (not parser.complete or len(form.multi_items()) != len(form) or not required.issubset(form)
-                or set(form) - required - {"save"}):
+                or set(form) - required - {"save", "language"}):
             raise HTTPException(400, "请提供参考音、逐字稿、合成文本和明确授权，不要重复或添加其他字段。")
         if form["consent"] != "true":
             raise HTTPException(400, "请先确认已获得声音本人授权。")
@@ -65,6 +65,6 @@ async def read_reference_form(request: Request) -> tuple[str, bytes, str, bool]:
         audio = await file.read(MAX_REFERENCE_BYTES + 1)
         if len(audio) > MAX_REFERENCE_BYTES:
             raise HTTPException(413, "参考音不能超过 4 MiB。")
-        return form["text"], audio, form["prompt_text"], form.get("save") == "true"
+        return form["text"], audio, form["prompt_text"], form.get("save") == "true", form.get("language")
     finally:
         await form.close()

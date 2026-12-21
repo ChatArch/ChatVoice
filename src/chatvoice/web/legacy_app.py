@@ -2645,7 +2645,7 @@ async def voice_clone_speech(request: Request) -> Response:
     # Share the token API's per-account budget and in-flight guard. Authenticate
     # before reading any audio and never proxy arbitrary lab requests or voices.
     with request.app.state.speech_limits.admit(str(auth["user_id"]), "speech"):
-        text, reference, prompt, save = await read_reference_form(request)
+        text, reference, prompt, save, language = await read_reference_form(request)
         if not _clone_configured():
             raise HTTPException(503, "未配置自建 Qwen3-TTS 服务。")
         if save:
@@ -2654,7 +2654,7 @@ async def voice_clone_speech(request: Request) -> Response:
             except SpeechError as exc:
                 raise HTTPException(exc.status, exc.message) from None
         try:
-            audio = await _speech_service().synthesize_once(text, reference, prompt, consent=True)
+            audio = await _speech_service().synthesize_once(text, reference, prompt, consent=True, language=language)
         except SpeechError as exc:
             if exc.status >= 500:
                 _CHANNEL_HEALTH.record_failure(VOICECLONE_CHANNEL_ID, exc.code)

@@ -111,6 +111,31 @@ def test_voice_writes_bind_to_authenticated_owner_and_enforce_scope(api):
     assert api[1].delete("/v1/voices/usr-offline", headers=readonly).status_code == 403
 
 
+def test_personal_voice_writes_require_session_csrf_and_bounded_authorized_input(api):
+    _, client, service = api
+    url = "/api/my-voices"
+    key = "usr-" + "a" * 32
+    for status in (401, 403):
+        assert client.post(url).status_code == status
+        assert client.post(url + "/speech").status_code == status
+        assert client.delete(f"{url}/{key}").status_code == status
+        if status == 401:
+            _, csrf = account(api)
+    headers = {"X-CSRF-Token": csrf}
+    payload = {"name": "A", "reference_audio_base64": "offline", "prompt_text": "reference"}
+    for fields in ({}, {"consent": False}, {"consent": "true"}, {"consent": True, "owner_id": "other"}):
+        assert client.post(url, headers=headers, json={**payload, **fields}).status_code == 400
+    assert client.post(url, headers={**headers, "Content-Length": str(6 * 1024 * 1024 + 1)},
+                       json={**payload, "consent": True}).status_code == 413
+    for text in (r'{"input":"X","input":"Y"}', r'{"input":"\ud800"}'):
+        assert client.post(url + "/speech", headers={**headers, "Content-Type": "application/json"},
+                           content=text.replace("{", '{"voice":"' + key + '",')).status_code == 400
+    for extra in ({}, {"voice": key, "owner_id": "other"}, {"voice": key, "save": 1},
+                  {"voice": key, "language": []}):
+        assert client.post(url + "/speech", headers=headers, json={"input": "X", **extra}).status_code == 400
+    assert not service.seen
+
+
 def test_revoke_and_expiry_stop_voice_access(api):
     module, client, _ = api
     _, csrf = account(api, "admin")

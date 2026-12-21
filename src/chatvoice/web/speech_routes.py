@@ -1,4 +1,4 @@
-"""Scoped machine API; authenticate before reading private audio or text bodies."""
+"""Scoped machine and session speech APIs. Authenticate before reading private input."""
 from __future__ import annotations
 
 import asyncio
@@ -14,7 +14,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 
 from chatvoice.audio_library import audit
-from chatvoice.speech_service import SpeechError
+from chatvoice.speech_service import CUSTOM_ID, SpeechError
 
 logger = logging.getLogger(__name__)
 LIBRARY_SWEEP_SECONDS = 3600
@@ -147,8 +147,14 @@ async def _body(request: Request, *, limit: int, allowed: set[str], required: se
         if len(body) + len(chunk) > limit:
             raise HTTPException(413, "request too large")
         body.extend(chunk)
+    def unique_fields(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError
+        return result
+
     try:
-        value = json.loads(body)
+        value = json.loads(body, object_pairs_hook=unique_fields)
     except (ValueError, UnicodeError, RecursionError):
         raise HTTPException(400, "invalid JSON") from None
     if not isinstance(value, dict) or not required.issubset(value) or set(value) - allowed:
@@ -159,6 +165,13 @@ async def _body(request: Request, *, limit: int, allowed: set[str], required: se
         raise HTTPException(400, "save must be a boolean")
     if any(not isinstance(item, str) for key, item in value.items() if key not in {"consent", "save"}):
         raise HTTPException(400, "fields must be strings")
+    # JSON escapes can represent lone surrogates, which cannot be persisted or sent as UTF-8.
+    try:
+        for key, item in value.items():
+            if key not in {"consent", "save", "reference_audio_base64"}:
+                item.encode("utf-8")
+    except UnicodeError:
+        raise HTTPException(400, "invalid text encoding") from None
     return value
 
 
@@ -210,11 +223,14 @@ def install_speech_routes(app, *, authenticate, service_factory, library_factory
     def api_owner(request: Request):
         return actor(request, "audio:write" if request.method == "DELETE" else "audio:read")[0]
 
-    def web_owner(request: Request):
+    def web_session(request: Request):
         row = session_auth(request)
-        if request.method == "DELETE":
+        if request.method != "GET":
             require_csrf(request, row)
-        return str(row["user_id"])
+        return row
+
+    def web_owner(request: Request):
+        return str(web_session(request)["user_id"])
 
     def register_library(prefix, owner_for_request):
         @app.get(prefix)
@@ -261,9 +277,41 @@ def install_speech_routes(app, *, authenticate, service_factory, library_factory
             except SpeechError as exc:
                 return failure(exc)
 
+    @app.get("/api/my-voices")
+    def personal_voices(owner: str = Depends(web_owner)):
+        with limits.admit(owner, "read"):
+            try:
+                result = service_factory().personal_voices(owner)
+                return JSONResponse(result, headers={"Cache-Control": "no-store"})
+            except SpeechError as exc:
+                return failure(exc)
+
+    @app.get("/api/my-voices/{voice_id}/reference")
+    def personal_reference(voice_id: str, owner: str = Depends(web_owner)):
+        with limits.admit(owner, "read"):
+            try:
+                data = service_factory().personal_reference(owner, voice_id)
+            except SpeechError as exc:
+                return failure(exc)
+            audit("voice.preview", owner, voice_id)
+            return Response(data, media_type="audio/wav", headers={
+                "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                "Cross-Origin-Resource-Policy": "same-origin",
+                "Content-Disposition": 'inline; filename="reference.wav"',
+            })
+
+    def api_voice_writer(request: Request):
+        return actor(request, "voices:write")[0]
+
     @app.post("/v1/voices")
-    async def create_voice(request: Request):
-        owner, _ = actor(request, "voices:write")
+    async def create_voice(request: Request, owner: str = Depends(api_voice_writer)):
+        return await register_reference(request, owner)
+
+    @app.post("/api/my-voices")
+    async def create_personal_voice(request: Request, owner: str = Depends(web_owner)):
+        return await register_reference(request, owner)
+
+    async def register_reference(request: Request, owner: str):
         with limits.admit(owner, "create"):
             fields = {"name", "reference_audio_base64", "prompt_text", "model", "consent"}
             value = await _body(request, limit=6 * 1024 * 1024, allowed=fields, required=fields - {"model"})
@@ -275,8 +323,14 @@ def install_speech_routes(app, *, authenticate, service_factory, library_factory
                 return failure(exc)
 
     @app.delete("/v1/voices/{voice_id}")
-    async def delete_voice(voice_id: str, request: Request):
-        owner, _ = actor(request, "voices:write")
+    async def delete_voice(voice_id: str, owner: str = Depends(api_voice_writer)):
+        return await remove_reference(voice_id, owner)
+
+    @app.delete("/api/my-voices/{voice_id}")
+    async def delete_personal_voice(voice_id: str, owner: str = Depends(web_owner)):
+        return await remove_reference(voice_id, owner)
+
+    async def remove_reference(voice_id: str, owner: str):
         with limits.admit(owner, "delete"):
             try:
                 await service_factory().delete_voice(owner, voice_id)
@@ -288,19 +342,34 @@ def install_speech_routes(app, *, authenticate, service_factory, library_factory
     @app.post("/v1/audio/speech")
     async def speech(request: Request):
         owner, rex_allowed, account = actor_row(request, "speech:generate")
+        return await synthesize(request, owner, account, rex_allowed=rex_allowed, personal=False)
+
+    @app.post("/api/my-voices/speech")
+    async def personal_speech(request: Request):
+        row = web_session(request)
+        return await synthesize(request, str(row["user_id"]), row["account"], rex_allowed=False, personal=True)
+
+    async def synthesize(request, owner, account, *, rex_allowed, personal):
         with limits.admit(owner, "speech", account):
-            value = await _body(request, limit=32 * 1024, allowed={"input", "voice", "model", "response_format", "save"}, required={"input"})
+            fields = {"input", "voice", "model", "response_format", "save", "language"}
+            value = await _body(request, limit=32 * 1024, allowed=fields,
+                                required={"input", "voice"} if personal else {"input"})
+            if personal and not CUSTOM_ID.fullmatch(value["voice"]):
+                raise HTTPException(404, "未找到可用的个人音色。")
             save = value.pop("save", False)
             headers = {}
             try:
                 if save:
-                    actor(request, "audio:write")
+                    if not personal:
+                        actor(request, "audio:write")
                     library = library_factory()
                     await asyncio.to_thread(library.check_quota, owner)
                 audio = await service_factory().synthesize(owner, allow_builtin_rex=rex_allowed, **value)
                 if save:
-                    # A long-running synthesis may outlive a token or its account.
-                    actor(request, "audio:write")
+                    # A long-running synthesis may outlive a token or browser session.
+                    current = web_owner(request) if personal else actor(request, "audio:write")[0]
+                    if current != owner:
+                        raise HTTPException(403, "账号已变更，请重新生成。")
                     item = await asyncio.to_thread(library.save, owner, audio)
                     headers["X-Audio-Id"] = item["id"]
             except SpeechError as exc:

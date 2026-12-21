@@ -131,6 +131,99 @@ def token(client, csrf, *scopes):
     return {"Authorization": "Bearer " + response.json()["token"]}
 
 
+def test_personal_voices_share_registry_with_api_and_keep_history_independent(api, lab, monkeypatch, caplog):
+    module, _ = api
+    monkeypatch.setattr(module, "_speech_service", lambda: lab)
+    alice, csrf = login(module, "alice")
+    headers = token(alice, csrf, "voices:write", "voices:read", "speech:generate")
+    url = "/api/my-voices"
+    reference = {"name": "private A", "reference_audio_base64": base64.b64encode(wav()).decode(),
+                 "prompt_text": "private transcript", "consent": True}
+    second = {**reference, "name": "private B", "reference_audio_base64": base64.b64encode(wav(4)).decode()}
+    with caplog.at_level(logging.INFO, logger="chatvoice.audio_library"):
+        first = alice.post(url, json=reference, headers=csrf)
+        assert first.status_code == 201
+        a = first.json()["id"]
+        b = alice.post("/v1/voices", json=second, headers=headers).json()["id"]
+        assert a != b
+        lab.calls.clear()
+        listing = alice.get(url)
+        assert listing.headers["cache-control"] == "no-store" and reference["prompt_text"] not in listing.text
+        assert {item["id"]: item["name"] for item in listing.json()["data"]} == {a: "private A", b: "private B"}
+        assert listing.json()["quota"] == {"max_voices": 8, "max_bytes": 32 * 1024 * 1024,
+                                           "used_bytes": len(wav()) + len(wav(4))}
+        for key, original in [(a, wav()), (b, wav(4))]:
+            preview = alice.get(f"{url}/{key}/reference")
+            assert preview.content == original and preview.headers["content-type"] == "audio/wav"
+            assert preview.headers["cache-control"] == "no-store"
+            assert preview.headers["cross-origin-resource-policy"] == "same-origin"
+        assert not lab.calls
+        assert {v["id"] for v in alice.get("/v1/voices", headers=headers).json()["data"]} == {a, b}
+        payload = {"input": "日本語のテスト", "voice": a, "language": "ja"}
+        clip = alice.post(url + "/speech", json={**payload, "save": True}, headers=csrf)
+        assert clip.content == wav(0.3) and clip.headers["x-tts-voice"] == a
+        action = lab.calls[-1][1]
+        assert action["voiceId"] == a and action["language"] == "ja"
+        assert action["audioBase64"] == reference["reference_audio_base64"]
+        saved = clip.headers["x-audio-id"]
+        for path, auth in [(url + "/speech", csrf), ("/v1/audio/speech", headers)]:
+            clip = alice.post(path, json={**payload, "voice": b}, headers=auth)
+            assert clip.content == wav(0.3) and "x-audio-id" not in clip.headers
+            action = lab.calls[-1][1]
+            assert action["voiceId"] == b and action["language"] == "ja"
+            assert action["audioBase64"] == second["reference_audio_base64"]
+        assert alice.delete(f"{url}/{a}", headers=csrf).json() == {"id": a, "deleted": True}
+        assert alice.get(f"{url}/{a}/reference").status_code == 404
+        assert alice.post("/v1/audio/speech", json=payload, headers=headers).status_code == 404
+        assert [v["id"] for v in alice.get(url).json()["data"]] == [b]
+        item, = alice.get("/api/audio-library").json()["data"]
+        assert item["voice"] == a and item["id"] == saved
+        assert alice.get("/api/audio-library/" + saved).content == wav(0.3)
+        assert all(s not in caplog.text for s in ["private A", "private transcript", payload["input"]])
+
+
+def test_personal_voices_reject_cross_owner_and_token_only_preview(api, lab, monkeypatch):
+    module, _ = api
+    monkeypatch.setattr(module, "_speech_service", lambda: lab)
+    alice, csrf = login(module, "alice")
+    bob, other_csrf = login(module, "bob")
+    with closing(module._meeting_db()) as db, db:
+        db.execute("UPDATE accounts SET role='admin' WHERE account='bob'")
+    url = "/api/my-voices"
+    reference = {"name": "A", "reference_audio_base64": base64.b64encode(wav()).decode(),
+                 "prompt_text": "private", "consent": True}
+    key = alice.post(url, headers=csrf, json=reference).json()["id"]
+    path = f"{url}/{key}"
+    lab.calls.clear()
+    anonymous = TestClient(module.app)
+    headers = token(alice, csrf, "voices:read", "voices:write")
+    assert anonymous.get(url, headers=headers).status_code == 401
+    assert anonymous.get(path + "/reference", headers=headers).status_code == 401
+    assert bob.get(url).json()["data"] == []
+    assert bob.get(path + "/reference").status_code == 404
+    assert bob.delete(path, headers=other_csrf).status_code == 404
+    for voice in [key, "rex-qr-07"]:
+        assert bob.post(url + "/speech", headers=other_csrf, json={"voice": voice, "input": "X"}).status_code == 404
+    assert alice.get(path + "/reference").content == wav()
+    assert not lab.calls
+
+
+def test_personal_voice_save_checks_session_again_after_synthesis(api, monkeypatch):
+    module, service = api
+    client, csrf = login(module, "alice")
+    user_id = client.get("/api/auth/session").json()["user"]["id"]
+
+    async def logout_during_synthesis(owner, **kwargs):
+        module._AUTH.logout(client.cookies[module.AUTH_COOKIE_NAME])
+        return SAMPLE
+
+    monkeypatch.setattr(service, "synthesize", logout_during_synthesis)
+    result = client.post("/api/my-voices/speech", headers=csrf,
+                         json={"input": "hello", "voice": "usr-" + "a" * 32, "save": True})
+    assert result.status_code == 401 and "x-audio-id" not in result.headers
+    assert module._audio_library().items(user_id) == []
+
+
 def test_opt_in_scope_and_binary_compatibility(api):
     module, service = api
     client, csrf = login(module, "alice")
