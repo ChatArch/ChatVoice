@@ -1989,6 +1989,10 @@
 <td>Multipart <code>file</code>, optional <code>channel</code>/<code>correct</code>; returns <code>raw_text</code>, <code>corrected_text</code>, <code>channel</code>, <code>meta</code></td>
 </tr>
 <tr>
+<td><code>POST /api/asr/segment</code></td>
+<td>Guests and signed-in users can submit short HTTPS segments. Returns <code>text</code>, the actual <code>channel</code> and <code>fallback_reason</code></td>
+</tr>
+<tr>
 <td><code>WS /ws/asr/stream</code></td>
 <td>Bounded PCM16 protocol used by the browser, not a generic cloud-ASR protocol</td>
 </tr>
@@ -2026,6 +2030,8 @@
 </tr>
 </tbody>
 </table>
+<p><strong>Short microphone segments over HTTPS</strong>. Read <code>stream_policy.http_segments</code> and <code>segment_channel</code> in <code>GET /api/asr/channels</code> to check support for the automatic recording route. Send one nonempty segment at a time to <code>POST /api/asr/segment?channel=auto</code>. Use <code>Content-Type: application/octet-stream</code> with raw 16 kHz mono signed little-endian PCM16 bytes. Omit the WAV header. Each segment may contain up to 8 seconds (256,000 bytes). This endpoint neither stores recordings nor creates meetings.</p>
+<p><code>auto</code> uses only the configured self-hosted Qwen3-ASR loopback service and enabled FunASR devices. Set <code>channel</code> to <code>api-server</code> (that loopback service only), <code>funasr-gpu</code> or <code>funasr-cpu</code> to pin a recognizer without fallback. The response may contain an empty <code>text</code> string. <code>fallback_reason</code> is <code>null</code> when the selected recognizer succeeds directly. Submit segments in order. Each web process runs up to four concurrent segment inferences. Invalid requests return 400, 413 or 415. An upload timeout returns 408, a busy or unavailable service returns 503, and an inference timeout returns 504.</p>
 <p>Read channel IDs and their voices from <code>GET /api/audio/channels</code>. With an explicit <code>channel</code>, an unknown channel, a non-TTS channel or a <code>voice</code> outside that channel returns 400. An unconfigured or unintegrated channel returns 503; there is no silent fallback. Omitting <code>channel</code> retains the existing active server TTS configuration and default-voice behavior.</p>
 <p>TTS responses include <code>X-TTS-Channel</code>, <code>X-TTS-Provider</code>, <code>X-TTS-Model</code> and <code>X-TTS-Voice</code>. Check the channel/voice identity and actual audio, not HTTP 200 alone.</p>
 <p><a href="../voice-cloning/">One-shot cloning</a> requires login and <code>X-CSRF-Token</code>. Send <code>multipart/form-data</code> without duplicate fields.</p>
