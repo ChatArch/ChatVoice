@@ -22,7 +22,7 @@ chatvoice
 ├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
 ├── serve  # Start packaged ChatVoice services; long-running side effects.
 ├── service  # Plan and inspect ChatVoice service deployment.
-├── speech  # List voices and synthesize speech through a running ChatVoice service.
+├── speech  # Manage personal voices and synthesize speech through a running ChatVoice service.
 └── tokens  # Manage service API tokens; remote credential side effects.
 ```
 
@@ -92,11 +92,13 @@ Service plan neither installs systemd units nor restarts a service. Only explici
 
 ```text
 chatvoice speech
-├── gen <TEXT> [--voice VOICE] [--model MODEL] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit speech synthesis. Pass - to read text from stdin.
+├── delete <VOICE-ID> [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or delete a personal voice. Saved clips remain separate.
+├── gen <TEXT> [--voice VOICE] [--model MODEL] [--language LANGUAGE] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit speech synthesis. Pass - to read text from stdin.
+├── register [--name NAME] [--reference REFERENCE] [--prompt-text PROMPT-TEXT] [--consent] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Validate a reference offline or register it with explicit consent.
 └── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List the voices accessible to this token.
 ```
 
-Use `--voice` and `--out` with `gen`. See [Speech API](speech-api.md) for token scopes, preview and submission.
+Use `--name`, `--reference` and `--prompt-text` with `register`. Add `--consent --submit` to upload an authorized reference. Use `--voice` and `--out` with `gen`, optionally adding `--language ja` for Japanese on Qwen3-TTS. Both `gen` and `delete` preview by default and require `--submit` to execute. See [Speech API](speech-api.md).
 
 ## `tokens`
 

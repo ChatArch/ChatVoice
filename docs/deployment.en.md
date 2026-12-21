@@ -26,7 +26,7 @@ For a separate inference service, choose `none` and `api-server` instead, then c
 ## Install and inspect
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.3"
+python -m pip install "ChatVoice[web]==0.6.4"
 chatvoice paths --json
 chatvoice doctor --json
 chatvoice service plan --ensure-dirs --json

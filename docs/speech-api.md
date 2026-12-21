@@ -17,11 +17,11 @@
 
 一般客户端只需前两项。已有 Token 不自动增加权限；需要新用途时创建新 Token。完整 Token 只在创建时显示一次，保存到客户端的凭据系统，服务端保存其哈希。不要把它放进前端代码、网页 URL、Git 或分享的终端截图。遗失时撤销后重新创建。
 
-Token 继承所属账号的权限与状态。撤销、过期或账号停用后不能继续调用；普通成员不能靠勾选权限访问管理员的私人音色。网页 Cookie 不能代替以下接口的 Bearer Token。
+Token 继承所属账号的权限与状态。撤销、过期或账号停用后不能继续调用。账号之间不能互相使用私人音色。`/v1/*` 接口需要 Bearer Token。
 
 ## 命令行合成
 
-客户端安装 `ChatVoice==0.6.3`。将 `VOICE_BASE_URL` 指向可信的服务根地址，通过凭据系统注入 `VOICE_API_TOKEN`。也可以用 `--url` 指定地址，用 `--token-env` 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 `http://127.0.0.1:18087`。客户端拒绝重定向。
+客户端安装 `ChatVoice==0.6.4`。将 `VOICE_BASE_URL` 指向可信的服务根地址，通过凭据系统注入 `VOICE_API_TOKEN`。也可以用 `--url` 指定地址，用 `--token-env` 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 `http://127.0.0.1:18087`。客户端拒绝重定向。
 
 ```bash
 chatvoice speech voices --json
@@ -29,6 +29,26 @@ chatvoice speech gen "欢迎收听" --voice VOICE_ID --out welcome.wav --json
 ```
 
 将 `VOICE_ID` 替换成音色列表中的 ID。预览不会联网或写文件。确认模型可能产生的费用后，追加 `--submit` 执行一次合成。输出文件需位于已有目录，扩展名为 `.wav` 或 `.mp3`，已有文件不会被覆盖。把正文参数改为 `-` 可读取标准输入。可用 `--model` 指定音色支持的模型，或用 `--save` 同步保存到账号作品库，后者需要 `audio:write`。若请求超时，请先确认服务端状态再重试。
+
+### 注册个人音色，生成日语旁白
+
+准备授权录音和逐字稿。以下命令默认只在本机校验，适合先检查文件。用 `--prompt-text -` 从标准输入读取逐字稿，避免将内容写进命令历史。
+
+```bash
+chatvoice speech register --name "旁白" --reference narration.wav --prompt-text - < transcript.txt
+chatvoice speech gen "今日はいい天気ですね。" --voice VOICE_ID --language ja --out narration-ja.wav
+chatvoice speech delete VOICE_ID
+```
+
+1. 先运行第一条。核实授权后，在 `< transcript.txt` 之前加上 `--consent --submit` 提交注册，记下返回的 `id`。
+2. 将第二条中的 `VOICE_ID` 替换为该 ID，加上 `--submit` 生成日语音频。每段旁白都可沿用此 ID。
+3. 需要清理音色时，将第三条中的占位符替换为同一个 ID，核对后再加 `--submit` 删除。注册和删除都需要 `voices:write`。
+
+## 选择朗读语言
+
+Qwen3-TTS 接受 `POST /v1/audio/speech` 的可选字段 `language`。例如 `{"input":"おはようございます。","voice":"VOICE_ID","language":"ja"}`。输入应为目标语言的文字，服务不会翻译。逐字稿始终与参考录音一致。
+
+可选代码为 `zh` 中文、`ja` 日语、`en` 英语、`ko` 韩语、`de` 德语、`fr` 法语、`ru` 俄语、`pt` 葡萄牙语、`es` 西班牙语、`it` 意大利语及 `auto` 自动识别。省略字段会沿用后端默认值。CosyVoice 和系统音色请省略此字段。未知代码或不匹配的模型会返回 400。若实验室目录未声明支持指定语种，服务返回 503 和 `language_unavailable`，不会提交合成。
 
 ## 从文字生成音频
 
@@ -122,6 +142,20 @@ with urlopen(request, timeout=30) as response:
 
 网页[一次性克隆](voice-cloning.md)仅在本次合成中使用参考音和逐字稿。选择保存成品也不会注册音色，成品元数据中的临时 `voice` ID 无法再次用于合成。
 
+### 网页「我的音色」
+
+网页、CLI 和 API 共用同一账号下的个人音色。以下网页接口需要登录会话，所有写操作都需要 `X-CSRF-Token`。即使持有 `voices:read`，仅凭 Bearer Token 也无法下载参考原音。
+
+| 网页接口 | 用途 |
+| --- | --- |
+| `GET /api/my-voices` | 返回个人音色和配额，不请求推理服务 |
+| `POST /api/my-voices` | 使用与 `POST /v1/voices` 相同的 JSON 注册，名称为 1–80 个字符 |
+| `GET /api/my-voices/{id}/reference` | 仅本账号可试听已保存的 WAV 参考原音 |
+| `POST /api/my-voices/speech` | 使用 `/v1/audio/speech` 的合成参数，必须提供本账号的个人音色 ID |
+| `DELETE /api/my-voices/{id}` | 删除参考原音和逐字稿 |
+
+临时克隆使用 `POST /api/voice-clone/speech`，可在 multipart 表单中附带相同的 `language` 代码。
+
 ## 接口与错误
 
 | 方法与路径 | 权限 | 结果 |
@@ -134,7 +168,7 @@ with urlopen(request, timeout=30) as response:
 | `GET /v1/audio/{id}` | `audio:read` | 成品二进制音频 |
 | `DELETE /v1/audio/{id}` | `audio:write` | 删除指定成品 |
 
-自建模型生成文字最多 1000 字符，云舟最多 800 字符；音色列表的 `max_input_characters` 给出对应上限。长稿按句或段落拆分，缓存时同时包含文字、音色 ID、模型与格式，避免换音色后复用旧文件。服务按账号限制请求速率和并发，新增 Token 不会绕过同一账号的限制。
+自建模型生成文字最多 1000 字符，云舟最多 800 字符。音色列表的 `max_input_characters` 给出对应上限。长稿按句或段落拆分，缓存时同时包含文字、音色 ID、模型、语言与格式。服务按账号限制请求速率和并发，新增 Token 不会绕过同一账号的限制。
 
 | 状态码 | 处理方式 |
 | --- | --- |
@@ -150,7 +184,7 @@ with urlopen(request, timeout=30) as response:
 
 ## 部署者接入
 
-使用 `ChatVoice[web]==0.6.3` 或更新版本即可使用 `/v1/voices`、`/v1/audio/speech` 和成品库。PyPI 的 0.5.3 版本不含这些接口。
+安装 `ChatVoice[web]==0.6.4` 或更新版本。要启用显式语言选择，请确认实验室 `/api/catalog` 的 `qwen3-tts-self` 条目在 `managedLanguages` 数组中列出支持的语言代码，并能将 `/api/action` 的 `language` 传给推理服务。
 
 网页登录和 API Token 使用同一账号库；`/v1/*` 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 `CHATVOICE_CLONE_LAB_URL` 指定的回环实验室服务，沿用 `CHATVOICE_CLONE_LAB_ORIGIN` 与受管模型配置。模型服务和它们的内部 Token 不对外开放。
 

@@ -1,6 +1,6 @@
 # 声音复刻
 
-登录受邀账号即可在 **语音合成** 页用自己的参考音生成一段 WAV。ChatVoice 把参考音和逐字稿交给自建 Qwen3-TTS 处理，不会登记音色。管理员可在 **声音克隆** 区使用独立工作台和个人素材。需要在其他应用中按固定 ID 复用声音时，请查看[语音 API 与自有音色](speech-api.md)。
+登录受邀账号后，可在 **语音合成** 页用授权参考音生成一段 WAV。一次性克隆只在本次请求中将参考音和逐字稿交给自建 Qwen3-TTS 处理。需要多次使用时，请在 **我的音色** 中注册，网页和[语音 API](speech-api.md)可以共用固定 ID。管理员可在 **声音克隆** 区使用独立工作台和个人素材。
 
 ## 生成一段语音
 
@@ -32,6 +32,7 @@ CHATVOICE_CLONE_LAB_ORIGIN=https://speakr.example.com
 | `reference_audio` | 非静音 PCM16 WAV，3–30 秒，单声道或双声道，16–48 kHz，最大 4 MiB |
 | `prompt_text` | 参考音逐字稿，1–500 字 |
 | `text` | 目标文字，接口允许 1–1000 字 |
+| `language` | 可选。日语使用 `ja`，自动识别使用 `auto`，省略沿用后端默认值。完整代码见[语音 API](speech-api.md) |
 | `consent` | 必须明确传入 `true` |
 | `save` | 可选，`true` 或 `false`，默认 `false` |
 
