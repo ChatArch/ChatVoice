@@ -266,7 +266,7 @@
     .stream-status.recording i { background: var(--rec); animation: pulse 1.4s ease-in-out infinite; }
     .stream-status.connecting i, .stream-status.finishing i { background: var(--warn); }
     .stream-status.paused i { background: var(--warn); }
-    .stream-status.error b, .stream-status.finishing b, .stream-status.ended b { white-space: normal; overflow-wrap: anywhere; }
+    .stream-status.connecting b, .stream-status.error b, .stream-status.finishing b, .stream-status.ended b { white-space: normal; overflow-wrap: anywhere; }
     .meeting-alert { margin: 6px auto; padding: 8px 12px; width: min(880px, calc(100% - 32px)); color: var(--text-2); background: var(--warn-soft); border-radius: var(--radius-sm); font-size: 13px; }
     .meeting-alert .link-button { margin-left: 6px; font-weight: 600; }
     .record-toggle.continue-capture { font-size: 14px; font-weight: 600; }
@@ -350,6 +350,9 @@
 
     /* Recording console */
     .recording-console { flex: none; width: calc(100% - 32px); max-width: 880px; margin: 0 auto 16px; padding: 12px 16px 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+    .mic-feedback { margin: 5px 0 0; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+    .mic-feedback:empty { display: none; }
+    .recording-console.error .mic-feedback { color: var(--danger); }
     .recording-console.recording { border-color: color-mix(in srgb, var(--rec) 45%, var(--border)); }
     .meeting-audio-controls { display: grid; gap: 4px; }
     .audio-control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; color: var(--text-2); }
@@ -625,13 +628,21 @@
     .conversation-title-mark { display: none; }
     .conversation-title strong { display: block; font-size: 17px; font-weight: 700; }
     .conversation-title small { display: block; color: var(--text-3); font-size: 12.5px; }
-    .conversation-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .conversation-head-actions { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .conversation-status { display: inline-flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12.5px; }
-    .conversation-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+    .conversation-status { max-width: 100%; overflow-wrap: anywhere; }
+    .conversation-status i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
     .realtime-chat[data-state="listening"] .conversation-status i { background: var(--ok); }
     .realtime-chat[data-state="speaking"] .conversation-status i { background: var(--accent); }
     .realtime-chat[data-state="connecting"] .conversation-status i { background: var(--warn); }
     .realtime-chat[data-state="error"] .conversation-status i { background: var(--danger); }
+    .realtime-chat[data-state="listening"] .mic-shape { box-shadow: 0 0 0 calc(10px * var(--voice-level, 0)) rgb(255 255 255 / 28%); }
+    .realtime-chat[data-state="error"] .conversation-status { color: var(--danger); }
+    .conversation-assist, .conversation-heard { width: min(100% - 32px, 824px); margin: 0 auto 8px; font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+    .conversation-assist { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .conversation-assist button { min-height: 44px; margin-left: 0; padding: 0 6px; }
+    body:has(#realtime-chat:not([hidden])) .toast { bottom: auto; top: 68px; width: max-content; text-align: center; }
+    .conversation-heard { max-height: 5em; overflow: auto; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); line-height: 1.5; }
     .conversation-select { width: auto; max-width: 220px; height: 32px; font-size: 12.5px; }
     .conversation-export { height: 32px; font-size: 12.5px; }
     .conversation-scroll { flex: 1; min-height: 0; overflow-y: auto; }
@@ -848,16 +859,67 @@
       .conversation-header { padding: 12px 16px 8px; }
       .conversation-intro, .conversation-messages { padding-left: 16px; padding-right: 16px; }
       .conversation-dock { width: calc(100% - 16px); margin-bottom: 8px; padding: 10px; grid-template-columns: auto minmax(0, 1fr) auto; }
-      .conversation-main-control { justify-self: center; padding-right: 16px; }
-      .conversation-side-control { padding: 0 10px; }
+      .conversation-head-actions { width: 100%; }
+      .conversation-status { width: 100%; }
+      .conversation-head-actions label { min-width: 0; flex: 1 1 auto; }
+      .conversation-head-actions label:has(select[hidden]) { display: none; }
+      .conversation-select { max-width: 100%; width: 100%; height: 40px; }
+      .conversation-dock { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+      .conversation-main-control { min-width: 0; max-width: 100%; justify-self: center; gap: 8px; padding-right: 12px; }
+      .conversation-side-control { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 10px; }
+      .conversation-main-control small { display: none; }
+      .conversation-main-control strong { overflow-wrap: anywhere; }
       .mode-grid { grid-template-columns: 1fr; }
       .access-card { padding: 22px; }
       .settings-body { padding: 0 16px 24px; }
       .token-grid { grid-template-columns: 1fr; }
     }
+    @media (max-width: 600px) {
+      .recording-console { margin-bottom: max(8px, env(safe-area-inset-bottom)); }
+      .record-toggle, .finish-control, .reset-control { touch-action: manipulation; }
+      .finish-control, .reset-control { min-height: 44px; }
+      .recorder-shell.capturing .recorder-channel-panel,
+      .recorder-shell.capturing .meeting-meta #created-at,
+      .recorder-shell.capturing .meeting-meta i:first-of-type,
+      .recorder-shell.capturing .audio-control-row,
+      .recorder-shell.capturing #audio-retention-hint,
+      .recorder-shell.capturing .meeting-audio-assets,
+      .recorder-shell.capturing .live-region.waiting-with-history { display: none; }
+      .recorder-shell.capturing .meeting-header { padding-top: 7px; }
+      .recorder-shell.capturing .stream-status { margin-bottom: 6px; }
+      .recorder-shell.capturing .stream-actions { max-width: 52%; }
+      .recorder-shell.capturing .waveform-wrap { height: 25px; margin-top: 5px; }
+      .recorder-shell.capturing .tab-panel { padding-block: 8px; }
+      .recorder-shell.capturing .transcript-block { padding-block: 6px; }
+      .recorder-shell.capturing .mic-feedback { margin-top: 0; }
+      .recording-console.error .waveform-wrap { display: none; }
+      .recorder-shell.capturing .live-block { padding-block: 4px; }
+      .recording-console.error .mic-feedback { white-space: normal; }
+      .realtime-chat[data-state="listening"] .conversation-prompts { display: none; }
+      .realtime-chat[data-state="listening"] .conversation-intro { padding-top: 2vh; }
+      .realtime-chat[data-state="listening"] .conversation-orb-wrap { width: 82px; height: 82px; margin-bottom: 6px; }
+      .realtime-chat[data-state="listening"] .conversation-orb { width: 50px; height: 50px; }
+      body:has(#realtime-chat:not([hidden])) .toast { bottom: auto; top: 60px; }
+    }
     @media (max-width: 400px) {
       .product-tab { padding: 0 9px; font-size: 13px; }
       .conversation-side-control span:last-child { display: none; }
+    }
+    @media (max-width: 420px) {
+      .site-bar { gap: 3px; padding-inline: 5px; }
+      .product-tabs .product-tab { padding: 0 clamp(4px, calc(7vw - 18px), 10px); }
+      .site-bar .service-state { display: none; }
+      #toggle-sidebar, #toggle-settings-menu { width: 36px; height: 44px; }
+    }
+    @media (max-width: 350px) {
+      .product-tabs { padding: 2px; gap: 0; }
+      .product-tabs .product-tab { font-size: 12px; }
+      .recorder-shell.capturing .meeting-meta #title-state,
+      .recorder-shell.capturing .meeting-meta i { display: none; }
+    }
+    @media (max-height: 575px) and (max-width: 600px) {
+      .realtime-chat[data-state="listening"] .conversation-orb-wrap { display: none; }
+      .realtime-chat[data-state="listening"] .conversation-intro h2 { font-size: 16px; }
     }
   </style>
 </head>
@@ -937,6 +999,7 @@
         <div class="recorder-channel-row">
           <label for="asr-channel">识别渠道</label>
           <select id="asr-channel" aria-describedby="asr-channel-hint asr-route-status"><option value="auto">自动</option></select>
+          <button class="link-button" type="button" id="retry-asr-catalog" hidden>重试</button>
           <button class="link-button" type="button" id="open-model-channels">检测渠道</button>
         </div>
         <p id="asr-channel-hint">录音和导入都用这里的选择。</p>
@@ -1157,6 +1220,7 @@
           <audio id="meeting-audio-player" controls preload="none" hidden aria-label="播放录音"></audio>
         </section>
 
+        <p id="mic-feedback" class="mic-feedback" role="status" aria-live="polite"></p>
         <div class="recording-policy" id="recording-policy" hidden>
           <span id="record-limit-status">访客每段最长 10 分钟</span>
           <strong id="record-limit-remaining">10:00</strong>
@@ -1387,7 +1451,7 @@
           <span><strong>实时对话</strong><small id="conversation-mode-hint">随时可以打断</small></span>
         </div>
         <div class="conversation-head-actions">
-          <span class="conversation-status" id="conversation-status"><i></i><span>未开始</span></span>
+          <span class="conversation-status" id="conversation-status" role="status" aria-live="polite"><i></i><span>未开始</span></span>
           <label><span class="sr-only">模型</span><select class="conversation-select conversation-model" id="conversation-model" title="模型">
             <option value="qwen-audio-3.0-realtime-plus">Qwen Audio 3.0 Realtime Plus</option>
           </select></label>
@@ -1405,8 +1469,8 @@
           <div class="conversation-orb-wrap" id="conversation-orb-wrap">
             <span class="conversation-orb-ring"></span><span class="conversation-orb-ring"></span><span class="conversation-orb"></span>
           </div>
-          <h1>开始说话吧</h1>
-          <p>点下方按钮，直接说。</p>
+          <h1 id="conversation-heading">开始对话</h1>
+          <p id="conversation-instruction">点「开始对话」，看到“正在聆听”后再说话。</p>
           <div class="conversation-prompts" aria-label="试试这些">
             <button type="button" data-conversation-prompt="帮我梳理一下今天最重要的三件事。">梳理今天的计划</button>
             <button type="button" data-conversation-prompt="请和我进行一段简单的英语口语练习。">练习英语口语</button>
@@ -1416,6 +1480,13 @@
         <div class="conversation-messages" id="conversation-messages" aria-live="polite"></div>
       </div>
 
+      <div class="conversation-heard" id="conversation-heard" hidden></div>
+      <div class="conversation-assist" id="conversation-assist" hidden>
+        <button type="button" class="link-button" id="conversation-login" hidden>登录使用分轮对话</button>
+        <button type="button" class="link-button" id="conversation-switch-turn" hidden>改用分轮对话</button>
+        <button type="button" class="link-button" id="conversation-reload" hidden>刷新渠道</button>
+        <button type="button" class="link-button" id="conversation-replay" hidden>朗读上条回复</button>
+      </div>
       <footer class="conversation-dock">
         <button class="conversation-side-control" id="conversation-mute" type="button" aria-label="静音" disabled><span class="side-control-icon">⌁</span><span>静音</span></button>
         <button class="conversation-main-control" id="conversation-main" type="button">
@@ -1599,6 +1670,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/assets/transcript-state.js?v=20260817-zoned"></script>
+  <script src="/assets/mobile-audio.js?v=1"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const MEETING_TAG_PRESETS = [
@@ -1629,6 +1701,11 @@
     let asrStreamWs = null;
     let activeAsrSessionToken = 0;
     let asrStartTimeoutTimer = null;
+    let recordingMic = null;
+    let capturedSamples = 0;
+    let voiceHeard = false;
+    let silentSamples = 0;
+    let passHadText = false;
     let audioContext = null;
     let audioSource = null;
     let audioProcessor = null;
@@ -1801,7 +1878,11 @@
     let titleAbortController = null;
     let realtimeState = 'idle';
     let realtimeSocket = null;
-    let realtimeMicStream = null;
+    let realtimeMicSession = null;
+    let realtimeCatalogState = 'initial';
+    let realtimeCatalogVersion = 0;
+    let realtimeCatalog = {};
+    let realtimeReplyTimer = null;
     let realtimeInputContext = null;
     let realtimeInputSource = null;
     let realtimeInputProcessor = null;
@@ -2717,6 +2798,25 @@
       return ['connecting', 'listening', 'thinking', 'speaking', 'muted'].includes(realtimeState);
     }
 
+    function showConversationHelp(state) {
+      const canChoose = !isRealtimeActive();
+      const turn = turnMode();
+      const needsLogin = storageMode === 'guest' && (realtimeCatalog.turn_login_required || realtimeCatalog.models?.some(m => m.id === 'turn-chat'));
+      const switchTurn = !turn && hasVoiceSession() && realtimeCatalog.models?.some(o => o.id === 'turn-chat');
+      const failure = !turn && realtimeCatalog.realtime_failure;
+      const refresh = realtimeCatalogState === 'failed' || Boolean(failure) || (turn && realtimeCatalog.turn_asr === null);
+      const replay = turn && state === 'turn-ready' && realtimeMessages.at(-1)?.role === 'assistant' && Boolean(localTurnVoice());
+      $('conversation-login').hidden = !needsLogin;
+      $('conversation-switch-turn').hidden = !switchTurn;
+      $('conversation-reload').hidden = !refresh;
+      $('conversation-replay').hidden = !replay;
+      $('conversation-assist').hidden = !canChoose || !(needsLogin || switchTurn || refresh || replay);
+      if (state !== 'listening' && state !== 'muted' && state !== 'thinking') {
+        $('conversation-heard').hidden = true;
+        $('conversation-heard').textContent = '';
+      }
+    }
+
     function setRealtimeState(state, detail = '') {
       realtimeState = state;
       $('realtime-chat').dataset.state = state;
@@ -2745,13 +2845,31 @@
         $('conversation-main-label').textContent = state === 'speaking' ? '停止朗读' : '提交本轮';
         $('conversation-main-hint').textContent = state === 'speaking' ? '已关闭麦克风' : '停顿后自动提交';
       }
-      $('conversation-main').disabled = state === 'connecting' || (turn && state === 'thinking');
+      const loading = realtimeCatalogState === 'loading';
+      const unavailable = realtimeCatalogState === 'failed';
+      $('conversation-heading').textContent = loading ? '正在读取渠道' : unavailable ? '对话渠道暂不可用' :
+        state === 'idle' ? '开始对话' : state === 'error' ? '对话未连接' : copy[0];
+      $('conversation-instruction').textContent = loading ? '稍后即可开始对话。' :
+        unavailable ? '点下方按钮重新加载。' :
+        ['connecting','error'].includes(state) ? (detail || copy[2]) :
+        state === 'listening' && turn ? '说完停顿一下，或点「提交本轮」。' :
+        isRealtimeActive() ? copy[2] :
+        turn ? '点「开始对话」，看到“正在聆听”后再说话。' : '点下方按钮开始，连接成功后再说话。';
+      if (!isRealtimeActive() && (loading || unavailable)) {
+        $('conversation-status').querySelector('span').textContent = loading ? '正在读取对话渠道' : '暂时读不到对话渠道，请刷新重试';
+        $('conversation-main-label').textContent = loading ? '准备中…' : '重新加载';
+        $('conversation-main-hint').textContent = '未开启麦克风';
+      } else if (!turn && !isRealtimeActive() && state !== 'error' && realtimeCatalog.realtime_failure) {
+        $('conversation-status').querySelector('span').textContent = '实时语音暂不可用 · ' + channelFailureLabel(realtimeCatalog.realtime_failure);
+      }
+      showConversationHelp(state);
+      $('conversation-main').disabled = loading || state === 'connecting' || (turn && state === 'thinking');
       $('conversation-mute').disabled = turn ? !['listening', 'muted'].includes(state) : !isRealtimeActive() || state === 'connecting';
       $('conversation-end').disabled = !isRealtimeActive() && state !== 'turn-ready';
       $('conversation-voice').disabled = turn || isRealtimeActive();
       $('conversation-voice').hidden = turn;
-      document.querySelectorAll('[data-conversation-prompt]').forEach(button => { button.disabled = turn && isRealtimeActive(); });
-      $('conversation-model').disabled = isRealtimeActive();
+      document.querySelectorAll('[data-conversation-prompt]').forEach(button => { button.disabled = loading || unavailable || (turn && isRealtimeActive()); });
+      $('conversation-model').disabled = loading || unavailable || isRealtimeActive();
       $('conversation-mute').querySelector('span:last-child').textContent = realtimeMuted ? '恢复声音' : '静音';
       $('conversation-mute').setAttribute('aria-label', realtimeMuted ? '恢复麦克风' : '静音');
       $('conversation-mute').querySelector('.side-control-icon').textContent = realtimeMuted ? '○' : '⌁';
@@ -2844,6 +2962,7 @@
       realtimeOutputCursor = 0;
       realtimeResponseDone = false;
       if (cancelUpstream && realtimeSocket && realtimeSocket.readyState === WebSocket.OPEN) {
+        clearTimeout(realtimeReplyTimer);
         realtimeSocket.send(JSON.stringify({ type: 'response.cancel' }));
       }
     }
@@ -2866,16 +2985,41 @@
       realtimeOutputCursor = startsAt + buffer.duration;
       realtimeOutputSources.add(source);
       source.onended = () => {
-        realtimeOutputSources.delete(source);
+        if (!realtimeOutputSources.delete(source)) return;
         if (!realtimeOutputSources.size && realtimeResponseDone && isRealtimeActive() && !realtimeMuted) setRealtimeState('listening');
       };
       source.start(startsAt);
       if (!realtimeMuted) setRealtimeState('speaking');
     }
 
+    function realtimeStage(detail, timeout, failure) {
+      if (realtimeState !== 'connecting') return;
+      clearTimeout(realtimeConnectTimer);
+      const epoch = realtimeEpoch;
+      const timer = setTimeout(() => {
+        if (epoch === realtimeEpoch && realtimeConnectTimer === timer && realtimeState === 'connecting') {
+          finishRealtimeConversation('error', failure);
+        }
+      }, timeout);
+      realtimeConnectTimer = timer;
+      setRealtimeState('connecting', detail);
+    }
+
+    function watchRealtimeReply() {
+      clearTimeout(realtimeReplyTimer);
+      const epoch = realtimeEpoch;
+      const timer = setTimeout(() => {
+        if (epoch === realtimeEpoch && realtimeReplyTimer === timer && !turnMode()) {
+          finishRealtimeConversation('error', '实时模型没有继续回复，请重新连接或选择分轮对话');
+        }
+      }, 30000);
+      realtimeReplyTimer = timer;
+    }
+
     function sendRealtimeSessionUpdate() {
       if (!realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN || realtimeSessionConfigured) return;
       realtimeSessionConfigured = true;
+      realtimeStage('正在确认实时模型权限', 9000, '实时模型没有确认会话，请检查渠道或改用分轮对话');
       realtimeSocket.send(JSON.stringify({
         event_id: `session-${Date.now()}`,
         type: 'session.update',
@@ -2895,6 +3039,7 @@
       const normalized = String(text || '').trim();
       if (!normalized) return;
       if (conversationActionRunning) { showToast('对话记录正在更新，请稍后重试'); return; }
+      if (realtimeCatalogState === 'loading' || realtimeCatalogState === 'failed') return;
       if (turnMode()) {
         if (!isRealtimeActive()) { pendingRealtimePrompt = normalized; void startRealtimeConversation(); }
         return;
@@ -2914,11 +3059,15 @@
       }));
       realtimeSocket.send(JSON.stringify({ type: 'response.create', response: { modalities: ['audio', 'text'] } }));
       setRealtimeState('thinking');
+      watchRealtimeReply();
     }
 
     function handleRealtimeUpstreamEvent(event) {
       const type = String(event && event.type || '');
-      if (type === 'session.updated') {
+      if (type === 'session.created') {
+        sendRealtimeSessionUpdate();
+      } else if (type === 'session.updated') {
+        if (!realtimeSessionConfigured) return;
         clearTimeout(realtimeConnectTimer);
         realtimeConnectTimer = null;
         realtimeSendingAudio = true;
@@ -2929,21 +3078,26 @@
           sendRealtimeTextPrompt(prompt);
         }
       } else if (type === 'input_audio_buffer.speech_started') {
+        clearTimeout(realtimeReplyTimer);
         stopRealtimePlayback(false);
         ensureUserRealtimeDraft();
         if (!realtimeMuted) setRealtimeState('listening', '正在听你说');
       } else if (type === 'input_audio_buffer.speech_stopped' || type === 'input_audio_buffer.committed') {
         ensureUserRealtimeDraft();
+        watchRealtimeReply();
         if (!realtimeMuted) setRealtimeState('thinking');
       } else if (type === 'response.created') {
         realtimeResponseDone = false;
         ensureAssistantRealtimeDraft();
+        watchRealtimeReply();
         if (!realtimeMuted) setRealtimeState('thinking');
       } else if (type === 'response.done') {
+        clearTimeout(realtimeReplyTimer);
         realtimeResponseDone = true;
         scheduleConversationSave(0);
         if (!realtimeOutputSources.size && !realtimeMuted) setRealtimeState('listening');
       } else if (type === 'response.cancelled') {
+        clearTimeout(realtimeReplyTimer);
         stopRealtimePlayback(false);
         if (!realtimeMuted) setRealtimeState('listening');
       } else if (type === 'error') {
@@ -2955,6 +3109,7 @@
     function handleRealtimeMessage(event) {
       let payload;
       try { payload = JSON.parse(event.data); } catch (_) { return; }
+      if (payload.demo_event === 'audio.delta' || (payload.demo_event === 'transcript.delta' && payload.role === 'assistant')) watchRealtimeReply();
       if (payload.demo_event === 'proxy.connected') sendRealtimeSessionUpdate();
       else if (payload.demo_event === 'transcript.delta') handleRealtimeTranscript(payload);
       else if (payload.demo_event === 'audio.delta') enqueueRealtimeAudio(payload.audio, Number(payload.sample_rate || 24000));
@@ -2983,7 +3138,9 @@
       clearTimeout(turn.timer);
       turn.controller.abort();
       closeTurnInput();
-      if (turn.utterance) window.speechSynthesis.cancel();
+      if (turn.utterance) {
+        try { window.speechSynthesis?.cancel(); } catch (_) {}
+      }
     }
 
     function nextVoiceTurn(detail = '') {
@@ -2992,22 +3149,36 @@
       setRealtimeState('turn-ready', detail);
     }
 
+    function localTurnVoice() {
+      try {
+        // A network-backed platform voice could transmit the reply elsewhere.
+        if (!window.SpeechSynthesisUtterance) return null;
+        return window.speechSynthesis?.getVoices().find(item => item.localService && /^zh([_-]|$)/i.test(item.lang));
+      } catch (_) { return null; }
+    }
+
     function readTurnAnswer(turn, text) {
       const silent = () => {
         if (voiceTurn === turn) nextVoiceTurn('已收到文字回复，当前无法在本机朗读');
       };
       try {
-        // A platform voice backed by a network service would send the answer elsewhere.
         const speech = window.speechSynthesis;
-        const voice = speech?.getVoices().find(item => item.localService && /^zh([_-]|$)/i.test(item.lang));
-        if (!voice || !window.SpeechSynthesisUtterance) return silent();
+        const voice = localTurnVoice();
+        if (!voice) return silent();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.voice = voice;
         utterance.lang = voice.lang;
         utterance.onend = () => { if (voiceTurn === turn) nextVoiceTurn(); };
         utterance.onerror = silent;
         turn.utterance = utterance;
-        turn.timer = setTimeout(silent, 45000);
+        // A mobile browser may leave speak() queued indefinitely. Allow a
+        // direct tap to replay, without delaying the next microphone turn.
+        utterance.onstart = () => {
+          if (voiceTurn !== turn) return;
+          clearTimeout(turn.timer);
+          turn.timer = setTimeout(silent, 45000);
+        };
+        turn.timer = setTimeout(silent, 3500);
         setRealtimeState('speaking');
         speech.speak(utterance);
       } catch (_) { silent(); }
@@ -3019,6 +3190,8 @@
       clearTimeout(realtimeConnectTimer);
       clearTimeout(turn.timer);
       closeTurnInput();
+      $('conversation-heard').hidden = true;
+      $('conversation-heard').textContent = '';
       const question = text.trim();
       if (!/[\p{L}\p{N}]/u.test(question)) return nextVoiceTurn('没听清，请再说一次');
       realtimeMessages.push({role: 'user', text: question, final: true, source: 'turn'});
@@ -3059,17 +3232,26 @@
       setRealtimeState('thinking', '正在转写本轮发言');
       turn.timer = setTimeout(() => {
         if (voiceTurn === turn) finishRealtimeConversation('error', '本轮转写超时，请重试');
-      }, 30000);
+      }, realtimeSocket.httpSegments ? 42000 : 30000);
       try { realtimeSocket.send(JSON.stringify({type: 'asr.stream.finish'})); }
       catch (_) { finishRealtimeConversation('error', '转写连接已断开'); }
     }
 
     function sendTurnAudio(pcm, rms) {
       const turn = voiceTurn;
-      realtimeSocket.send(JSON.stringify({type: 'asr.stream.append', audio: bytesToBase64(new Uint8Array(pcm.buffer))}));
+      if (realtimeSocket.httpSegments) realtimeSocket.append(pcm);
+      else realtimeSocket.send(JSON.stringify({type: 'asr.stream.append', audio: bytesToBase64(new Uint8Array(pcm.buffer))}));
       // Count samples, so audio callback cadence and background tabs do not change the silence interval.
       if (rms >= .015) { turn.voiced += pcm.length; turn.quiet = 0; }
       else turn.quiet += pcm.length;
+      const detected = turn.voiced >= 2400;
+      if (detected && !turn.detected) {
+        turn.detected = true;
+        $('conversation-status').querySelector('span').textContent = '听到声音了，说完停顿即可提交';
+      } else if (!detected && !turn.quietHint && turn.quiet >= 64000) {
+        turn.quietHint = true;
+        $('conversation-status').querySelector('span').textContent = '还没听到声音，请靠近麦克风或检查输入设备';
+      }
       if (turn.voiced >= 2400 && turn.quiet >= 19200) submitTurnAudio();
     }
 
@@ -3083,11 +3265,15 @@
       }
       await startRealtimeMicrophone(epoch);
       if (voiceTurn !== turn) return;
-      const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/asr/stream`);
+      realtimeStage('正在连接语音识别服务', 10000, '识别服务连接超时，请检查网络后重试');
+      const socket = openAsrTransport('auto', true);
       realtimeSocket = socket;
       const current = () => turn === voiceTurn && socket === realtimeSocket;
       socket.onopen = () => {
-        if (current()) socket.send(JSON.stringify({type: 'asr.stream.start', channel: 'auto', sample_rate: 16000, chunk_seconds: 4}));
+        if (!current()) return;
+        realtimeStage('正在等待识别服务确认', 8000, '识别服务未确认，请重试或检测识别渠道');
+        try { socket.send(JSON.stringify({type: 'asr.stream.start', channel: 'auto', sample_rate: 16000, chunk_seconds: 4})); }
+        catch (_) { finishRealtimeConversation('error', '本轮转写连接已断开'); }
       };
       socket.onerror = socket.onclose = () => {
         if (current()) finishRealtimeConversation('error', '本轮转写连接已断开');
@@ -3097,18 +3283,26 @@
         try {
           const payload = JSON.parse(event.data);
           if (payload.demo_event === 'asr.stream.started') {
-            if (!['funasr-cpu','funasr-gpu'].includes(payload.channel) && !(payload.channel === 'api-server' && localQwenAsr)) {
+            const localApi = realtimeCatalog.turn_asr === undefined ? localQwenAsr : realtimeCatalog.turn_asr === 'api-server';
+            if (!['funasr-cpu','funasr-gpu'].includes(payload.channel) && !(payload.channel === 'api-server' && localApi)) {
               finishRealtimeConversation('error', '本地转写不可用，未发送语音');
               return;
             }
             if (turn.closing || realtimeSendingAudio) return;
             clearTimeout(realtimeConnectTimer);
+            realtimeConnectTimer = null;
             realtimeSendingAudio = true;
             setRealtimeState('listening');
             turn.timer = setTimeout(() => { if (current()) submitTurnAudio(); }, 30000);
           } else if (payload.demo_event === 'asr.stream.result') {
             const text = payload.board_event?.text || payload.result?.corrected_text || '';
-            if (text.trim()) turn.text = text;
+            if (text.trim()) {
+              turn.text = text;
+              const heard = $('conversation-heard');
+              heard.hidden = false;
+              heard.textContent = turn.confirmed + text;
+              heard.scrollTop = heard.scrollHeight;
+            }
           } else if (payload.demo_event === 'asr.stream.done') {
             if (payload.final === false) { turn.confirmed += turn.text; turn.text = ''; }
             else void answerVoiceTurn(turn, turn.confirmed + turn.text);
@@ -3120,72 +3314,105 @@
     }
 
     async function startRealtimeMicrophone(epoch) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      // The permission prompt may resolve after End or after another session has started.
-      if (epoch !== realtimeEpoch) { stream.getTracks().forEach(track => track.stop()); return; }
-      realtimeMicStream = stream;
-      stream.getTracks().forEach(track => track.addEventListener?.('ended', () => {
-        if (epoch === realtimeEpoch) finishRealtimeConversation('error', '麦克风已断开，请重新连接');
-      }, { once: true }));
-      realtimeInputContext = new AudioContextClass();
-      realtimeInputSource = realtimeInputContext.createMediaStreamSource(realtimeMicStream);
+      const mic = realtimeMicSession;
+      const stream = await mic.ready;
+      if (epoch !== realtimeEpoch || realtimeMicSession !== mic) return;
+      realtimeInputContext = mic.context;
+      realtimeInputSource = realtimeInputContext.createMediaStreamSource(stream);
       realtimeInputProcessor = realtimeInputContext.createScriptProcessor(4096, 1, 1);
       realtimeInputProcessor.onaudioprocess = (event) => {
-        if (epoch !== realtimeEpoch) return;
+        if (epoch !== realtimeEpoch || realtimeMicSession !== mic) return;
+        mic.frame();
         const input = event.inputBuffer.getChannelData(0);
         let energy = 0;
         for (const sample of input) energy += sample * sample;
-        const level = realtimeMuted ? 0 : Math.min(1, Math.sqrt(energy / Math.max(1, input.length)) * 5);
+        const rms = Math.sqrt(energy / Math.max(1, input.length));
+        const level = realtimeMuted ? 0 : Math.min(1, rms * 9);
         $('realtime-chat').style.setProperty('--voice-level', level.toFixed(3));
         if (!realtimeSendingAudio || realtimeMuted || !realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN) return;
-        const pcm = floatTo16BitPCM(downsample(input, realtimeInputContext.sampleRate, 16000));
-        if (voiceTurn) { sendTurnAudio(pcm, Math.sqrt(energy / Math.max(1, input.length))); return; }
-        realtimeSocket.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: bytesToBase64(new Uint8Array(pcm.buffer)) }));
+        if (realtimeSocket.bufferedAmount > 1024 * 1024) {
+          finishRealtimeConversation('error', '网络积压，已停止发送。请检查网络后重新连接');
+          return;
+        }
+        try {
+          const pcm = floatTo16BitPCM(downsample(input, realtimeInputContext.sampleRate, 16000));
+          if (voiceTurn) sendTurnAudio(pcm, rms);
+          else realtimeSocket.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: bytesToBase64(new Uint8Array(pcm.buffer)) }));
+        } catch (_) { finishRealtimeConversation('error', '语音发送中断，请重新连接'); }
       };
       realtimeInputSource.connect(realtimeInputProcessor);
       realtimeInputProcessor.connect(realtimeInputContext.destination);
+      mic.watch();
     }
 
     function stopRealtimeInput() {
       realtimeSendingAudio = false;
-      if (realtimeInputProcessor) { realtimeInputProcessor.disconnect(); realtimeInputProcessor = null; }
+      const mic = realtimeMicSession;
+      realtimeMicSession = null;
+      if (realtimeInputProcessor) { realtimeInputProcessor.onaudioprocess = null; realtimeInputProcessor.disconnect(); realtimeInputProcessor = null; }
       if (realtimeInputSource) { realtimeInputSource.disconnect(); realtimeInputSource = null; }
-      if (realtimeMicStream) { realtimeMicStream.getTracks().forEach((track) => track.stop()); realtimeMicStream = null; }
-      if (realtimeInputContext) { realtimeInputContext.close(); realtimeInputContext = null; }
+      realtimeInputContext = null;
+      realtimeOutputContext = null;
+      mic?.stop();
       $('realtime-chat').style.setProperty('--voice-level', '0');
     }
 
     async function startRealtimeConversation() {
       if (isRealtimeActive()) return;
+      if (realtimeCatalogState === 'loading') { showToast('正在读取对话渠道，请稍候'); return; }
+      if (realtimeCatalogState === 'failed') { void loadRealtimeModels(); return; }
       if (conversationActionRunning) { showToast('对话记录正在更新，请稍后重试'); return; }
       if (['connecting', 'recording', 'paused', 'finishing'].includes(recorderState)) { showToast('请先结束当前会议录音'); return; }
-      const continuing = turnMode() && realtimeState === 'turn-ready';
-      if (turnMode() && !hasVoiceSession()) { pendingRealtimePrompt = ''; showToast('分轮对话需要登录'); return; }
+      const turn = turnMode();
+      const continuing = turn && ['turn-ready', 'error'].includes(realtimeState);
+      const textOnly = turn && Boolean(pendingRealtimePrompt);
+      if (turn && !hasVoiceSession()) { pendingRealtimePrompt = ''; showToast('分轮对话需要登录'); return; }
       if (continuing && realtimeMessages.length >= 199) { showToast('请先新建对话'); return; }
-      if (!(turnMode() && pendingRealtimePrompt) && !navigator.mediaDevices?.getUserMedia) { pendingRealtimePrompt = ''; setRealtimeState('error', '当前浏览器不支持麦克风'); return; }
+      if (!textOnly && turn && realtimeCatalog.turn_asr === null) {
+        setRealtimeState('error', '本机识别暂不可用，请刷新渠道或使用下方文字提问');
+        return;
+      }
+      if (!textOnly && !navigator.mediaDevices?.getUserMedia) {
+        pendingRealtimePrompt = '';
+        setRealtimeState('error', '无法使用麦克风，请用系统浏览器打开 HTTPS 页面');
+        return;
+      }
       const epoch = ++realtimeEpoch;
       realtimeMuted = false;
       realtimeSessionConfigured = false;
       realtimeResponseDone = false;
       setRealtimeState('connecting');
-      realtimeConnectTimer = setTimeout(() => {
-        if (epoch === realtimeEpoch) finishRealtimeConversation('error', '连接超时，请检查麦克风权限或稍后重试');
-      }, 30000);
       try {
+        // Keep capture and playback on a single gesture-unlocked context.
+        // Never defer this to a save response or a WebSocket callback.
+        if (!textOnly) {
+          realtimeStage('正在打开麦克风', 20000, '等待麦克风授权超时，请检查浏览器的网站权限后重试');
+          realtimeMicSession = beginMobileMic({
+            onStage: (message, phase) => {
+              if (epoch !== realtimeEpoch || realtimeState !== 'connecting') return;
+              if (phase === 'ready') realtimeStage('麦克风已就绪，正在准备会话', 12000, '会话准备超时，请稍后重试');
+              else setRealtimeState('connecting', message);
+            },
+            onFailure: message => {
+              if (epoch === realtimeEpoch) finishRealtimeConversation('error', message);
+            },
+          });
+          // A pending save can outlive a declined permission prompt.
+          realtimeMicSession.ready.catch(error => {
+            if (epoch === realtimeEpoch) finishRealtimeConversation('error', error.message || '麦克风无法启动');
+          });
+        } else realtimeStage('正在准备文字提问', 12000, '对话准备超时，请稍后重试');
         if (activeConversationId && !continuing) {
           const saved = await saveActiveConversation();
           if (epoch !== realtimeEpoch) return;
           if (saved === false) { finishRealtimeConversation('error', '上次对话未保存，请重试'); return; }
           resetConversationDraft();
         }
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (turnMode()) { await startVoiceTurn(epoch); return; }
-        realtimeOutputContext = new AudioContextClass({ sampleRate: 24000 });
-        await realtimeOutputContext.resume();
-        if (epoch !== realtimeEpoch) return;
+        if (turn) { await startVoiceTurn(epoch); return; }
         await startRealtimeMicrophone(epoch);
         if (epoch !== realtimeEpoch) return;
+        realtimeOutputContext = realtimeInputContext;
+        realtimeStage('正在连接实时模型', 12000, '实时模型连接超时，请检查网络或改用分轮对话');
         const realtimeModel = $('conversation-model').value || 'qwen-audio-3.0-realtime-plus';
         realtimeSocket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/realtime?model=${encodeURIComponent(realtimeModel)}`);
         realtimeSocket.onmessage = (event) => {
@@ -3200,7 +3427,8 @@
           if (epoch === realtimeEpoch) finishRealtimeConversation('error', '实时对话连接已断开');
         };
       } catch (error) {
-        if (epoch === realtimeEpoch) finishRealtimeConversation('error', error && error.name === 'NotAllowedError' ? '请允许使用麦克风' : '无法启动实时对话');
+        if (epoch === realtimeEpoch) finishRealtimeConversation('error',
+          !realtimeMicSession && !textOnly ? '麦克风启动失败，请用 Safari 或 Chrome 打开 HTTPS 页面' : '无法启动对话，请检查麦克风和网络');
       }
     }
 
@@ -3211,6 +3439,7 @@
         if (!voiceTurn && realtimeSocket && realtimeSocket.readyState === WebSocket.OPEN) realtimeSocket.send(JSON.stringify({ type: 'input_audio_buffer.clear' }));
         setRealtimeState('muted');
       } else {
+        realtimeMicSession?.wake();
         setRealtimeState('listening');
       }
     }
@@ -3220,6 +3449,8 @@
       realtimeEpoch++;
       releaseVoiceTurn();
       clearTimeout(realtimeConnectTimer);
+      clearTimeout(realtimeReplyTimer);
+      realtimeReplyTimer = null;
       realtimeConnectTimer = null;
       pendingRealtimePrompt = '';
       realtimeMuted = false;
@@ -3230,7 +3461,6 @@
         if (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING) realtimeSocket.close();
         realtimeSocket = null;
       }
-      if (realtimeOutputContext) { realtimeOutputContext.close(); realtimeOutputContext = null; }
       realtimeSessionConfigured = false;
       // Remove empty listening indicators. Keep readable text even if the final packet was lost.
       realtimeMessages = realtimeMessages.filter(message => message.text.trim());
@@ -3610,6 +3840,19 @@
     let offeredAsrChannels = null;
     let listedAsrChannels = null;
     let localQwenAsr = false;
+    let segmentPolicy = {};
+
+    function openAsrTransport(channel, localOnly = false) {
+      const policy = localOnly && realtimeCatalog.http_segments ? realtimeCatalog : segmentPolicy;
+      const actual = channel === 'auto' ? (policy.turn_asr || policy.segment_channel ||
+        (localQwenAsr ? 'api-server' : null)) : channel;
+      const local = (actual === 'api-server' && (localQwenAsr || policy.turn_asr === 'api-server')) ||
+        actual === 'funasr-gpu' || actual === 'funasr-cpu';
+      if (window.isMobileAudioDevice?.() && policy.http_segments && local) {
+        return new MobilePcmStream({channel, actual, limitSeconds: storageMode === 'account' ? 7200 : 600});
+      }
+      return new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/asr/stream`);
+    }
     let asrSelectionPending = false;
 
     function canUseAsrSelection() {
@@ -4348,6 +4591,11 @@
       if (guestDbPromise) return guestDbPromise;
       guestDbPromise = new Promise((resolve, reject) => {
         const request = indexedDB.open(GUEST_DB_NAME, GUEST_DB_VERSION);
+        let expired = false;
+        const deadline = setTimeout(() => {
+          expired = true;
+          reject(new Error('浏览器存储未响应，请关闭其他录音页面后重试'));
+        }, 8000);
         request.onupgradeneeded = () => {
           const db = request.result;
           if (!db.objectStoreNames.contains(GUEST_STORE)) {
@@ -4359,9 +4607,17 @@
             store.createIndex('updated_at', 'updated_at');
           }
         };
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error || new Error('浏览器存储不可用'));
-      });
+        request.onsuccess = () => {
+          clearTimeout(deadline);
+          if (expired) { request.result.close?.(); return; }
+          request.result.onversionchange = () => { request.result.close?.(); guestDbPromise = null; };
+          resolve(request.result);
+        };
+        request.onerror = () => {
+          clearTimeout(deadline);
+          reject(request.error || new Error('浏览器存储不可用'));
+        };
+      }).catch(error => { guestDbPromise = null; throw error; });
       return guestDbPromise;
     }
 
@@ -4373,9 +4629,13 @@
         let result;
         // Request success is not a committed transaction. Navigation must wait
         // for completion, and an abort must keep the unsaved draft on the page.
-        transaction.oncomplete = () => resolve(result);
-        transaction.onabort = () => reject(transaction.error || request?.error || new Error('浏览器存储事务已中止'));
-        transaction.onerror = () => reject(transaction.error || request?.error || new Error('浏览器存储事务失败'));
+        const deadline = setTimeout(() => {
+          reject(new Error('浏览器保存超时，请重试'));
+          try { transaction.abort(); } catch (_) {}
+        }, 10000);
+        transaction.oncomplete = () => { clearTimeout(deadline); resolve(result); };
+        transaction.onabort = () => { clearTimeout(deadline); reject(transaction.error || request?.error || new Error('浏览器存储事务已中止')); };
+        transaction.onerror = () => { clearTimeout(deadline); reject(transaction.error || request?.error || new Error('浏览器存储事务失败')); };
         const store = transaction.objectStore(storeName);
         const apply = () => {
           try {
@@ -4865,7 +5125,10 @@
         activeConversationCreatedAt = conversation.created_at;
         realtimeMessages = (conversation.messages || []).map((message) => ({ role: message.role, text: message.text, final: true, source: 'history' }));
         realtimeDrafts = { user: null, assistant: null };
-        if ([...$('conversation-model').options].some((option) => option.value === conversation.model)) $('conversation-model').value = conversation.model;
+        // Historical metadata must not silently switch an account from
+        // self-hosted turn recognition back to an external audio provider.
+        if (realtimeCatalog.default === 'turn-chat' && hasVoiceSession()) $('conversation-model').value = 'turn-chat';
+        else if ([...$('conversation-model').options].some(option => option.value === conversation.model)) $('conversation-model').value = conversation.model;
         if ([...$('conversation-voice').options].some((option) => option.value === conversation.voice)) $('conversation-voice').value = conversation.voice;
         renderRealtimeMessages();
         setRealtimeState(realtimeMessages.length ? 'ended' : 'idle', realtimeMessages.length ? '历史对话' : '等待开始');
@@ -5441,7 +5704,7 @@
         if (storageMode && activeConversationId && await saveActiveConversation() === false) return;
         await Promise.all([meetingSaveChain, conversationSaveChain]);
         stopCopilotAudio();
-        const next = activeProductView === 'library' ? '/?area=library' : teoreadLinkRequested() ? '/?area=studio&mode=teoread' : '/';
+        const next = activeProductView === 'conversation' ? '/?area=conversation' : activeProductView === 'library' ? '/?area=library' : teoreadLinkRequested() ? '/?area=studio&mode=teoread' : '/';
         location.assign('/login?next=' + encodeURIComponent(next));
       } catch (error) {
         showToast(error.message || '当前记录尚未保存，请重试。');
@@ -5587,6 +5850,7 @@
       $('rewrite-region').classList.toggle('visible', rewriteSegments.length > 0);
       $('empty-transcript').classList.toggle('visible', !historySegments.length && !rewriteSegments.length && !liveTranscriptText && !liveVisible);
       $('live-region').classList.toggle('visible', liveVisible);
+      $('live-region').classList.toggle('waiting-with-history', !liveTranscriptText && Boolean(historySegments.length || rewriteSegments.length));
       if (liveTranscriptText) $('live-text').textContent = liveTranscriptText;
       else $('live-text').innerHTML = '<span class="typing-caret"></span>';
       $('live-badge').textContent = recorderState === 'paused' ? '已暂停' : recorderState === 'finishing' ? '收尾中' : recorderState === 'connecting' ? '连接中' : '识别中';
@@ -5702,6 +5966,7 @@
         settlePendingTranscript();
       }
       recorderState = nextState;
+      $('recorder-shell').classList.toggle('capturing', ['connecting', 'recording', 'paused', 'finishing'].includes(nextState));
       $('recording-console').className = `recording-console ${nextState}`;
       $('stream-status').className = `stream-status ${nextState}`;
       const label = message || {
@@ -5714,6 +5979,7 @@
         error: '连接出错',
       }[nextState] || nextState;
       $('status-message').textContent = label;
+      $('mic-feedback').textContent = ['connecting','error'].includes(nextState) ? label : '';
       $('latency-label').textContent = nextState === 'recording' ? '实时识别' : nextState === 'connecting' ? '连接中' : nextState === 'error' ? '可重新开始' : '';
       $('record-toggle').disabled = nextState === 'connecting' || nextState === 'finishing';
       $('finish-recording').disabled = !['connecting', 'recording', 'paused'].includes(nextState);
@@ -5841,34 +6107,51 @@
     }
 
     async function startMicrophoneCapture(streamToken) {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (streamToken !== activeAsrSessionToken) {
+      const mic = recordingMic;
+      const stream = await mic.ready;
+      if (streamToken !== activeAsrSessionToken || mic !== recordingMic) {
         stream.getTracks().forEach((track) => track.stop());
         return false;
       }
       microphoneStream = stream;
-      for (const track of stream.getTracks()) {
-        track.addEventListener?.('ended', () => failRecordingConnection('麦克风连接中断', streamToken), { once: true });
-      }
-      audioContext = new AudioContext();
+      audioContext = mic.context;
       audioSource = audioContext.createMediaStreamSource(microphoneStream);
       audioAnalyser = audioContext.createAnalyser();
       audioAnalyser.fftSize = 512;
       audioAnalyser.smoothingTimeConstant = .72;
       audioProcessor = audioContext.createScriptProcessor(4096, 1, 1);
       audioProcessor.onaudioprocess = (event) => {
-        if (streamToken !== activeAsrSessionToken || !sendingAudio || !asrStreamWs || asrStreamWs.readyState !== WebSocket.OPEN) return;
+        if (streamToken !== activeAsrSessionToken || recordingMic !== mic) return;
+        mic.frame();
+        if (!sendingAudio || !asrStreamWs || asrStreamWs.readyState !== 1) return;
         if (asrStreamWs.bufferedAmount > 1024 * 1024) {
           failRecordingConnection('网络积压过多，已停止录音', streamToken);
           return;
         }
         const input = event.inputBuffer.getChannelData(0);
         const pcm = floatTo16BitPCM(downsample(input, audioContext.sampleRate, 16000));
-        asrStreamWs.send(JSON.stringify({ type: 'asr.stream.append', audio: bytesToBase64(new Uint8Array(pcm.buffer)) }));
+        if (!capturedSamples) $('mic-feedback').textContent = '麦克风已开启，请说话';
+        capturedSamples += pcm.length;
+        if (pcm.some(sample => Math.abs(sample) > 300)) {
+          if (!voiceHeard) $('mic-feedback').textContent = asrStreamWs.httpSegments ? '已收到声音，正在分段识别' : '已收到声音，正在识别';
+          voiceHeard = true;
+          silentSamples = 0;
+        } else {
+          silentSamples += pcm.length;
+          if (silentSamples >= 80000 && silentSamples - pcm.length < 80000) {
+            voiceHeard = false;
+            $('mic-feedback').textContent = '连续 5 秒没有检测到声音，请检查麦克风或蓝牙耳机';
+          }
+        }
+        try {
+          if (asrStreamWs.httpSegments) asrStreamWs.append(pcm);
+          else asrStreamWs.send(JSON.stringify({ type: 'asr.stream.append', audio: bytesToBase64(new Uint8Array(pcm.buffer)) }));
+        } catch (_) { failRecordingConnection('上传音频失败，请检查网络', streamToken); }
       };
       audioSource.connect(audioAnalyser);
       audioSource.connect(audioProcessor);
       audioProcessor.connect(audioContext.destination);
+      mic.watch();
       $('waveform-placeholder').classList.add('hidden');
       waveformLevels = [];
       drawWaveform();
@@ -5883,8 +6166,11 @@
       if (audioSource) { audioSource.disconnect(); audioSource = null; }
       audioAnalyser = null;
       waveformLevels = [];
-      if (microphoneStream) { microphoneStream.getTracks().forEach((track) => track.stop()); microphoneStream = null; }
-      if (audioContext) { audioContext.close(); audioContext = null; }
+      const mic = recordingMic;
+      recordingMic = null;
+      microphoneStream = null;
+      audioContext = null;
+      mic?.stop();
       $('waveform-placeholder').classList.remove('hidden');
     }
 
@@ -5903,6 +6189,7 @@
       interruptActiveRecording({ reason: 'asr-failure', preserveRetainedAudio });
       if (retainedCaptureUsed) {
         updateRecorderUi('ended', `${message}。本段已停止，保存后可在原会议继续录音`);
+        $('mic-feedback').textContent = message;
         showToast('录音中断，已显示的文字保留在本次会议');
         void finalizeMeetingCaptureState();
       } else updateRecorderUi('error', `${message}；请点击录音按钮重试`);
@@ -5923,6 +6210,13 @@
         const boardEvent = payload.board_event || (payload.result && payload.result.board_event) || {};
         const text = boardEvent.text || (payload.result && payload.result.corrected_text) || '';
         const stream = payload.result && payload.result.stream ? payload.result.stream : {};
+        if (recorderState === 'recording') $('status-message').textContent = '正在录音';
+        if (text.trim()) {
+          passHadText = true;
+          $('mic-feedback').textContent = '';
+        } else if (!passHadText && recorderState === 'recording') {
+          $('mic-feedback').textContent = '这段没有识别到文字，请靠近麦克风说话';
+        }
         if (['session', 'window'].includes(stream.revision_scope) && stream.replace) {
           applyTranscriptRevision(text, { revision: stream.revision, final: stream.final });
         } else if (/[\p{L}\p{N}]/u.test(text)) {
@@ -6132,7 +6426,7 @@
       if (retainedAudioSaving || meetingAudioClearRunning) { showToast('请先等待原始录音保存或清理完成'); return; }
       if (meetingImportRunning) { showToast('请先完成或取消音频导入'); return; }
       if (!editOnly && (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)) {
-        updateRecorderUi('error', '当前浏览器不支持麦克风录音');
+        updateRecorderUi('error', '无法打开麦克风，请用 Safari 或 Chrome 直接打开 HTTPS 网址');
         return;
       }
       if (!storageMode) { showEntryDialog(); return; }
@@ -6140,6 +6434,8 @@
       if (meetingFinishFailed) {
         await finalizeMeetingCaptureState();
         if (meetingFinishFailed || meetingCaptureFinalizing) return;
+        showToast('已保存，请再点一次续录启动麦克风');
+        return;
       }
       if (recoveryAudioUrl && !confirmLeaveRecording()) return;
       if (!editOnly && !canUseAsrSelection()) return;
@@ -6168,8 +6464,36 @@
       const player = $('meeting-audio-player');
       player.pause();
       player.hidden = true;
+      const streamToken = ++activeAsrSessionToken;
+      let connecting = false;
+      let stage = '正在准备麦克风';
+      let waitingForMic = true;
+      const setStage = message => {
+        if (streamToken !== activeAsrSessionToken || recorderState !== 'connecting') return;
+        stage = message;
+        $('status-message').textContent = message;
+        $('mic-feedback').textContent = message;
+      };
       updateAudioRetentionUi();
       try {
+        if (!editOnly) {
+          retainedPassStarted = false;
+          updateRecorderUi('connecting', stage);
+          capturedSamples = silentSamples = 0;
+          voiceHeard = passHadText = false;
+          // Request capture on the tap, before any DB call or transport setup.
+          recordingMic = beginMobileMic({
+            onStage(message, phase) {
+              waitingForMic = phase !== 'ready';
+              setStage(waitingForMic || !meetingCaptureStarting ? message : '麦克风已开启，正在保存会议状态');
+            },
+            onFailure(message) { failRecordingConnection(message, streamToken); },
+          });
+          if (isMobileAudioDevice()) {
+            await recordingMic.ready;
+            if (streamToken !== activeAsrSessionToken) return;
+          }
+        }
         if (resume || retryCapture) {
           // Do not let a previous pass's delayed title or automatic summary
           // overwrite edits made during the new pass.
@@ -6189,7 +6513,7 @@
             if (await saveActiveMeeting() === false) return;
           } else if (await meetingSaveChain === false && await saveActiveMeeting() === false) return;
         }
-        if (!stillCurrent() || meetingConflict) return;
+        if (!stillCurrent() || meetingConflict || streamToken !== activeAsrSessionToken) return;
         try {
           if (captureMode === 'account') {
             const part = { meeting_mode: audioRetentionMode === 'retain' ? 'recording' : 'recognition', capture_token: captureToken };
@@ -6229,7 +6553,7 @@
               throw new Error('访客会议状态保存失败');
             }
           }
-          if (!stillCurrent()) return;
+          if (!stillCurrent() || streamToken !== activeAsrSessionToken) return;
           retainedPassStarted = false;
           updateAudioRetentionUi();
         } catch (error) {
@@ -6260,12 +6584,13 @@
         activeMeetingCreatedAt = activeMeetingCreatedAt || sessionStartedAt.toISOString();
         $('created-at').textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(activeMeetingCreatedAt));
         $('live-text').innerHTML = '<span class="typing-caret"></span>';
-        updateRecorderUi('connecting', resume ? '正在连接，准备继续录音…' : '会议模式已锁定，正在连接识别服务…');
-        const streamToken = ++activeAsrSessionToken;
+        setStage(waitingForMic ? stage : '麦克风已开启，正在连接识别服务');
         let handshakeStarted = false;
-        asrStartTimeoutTimer = setTimeout(() => failRecordingConnection('识别连接启动超时', streamToken), 15000);
+        asrStartTimeoutTimer = setTimeout(() => failRecordingConnection(
+          waitingForMic ? '等待授权超时，请检查浏览器的麦克风权限' : '识别连接超时，请检查网络后重试', streamToken), 15000);
         try {
-          asrStreamWs = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/asr/stream`);
+          asrStreamWs = openAsrTransport(requestedAsrChannel);
+          connecting = true;
         } catch (error) {
           failRecordingConnection(error.message || '无法连接实时转写服务', streamToken);
           return;
@@ -6278,6 +6603,7 @@
             sendingAudio = true;
             startRetainedAudioCapture(microphoneStream);
             updateRecorderUi('recording');
+            $('mic-feedback').textContent = '正在检测麦克风输入…';
             startTimer();
             if (handshakeStarted) { clearTimeout(asrStartTimeoutTimer); asrStartTimeoutTimer = null; }
           } catch (error) {
@@ -6299,7 +6625,15 @@
         };
         asrStreamWs.onerror = () => failRecordingConnection('无法连接实时转写服务', streamToken);
         asrStreamWs.onclose = () => failRecordingConnection('实时转写连接已断开', streamToken);
+      } catch (error) {
+        if (!editOnly && streamToken === activeAsrSessionToken) {
+          updateRecorderUi('error', error.message || '启动失败，请重试');
+        }
       } finally {
+        if (!editOnly && !connecting && streamToken === activeAsrSessionToken) {
+          if (recorderState === 'connecting') updateRecorderUi('error', '会议尚未保存，请检查网络后重试');
+          stopCaptureGraph();
+        }
         meetingCaptureStarting = false;
         updateAudioRetentionUi();
       }
@@ -6323,11 +6657,15 @@
         failRecordingConnection('连接已中断');
         return;
       }
+      recordingMic?.wake();
       timerBaseline = Date.now();
       resumeRetainedAudioCapture();
       sendingAudio = true;
       updateRecorderUi('recording', pauseCommitPending ? '继续录音中，上一段仍在整理…' : undefined);
       if (pauseCommitPending) $('latency-label').textContent = '上一段仍在后台整理';
+      $('mic-feedback').textContent = '已继续录音';
+      voiceHeard = false;
+      silentSamples = 0;
     }
 
     function finishRecording(message = '') {
@@ -6380,7 +6718,12 @@
       asrWindowCommitPending = pauseCommitPending = false;
       finalizeRetainedAudioCapture();
       stopCaptureGraph();
+      if (!message && !passHadText) {
+        message = !capturedSamples ? '本段没有收到麦克风音频，请检查输入设备后重试' :
+          voiceHeard ? '收到声音，但本段未识别到文字' : '未检测到声音，请检查麦克风或蓝牙耳机';
+      }
       updateRecorderUi('ended', message || '录音与最后一段识别已完成');
+      if (message) $('mic-feedback').textContent = message;
       maybeGenerateMeetingTitle({ force: true });
       void finalizeMeetingCaptureState();
       if (transcriptText() && (!summaryCustomized || !hasGeneratedSummary)) generateSummary();
@@ -6895,7 +7238,7 @@
     function openRequestedArea() {
       const params = new URLSearchParams(location.search);
       const area = params.get('area');
-      if (!['studio', 'clone', 'library'].includes(area)) return;
+      if (!['studio', 'clone', 'library', 'conversation'].includes(area)) return;
       if (area === 'clone') clonePendingPath = cloneLabPath(params.get('path'));
       switchProductView(area, teoreadLinkRequested());
     }
@@ -7252,9 +7595,15 @@
         $('service-state').querySelector('span').textContent = '部分状态不可用';
       } finally { clearTimeout(timeout); }
       try {
-        const channelsResponse = await fetch('/api/asr/channels', { cache: 'no-store' });
-        if (!channelsResponse.ok) throw new Error('channels unavailable');
-        const channelsData = await channelsResponse.json();
+        const catalogController = new AbortController();
+        const catalogTimer = setTimeout(() => catalogController.abort(), 9000);
+        let channelsData;
+        try {
+          const channelsResponse = await fetch('/api/asr/channels', { cache: 'no-store', signal: catalogController.signal });
+          if (!channelsResponse.ok) throw new Error('channels unavailable');
+          channelsData = await channelsResponse.json();
+        } finally { clearTimeout(catalogTimer); }
+        segmentPolicy = channelsData.stream_policy || {};
         if (storageMode === 'guest' && Number(channelsData.stream_policy && channelsData.stream_policy.max_connection_seconds) > 0) {
           asrPassLimitSeconds = Number(channelsData.stream_policy.max_connection_seconds);
           updateRecordingLimitUi();
@@ -7309,27 +7658,54 @@
         $('channel-label').textContent = selected ? selected.textContent.replace(/（.*?）/g, '').trim() : '自动识别';
         await refreshAsrRouteStatus();
       } catch (_) {
-        $('asr-route-status').textContent = '暂时无法获取识别渠道，请稍后刷新页面。';
+        $('asr-route-status').textContent = '无法读取识别渠道，请检查网络后重试。';
+        $('retry-asr-catalog').hidden = false;
       }
     }
 
     async function loadRealtimeModels() {
+      if (isRealtimeActive()) return;
       const select = $('conversation-model');
-      const previous = select.value;
+      const version = ++realtimeCatalogVersion;
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), 8000);
+      realtimeCatalogState = 'loading';
+      setRealtimeState(realtimeState);
       try {
-        const response = await fetch('/api/realtime/models');
-        if (!response.ok) throw new Error('模型列表不可用');
+        const response = await fetch('/api/realtime/models', {cache: 'no-store', signal: controller.signal});
+        if (!response.ok) throw new Error();
         const payload = await response.json();
+        if (version !== realtimeCatalogVersion) return;
         const models = Array.isArray(payload.models) ? payload.models.filter(model => storageMode !== 'guest' || model.id !== 'turn-chat') : [];
-        if (!models.length) throw new Error('没有可用的实时模型');
-        select.innerHTML = models.map((model) => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label || model.id)}</option>`).join('');
-        if (isRealtimeActive() || activeConversationId) select.value = previous;
-        else select.value = models.some(model => model.id === payload.default) ? payload.default : models[0].id;
-        setRealtimeState(realtimeState);
+        if (!models.length) throw new Error();
+        select.innerHTML = models.map(model => `<option value="${escapeHtml(model.id)}">${escapeHtml(model.label || model.id)}</option>`).join('');
+        select.value = models.some(model => model.id === payload.default) ? payload.default : models[0].id;
+        realtimeCatalog = payload;
+        realtimeCatalogState = 'ready';
+        setRealtimeState('idle');
       } catch (_) {
-        if (!select.options.length) select.innerHTML = '<option value="qwen-audio-3.0-realtime-plus">Qwen Audio 3.0 Realtime Plus</option>';
-      }
+        if (version !== realtimeCatalogVersion) return;
+        realtimeCatalogState = 'failed';
+        setRealtimeState('error');
+      } finally { clearTimeout(deadline); }
     }
+
+    window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
+      if (realtimeState === 'turn-ready') showConversationHelp(realtimeState);
+    });
+    $('conversation-reload').addEventListener('click', loadRealtimeModels);
+    $('conversation-login').addEventListener('click', () => openSharedLogin());
+    $('conversation-switch-turn').addEventListener('click', () => {
+      if (isRealtimeActive() || !hasVoiceSession()) return;
+      $('conversation-model').value = 'turn-chat';
+      setRealtimeState('idle');
+    });
+    $('conversation-replay').addEventListener('click', () => {
+      const reply = realtimeMessages.at(-1);
+      if (isRealtimeActive() || !turnMode() || reply?.role !== 'assistant') return;
+      voiceTurn = {controller:new AbortController(), submitted:true};
+      readTurnAnswer(voiceTurn, reply.text);
+    });
 
     document.querySelectorAll('.content-tab').forEach((button) => button.addEventListener('click', () => setActiveTab(button.dataset.tab)));
     document.querySelectorAll('.product-tab').forEach((button) => button.addEventListener('click', () => {
@@ -7544,6 +7920,7 @@
     $('asr-channel').addEventListener('change', confirmAsrSelection);
     $('confirm-asr-selection').addEventListener('click', confirmAsrSelection);
     $('open-recorder-channel').addEventListener('click', openRecorderChannels);
+    $('retry-asr-catalog').addEventListener('click', () => { $('retry-asr-catalog').hidden = true; refreshStatus(); });
     $('open-model-channels').addEventListener('click', () => openSettingsDialog('model-channels-section'));
     $('model-channels').addEventListener('click', (event) => {
       const probe = event.target.closest('[data-probe-channel]');
@@ -7716,6 +8093,7 @@
       event.returnValue = '';
     });
     window.addEventListener('pagehide', () => {
+      if (recordingMic) interruptActiveRecording({reason: 'page-hide'});
       stopCopilotAudio();
       invalidateCopilotDraft('teardown');
       if (copilotAnswerAbortController) copilotAnswerAbortController.abort();

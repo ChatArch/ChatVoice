@@ -37,9 +37,10 @@ test('pause after speech sends one finish and releases the microphone before loc
   let utterance;
   app.context.speechSynthesis={getVoices:()=>[{lang:'zh-CN',localService:true}],speak:item=>{utterance=item;},cancel(){}};
   const ws=await begin(app);
-  const input=app.run('realtimeInputProcessor');
+  // A queued callback can arrive after auto-submit has disconnected the processor.
+  const input=app.run('realtimeInputProcessor.onaudioprocess');
   for (const energy of [.08,.08,...Array(16).fill(0)]) {
-    input.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(4096).fill(energy)}});
+    input({inputBuffer:{getChannelData:()=>new Float32Array(4096).fill(energy)}});
   }
   assert.equal(ws.sent.filter(packet=>packet.type==='asr.stream.finish').length,1);
   assert.ok(app.tracks[0].stopped);
@@ -66,6 +67,7 @@ test('manual submit, a second question and text-only fallback use the same accou
     complete(ws);
     await app.settle(()=>app.run('realtimeState')==='turn-ready');
   }
+  assert.equal(app.element('conversation-replay').hidden,true,'network-only voices cannot replay a private answer');
   assert.equal(app.run('realtimeMessages.length'),4);
   const req=app.requests.filter(item=>item.url==='/api/realtime/turn');
   assert.equal(JSON.parse(req[1].body).messages.length,3);

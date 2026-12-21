@@ -158,6 +158,7 @@ Content-Type: application/json
 | `GET /api/voice-library/audio/{path}` | 只读试听音频（仅清单里列出的文件），支持 Range；`?download=1` 以附件下载 |
 | `GET /api/asr/channels` | 当前可选识别通道 |
 | `POST /api/asr` | multipart：`file`、可选 `channel`/`correct`；返回 `raw_text`、`corrected_text`、`channel`、`meta` |
+| `POST /api/asr/segment` | 访客与登录用户均可通过 HTTPS 提交短段，返回 `text`、实际 `channel` 和 `fallback_reason` |
 | `WS /ws/asr/stream` | 网页使用的有界 PCM16 流；不是通用云 ASR 协议 |
 | `POST /api/tts` | JSON 含 `text`，可选 `channel`、`voice`、`format`（`mp3` / `wav`）和布尔值 `save` |
 | `GET /api/voice-clone/status` | `voice-clone-qwen3` 的配置与健康状态。请在渠道里查看实际健康状态，`configured` 和 `ok` 只表示已配置 |
@@ -167,6 +168,10 @@ Content-Type: application/json
 | `DELETE /api/audio-library/{id}` | 删除自己的成品，需 `X-CSRF-Token` |
 | `GET /api/realtime/models` | 实时模型选择列表，不代表生成权限 |
 | `WS /ws/realtime?model={id}` | 当前 Qwen 实时语音代理 |
+
+**手机短段识别**。先读取 `GET /api/asr/channels` 的 `stream_policy.http_segments` 和 `segment_channel`，确认自动录音路径支持本地分段。每次向 `POST /api/asr/segment?channel=auto` 发送一段非空的 16 kHz、单声道、有符号小端 PCM16 原始字节，使用 `Content-Type: application/octet-stream`。每段最多 8 秒（256,000 字节），不附加 WAV 文件头。接口不保存录音，也不创建会议。
+
+`auto` 仅在已配置的自托管 Qwen3-ASR 回环服务和启用的 FunASR 设备中选择。可指定 `api-server`（限该回环服务）、`funasr-gpu` 或 `funasr-cpu`，显式选择失败时不会切换。响应中的 `text` 可为空字符串，未回退时 `fallback_reason` 为 `null`。请按录音顺序依次提交。每个 Web 进程最多同时处理 4 个短段推理。格式、长度或渠道无效时返回 400、413 或 415，读取超时返回 408，服务繁忙或不可用返回 503，推理超时返回 504。
 
 从 `GET /api/audio/channels` 取得渠道 ID 与所属音色。显式提供 `channel` 时，未知渠道、非 TTS 渠道或不属于该渠道的 `voice` 返回 400；渠道未配置或未接入返回 503，不静默回退。省略 `channel` 保留原有服务端活动 TTS 配置和默认音色行为。
 

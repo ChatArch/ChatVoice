@@ -39,6 +39,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, Web
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.concurrency import iterate_in_threadpool
+from starlette.requests import ClientDisconnect
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from chatvoice import __version__
@@ -901,6 +902,11 @@ def transcript_state_asset() -> FileResponse:
     return FileResponse(STATIC_DIR / "transcript-state.js", media_type="text/javascript")
 
 
+@app.get("/assets/mobile-audio.js")
+def mobile_audio_asset() -> FileResponse:
+    return FileResponse(STATIC_DIR / "mobile-audio.js", media_type="text/javascript")
+
+
 @app.head("/")
 def index_head() -> Response:
     return Response(status_code=200, media_type="text/html")
@@ -1234,16 +1240,34 @@ def _turn_chat_enabled() -> bool:
 
 @app.get("/api/realtime/models")
 def realtime_models(request: Request) -> JSONResponse:
-    try:
-        models = _available_realtime_models()
-    except Exception as exc:
-        logger.warning("Realtime model discovery failed: %s", type(exc).__name__)
+    turn_enabled = _turn_chat_enabled()
+    login_required = turn_enabled and not _auth_row(request, required=False)
+    if turn_enabled:
+        # Never block local recording on external model discovery. Advertise
+        # configured native choices alongside the signed-in local option.
+        ids = [v.strip() for v in _env_value("CHATVOICE_REALTIME_MODELS").split(",")]
+        ids += (_MODELS_CACHE.get("value") or {}).get("model_ids", [])
+        ids.append(REALTIME_MODEL)
+        models = [{"id": item, "label": _realtime_model_label(item)} for item in dict.fromkeys(ids)
+                  if isinstance(item, str) and _realtime_model_allowed(item)]
+    else:
+        try:
+            models = _available_realtime_models()
+        except Exception as exc:
+            logger.warning("Realtime model discovery failed: %s", type(exc).__name__)
+            models = []
+    if not models:
         models = [{"id": REALTIME_MODEL, "label": _realtime_model_label(REALTIME_MODEL)}]
     default_model = REALTIME_MODEL if any(item["id"] == REALTIME_MODEL for item in models) else models[0]["id"]
-    if _turn_chat_enabled() and _auth_row(request, required=False):
+    actual = _local_segment_route()
+    if turn_enabled and not login_required:
         models.insert(0, {"id": "turn-chat", "label": "分轮对话 · 本地识别 + CRS"})
         default_model = "turn-chat"
-    return JSONResponse({"default": default_model, "models": models}, headers={"Cache-Control": "private, no-store"})
+    return JSONResponse({"default": default_model, "models": models, "turn_login_required": login_required,
+                         "turn_asr": actual, "http_segments": actual is not None,
+                         "realtime_failure": _CHANNEL_HEALTH.view(REALTIME_CHANNEL_ID)["reason"]},
+                        headers={"Cache-Control": "private, no-store"})
+
 
 
 @app.post("/api/realtime/turn")
@@ -3526,6 +3550,10 @@ def _funasr_worker_python(device: str) -> Path | None:
 
 def _get_cached_funasr_model(model_name: str, device: str) -> tuple[Any, threading.Lock]:
     """Load one in-process model per device and serialize inference on it."""
+    cache_root = RUNTIME_ROOT / "model-cache"
+    os.environ.setdefault("MODELSCOPE_CACHE", str(cache_root / "modelscope"))
+    os.environ.setdefault("HF_HOME", str(cache_root / "huggingface"))
+    os.environ.setdefault("TRANSFORMERS_CACHE", str(cache_root / "transformers"))
     key = (model_name, device)
     with _FUNASR_CACHE_LOCK:
         model_lock = _FUNASR_MODEL_LOCKS.setdefault(key, threading.Lock())
@@ -3591,10 +3619,6 @@ def _funasr_asr(audio_bytes: bytes, filename: str, channel: str, device: str) ->
         wav_path = _convert_to_wav_if_needed(source_path)
         model_name = FUNASR_MODEL
         started = time.time()
-        cache_root = RUNTIME_ROOT / "model-cache"
-        os.environ.setdefault("MODELSCOPE_CACHE", str(cache_root / "modelscope"))
-        os.environ.setdefault("HF_HOME", str(cache_root / "huggingface"))
-        os.environ.setdefault("TRANSFORMERS_CACHE", str(cache_root / "transformers"))
         model_loaded = False
         try:
             model, model_lock = _get_cached_funasr_model(model_name, device)
@@ -3689,7 +3713,7 @@ def _extract_api_asr_text(payload: Any) -> tuple[str, str]:
     return "", ""
 
 
-def _api_server_asr(audio_bytes: bytes, filename: str) -> dict[str, Any]:
+def _api_server_asr(audio_bytes: bytes, filename: str, *, timeout: float | None = None) -> dict[str, Any]:
     if not ASR_API_URL:
         raise ValueError("CHATVOICE_ASR_API_URL is required when channel=api-server")
     body, boundary = _multipart_form_data(
@@ -3711,7 +3735,10 @@ def _api_server_asr(audio_bytes: bytes, filename: str) -> dict[str, Any]:
         def redirect_request(self, request, fp, code, msg, headers, newurl):
             return None
     try:
-        with urllib.request.build_opener(NoRedirect).open(request, timeout=ASR_API_TIMEOUT_SECONDS) as response:
+        # A loopback-only recognition worker must not inherit an external HTTP proxy.
+        opener = (urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+                  if QWEN_ASR else urllib.request.build_opener(NoRedirect))
+        with opener.open(request, timeout=ASR_API_TIMEOUT_SECONDS if timeout is None else timeout) as response:
             payload = json.loads(response.read(5_000_000).decode("utf-8"))
             status_code = response.status
     except urllib.error.HTTPError as exc:
@@ -4903,6 +4930,13 @@ async def clone_lab_proxy(request: Request, path: str = "") -> Response:
     return Response(result.body, status_code=result.status, headers=result.headers)
 
 
+def _local_segment_route() -> str | None:
+    actual = _ASR_ROUTER.status("auto")["actual"]
+    if actual in {"funasr-cpu", "funasr-gpu"} or (actual == "api-server" and QWEN_ASR):
+        return actual
+    return None
+
+
 @app.get("/api/asr/channels")
 def asr_channels(request: Request) -> JSONResponse:
     authenticated = _auth_row(request, required=False) is not None
@@ -4917,6 +4951,8 @@ def asr_channels(request: Request) -> JSONResponse:
             "context_seconds": ASR_STREAM_CONTEXT_SECONDS,
             "pause_counts_toward_limit": False,
             "can_continue_existing_meeting": True,
+            "http_segments": _local_segment_route() is not None,
+            "segment_channel": _local_segment_route(),
         },
     })
 
@@ -5350,6 +5386,130 @@ def cancel_meeting_import(import_token: str, request: Request) -> JSONResponse:
         )
         connection.commit()
     return JSONResponse({"cancelled": True})
+
+
+# Mobile browsers can reach ordinary HTTPS on networks that stall a WebSocket
+# upgrade. This path accepts only short PCM16 clips and server-owned recognizers.
+_SEGMENT_MAX_BYTES = 8 * 16000 * 2
+_SEGMENT_TIMEOUT = 25.0
+_SEGMENT_WORKERS = threading.BoundedSemaphore(4)
+
+
+async def _read_segment(request: Request) -> bytes:
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/octet-stream":
+        raise HTTPException(415, "请发送 16 kHz 单声道 PCM16 音频")
+    size = request.headers.get("content-length")
+    if size is not None:
+        if not size.isascii() or not size.isdigit() or len(size) > 18:
+            raise HTTPException(400, "音频长度无效")
+        if int(size) > _SEGMENT_MAX_BYTES:
+            raise HTTPException(413, "每段最多 8 秒")
+    pcm = bytearray()
+    async for chunk in request.stream():
+        if len(pcm) + len(chunk) > _SEGMENT_MAX_BYTES:
+            raise HTTPException(413, "每段最多 8 秒")
+        pcm.extend(chunk)
+    if not pcm or len(pcm) % 2 or (size is not None and int(size) != len(pcm)):
+        raise HTTPException(400, "音频缺失或 PCM16 帧不完整")
+    return bytes(pcm)
+
+
+def _segment_text(channel: str, pcm: bytes) -> str:
+    if channel == "api-server" and QWEN_ASR:
+        # Leave time for the managed worker to switch to its local standby.
+        result = _api_server_asr(pcm16_to_wav_bytes(pcm), "segment.wav", timeout=min(22, ASR_API_TIMEOUT_SECONDS))
+        return result["corrected_text"].strip()
+    if channel not in {"funasr-cpu", "funasr-gpu"}:
+        raise AsrUnavailable("需要本地识别服务")
+    # Feed the in-process recognizer in memory. The file upload helpers and
+    # optional subprocess worker are deliberately not used for microphone PCM.
+    try:
+        import numpy as np  # type: ignore  # Installed with optional FunASR.
+        model, lock = _get_cached_funasr_model(FUNASR_MODEL, "cpu" if channel == "funasr-cpu" else FUNASR_GPU_DEVICE)
+    except Exception:
+        raise FunasrUnavailableError("local recognizer unavailable") from None
+    samples = np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768
+    with lock:
+        result = model.generate(input=samples, language="zh", use_itn=True)
+    text = _extract_funasr_text(result)
+    return _simple_chinese_correction(text) if any(c.isalnum() for c in text) else ""
+
+
+def _segment_worker(channel: str, pcm: bytes) -> str:
+    if not _SEGMENT_WORKERS.acquire(blocking=False):
+        raise HTTPException(503, "识别服务繁忙，请稍后重试")
+    try:
+        return _segment_text(channel, pcm)
+    finally:
+        # Cancelling the waiting coroutine does not stop an in-flight thread.
+        _SEGMENT_WORKERS.release()
+
+
+@app.post("/api/asr/segment")
+async def asr_segment(request: Request, channel: str = "auto") -> JSONResponse:
+    """Like the microphone WebSocket, admit both guests and signed-in users."""
+    # Never call resolve("auto"): it may send audio to a configured cloud API.
+    candidates = [name for name in _ASR_ROUTER.auto_order()
+                  if name in {"funasr-gpu", "funasr-cpu"} or
+                  (name == "api-server" and QWEN_ASR and _ASR_ROUTER.api_server_configured)]
+    if channel != "auto":
+        if channel not in candidates:
+            raise HTTPException(400, "所选通道不支持本地分段识别")
+        candidates = [channel]
+    if not candidates:
+        raise HTTPException(503, "未启用本地识别服务")
+    try:
+        pcm = await asyncio.wait_for(_read_segment(request), timeout=8)
+    except ClientDisconnect:
+        raise HTTPException(400, "音频上传中断") from None
+    except asyncio.TimeoutError:
+        raise HTTPException(408, "音频上传超时") from None
+    deadline = time.monotonic() + _SEGMENT_TIMEOUT
+    silent = not any(pcm)
+    fallback = None
+    for actual in candidates:
+        if channel == "auto":
+            skip = _ASR_ROUTER._skip_reason(actual)
+            if skip:
+                fallback = fallback or skip
+                continue
+        if silent:
+            # An all-zero capture does not verify that inference works.
+            text = ""
+            break
+        started = time.monotonic()
+        _record_asr_started(actual)
+        try:
+            text = await asyncio.wait_for(
+                asyncio.to_thread(_segment_worker, actual, pcm), timeout=deadline - started,
+            )
+        except (ApiServerAsrError, FunasrUnavailableError) as exc:
+            _record_asr_error(actual, exc)
+            _ASR_ROUTER.mark_failure(exc.reason, channel=actual)
+            if channel != "auto":
+                raise HTTPException(503, "所选识别服务暂不可用") from None
+            fallback = fallback or exc.reason
+            continue
+        except asyncio.TimeoutError as exc:
+            _record_asr_error(actual, exc)
+            _ASR_ROUTER.mark_failure("timeout", channel=actual)
+            raise HTTPException(504, "本段识别超时，请重试") from None
+        except asyncio.CancelledError:
+            with _ASR_HEALTH_LOCK:
+                _ASR_HEALTH["inflight"] = max(0, _ASR_HEALTH["inflight"] - 1)
+            raise
+        except HTTPException as exc:
+            _record_asr_error(actual, exc)
+            raise
+        except Exception as exc:
+            _record_asr_error(actual, exc)
+            raise HTTPException(502, "本段识别失败，请重试") from None
+        _record_asr_success(actual, round((time.monotonic() - started) * 1000), len(text))
+        break
+    else:
+        raise HTTPException(503, "暂无可用的本地识别服务")
+    return JSONResponse({"text": text, "channel": actual, "fallback_reason": fallback},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/asr")

@@ -21,7 +21,7 @@ Token 继承所属账号的权限与状态。撤销、过期或账号停用后�
 
 ## 命令行合成
 
-客户端安装 `ChatVoice==0.6.6`。将 `VOICE_BASE_URL` 指向可信的服务根地址，通过凭据系统注入 `VOICE_API_TOKEN`。也可以用 `--url` 指定地址，用 `--token-env` 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 `http://127.0.0.1:18087`。客户端拒绝重定向。
+客户端安装 `ChatVoice==0.6.7`。将 `VOICE_BASE_URL` 指向可信的服务根地址，通过凭据系统注入 `VOICE_API_TOKEN`。也可以用 `--url` 指定地址，用 `--token-env` 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 `http://127.0.0.1:18087`。客户端拒绝重定向。
 
 ```bash
 chatvoice speech voices --json
@@ -184,7 +184,7 @@ with urlopen(request, timeout=30) as response:
 
 ## 部署者接入
 
-安装 `ChatVoice[web]==0.6.6` 或更新版本。要启用显式语言选择，请确认实验室 `/api/catalog` 的 `qwen3-tts-self` 条目在 `managedLanguages` 数组中列出支持的语言代码，并能将 `/api/action` 的 `language` 传给推理服务。
+安装 `ChatVoice[web]==0.6.7` 或更新版本。要启用显式语言选择，请确认实验室 `/api/catalog` 的 `qwen3-tts-self` 条目在 `managedLanguages` 数组中列出支持的语言代码，并能将 `/api/action` 的 `language` 传给推理服务。
 
 网页登录和 API Token 使用同一账号库；`/v1/*` 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 `CHATVOICE_CLONE_LAB_URL` 指定的回环实验室服务，沿用 `CHATVOICE_CLONE_LAB_ORIGIN` 与受管模型配置。模型服务和它们的内部 Token 不对外开放。
 

@@ -30,6 +30,12 @@ Account and guest data do not automatically migrate between modes. Sending audio
 3. Press the record button at the bottom and allow microphone access. Remote access requires HTTPS.
 4. Select **End** to release the microphone immediately. Wait for the transcript to save and, if you chose to keep the recording, for the upload to finish. If saving fails, select **Retry save**.
 
+### Recording on a phone
+
+Open the HTTPS page directly in Safari or Chrome, choose automatic recognition and tap Record. Allow microphone access if asked. Check the input indicator before speaking. The page requests access during the tap and starts sending audio after permission and meeting setup succeed. Mobile clients using a local recognizer can send short segments over HTTPS. Allow about 3–7 seconds for each utterance, plus processing time. Explicit external selections keep their own transports.
+
+If access was denied, allow the microphone in the site's browser settings. For silence, check the input device, Bluetooth headset and active calls. Keep the browser in the foreground. The page tries to resume interrupted audio and reports a missing input callback after about five seconds in the foreground. Locked screens and background tabs can interrupt capture. Return to the same meeting and tap Continue recording to start again.
+
 ### Continue recording in the same meeting {#resume}
 
 | Situation | What to do |
