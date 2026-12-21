@@ -628,6 +628,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在手机上录音
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#resume" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -639,7 +650,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         识别渠道与中断处理
@@ -733,7 +744,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         我的音色
@@ -744,7 +755,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         公开试听
@@ -1627,6 +1638,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        在手机上录音
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#resume" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1638,7 +1660,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         识别渠道与中断处理
@@ -1732,7 +1754,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         我的音色
@@ -1743,7 +1765,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         公开试听
@@ -1877,6 +1899,9 @@
 <li>点底部录音按钮，允许麦克风访问。远程访问需使用 HTTPS。</li>
 <li>点 <strong>结束</strong> 立即关闭麦克风。等待文字保存完成，保留录音时还要等待音频上传。若提示保存失败，点 <strong>重试保存</strong>。</li>
 </ol>
+<h3 id="_3">在手机上录音<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h3>
+<p>在 Safari 或 Chrome 中直接打开 HTTPS 页面，选择自动识别，点击录音并在系统询问时允许麦克风。看到“已收到声音”再开始正式发言。网页在用户点击时请求设备，得到许可并且会议保存成功后才开始传音。已配置本机识别的站点使用 HTTPS 顺序提交短段，默认等待约 3–7 秒的发言和停顿，再加上识别时间。手选外部渠道仍使用各自的连接方式。</p>
+<p>如果页面提示未授权，请在当前网站的浏览器设置中允许麦克风。若显示没有声音，先检查蓝牙耳机、通话占用及输入音量。录音时请保持页面在前台。系统打断音频后网页会尝试恢复，约 5 秒收不到采集回调时会停止并提示重试。网页无法保证锁屏或切后台期间持续收音。只要录音仍在本次会议中，回到前台后即可按提示续录。</p>
 <h3 id="resume">在原会议继续录音<a class="headerlink" href="#resume" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1918,7 +1943,7 @@
 </table>
 <p>仅转写会议续录后仍不保存原音。开启保留录音的会议会分别列出 <strong>录音 1</strong>、<strong>录音 2</strong> 等文件，只有所属账号可以逐段播放和下载。每个文件最大 128 MiB。若上传失败且出现 <strong>下载未上传的录音</strong>，请在离开页面或续录前下载。刷新后只能恢复已保存的内容。</p>
 <p>续录会保留已有标题、标签、手工纪要和待办。要另起一条记录或改变保留设置，请点 <strong>新建会议</strong>。<strong>清空</strong> 会移除当前会议的内容和全部关联录音，保留设置仍锁定。删除会议也会清理原音。</p>
-<h3 id="_3">识别渠道与中断处理<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h3>
+<h3 id="_4">识别渠道与中断处理<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
 <p>录音或导入期间不能切换识别渠道。下拉框仅列出服务端启用的选项。已配置自托管 Qwen3-ASR 时，识别会在约 3–7 秒的短段中寻找停顿，连续发言也会自动提交。画面出字还需要等待模型加载、推理和网络传输。FunASR CPU 主要用于调试和兜底。</p>
 <p><strong>豆包网页（实验）</strong> 需要手动选择。音频发送到豆包，使用网页游客协议，无需 API Key。网页协议可能变更。录音约每 3–6 秒自动提交一段，连续发言也无需按暂停。部分结果需等该段结束才出现。每段只发一次，最终文本以服务端收尾结果为准。打开设置不会自动发送音频。</p>
 <p>自动模式依次尝试已许可的火山语音识别、已配置的语音识别 API、已启用的本地 FunASR GPU 和 CPU。它会跳过已停用的设备，也不会选择豆包网页。选择外部渠道会发送音频，可能产生费用。某个渠道出现渠道级故障（未配置、鉴权、额度、网络、模型无法加载）时会暂时跳过它，坏的音频文件不会触发换渠道。云端尚未返回文字时，自动模式可将有限的未确认音频交给下一个渠道。若云端返回文字后中断，页面保留已显示的文字，不重放已确认音频。固定通道失败会显示原因，可手动选择其他渠道后在原会议续录。Agent Plan 使用前需由管理员确认套餐有效、无超额后付费及多用户服务许可。</p>
@@ -1968,14 +1993,14 @@
 </ul>
 <p>地址栏会记住当前页（<code>/?area=clone&amp;path=/samples</code>），刷新后回到原处；直接打开 <code>/clone/...</code> 会回到 voice 页面里显示。未配置 <code>CHATVOICE_CLONE_LAB_URL</code> 时这个区显示“还没有接入”。</p>
 <h2 id="voice-library">音色库<a class="headerlink" href="#voice-library" title="Permanent link">&para;</a></h2>
-<h3 id="_4">我的音色<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
+<h3 id="_5">我的音色<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
 <ol>
 <li>登录后打开 <strong>音色库 → 我的音色 → 添加音色</strong>，也可从 <strong>语音合成</strong> 右上角进入。页面显示当前账号已保存的音色数量和可用配额。</li>
 <li>为音色命名，选择一段 3–30 秒、最多 8 MiB 的录音，建议用 10–20 秒清晰的单人讲话。浏览器会在本机把可解码的音频转换为 24 kHz 单声道 PCM16 WAV。</li>
 <li>先试听，再按录音原语言填写逐字稿。确认拥有授权后点击 <strong>保存音色</strong>。参考音和逐字稿保存在当前账号下，不会进入公开试听或打包下载。再次点击 <strong>添加音色</strong> 可保存另一段授权录音。</li>
 <li>用播放器听参考原音。点击 <strong>用此音色合成</strong> 进入工作室。删除时需再次确认，删除参考音和逐字稿不会删除已保存的成品。</li>
 </ol>
-<h3 id="_5">公开试听<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
+<h3 id="_6">公开试听<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
 <p>音色库播放已部署的试听样本。<strong>按来源</strong> 可选引擎和音色，<strong>全部音色</strong> 可用同一段文字对比，<strong>收藏</strong> 只显示当前浏览器标星的音色。可切换试听文本，关闭 <strong>音量对齐</strong> 可听原始文件。每段可下载试听 MP3 和原始文件，<strong>下载全部试听</strong> 提供整包 ZIP。支持合成的音色显示 <strong>用这个音色合成</strong>，点击后会切到语音合成并选中相应音色。标记 <strong>仅试听</strong> 的样本只能用于比较。</p>
 <p>音频不在代码仓库和安装包里。部署时把 release 复制到数据根 <code>data/voice-library/</code>（逐段校验 SHA256），页面通过只读接口读取，支持 Range。</p>
 <h2 id="realtime">实时对话<a class="headerlink" href="#realtime" title="Permanent link">&para;</a></h2>

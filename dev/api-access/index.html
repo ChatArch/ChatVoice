@@ -1989,6 +1989,10 @@
 <td>multipart：<code>file</code>、可选 <code>channel</code>/<code>correct</code>；返回 <code>raw_text</code>、<code>corrected_text</code>、<code>channel</code>、<code>meta</code></td>
 </tr>
 <tr>
+<td><code>POST /api/asr/segment</code></td>
+<td>访客与登录用户均可通过 HTTPS 提交短段，返回 <code>text</code>、实际 <code>channel</code> 和 <code>fallback_reason</code></td>
+</tr>
+<tr>
 <td><code>WS /ws/asr/stream</code></td>
 <td>网页使用的有界 PCM16 流；不是通用云 ASR 协议</td>
 </tr>
@@ -2026,6 +2030,8 @@
 </tr>
 </tbody>
 </table>
+<p><strong>手机短段识别</strong>。先读取 <code>GET /api/asr/channels</code> 的 <code>stream_policy.http_segments</code> 和 <code>segment_channel</code>，确认自动录音路径支持本地分段。每次向 <code>POST /api/asr/segment?channel=auto</code> 发送一段非空的 16 kHz、单声道、有符号小端 PCM16 原始字节，使用 <code>Content-Type: application/octet-stream</code>。每段最多 8 秒（256,000 字节），不附加 WAV 文件头。接口不保存录音，也不创建会议。</p>
+<p><code>auto</code> 仅在已配置的自托管 Qwen3-ASR 回环服务和启用的 FunASR 设备中选择。可指定 <code>api-server</code>（限该回环服务）、<code>funasr-gpu</code> 或 <code>funasr-cpu</code>，显式选择失败时不会切换。响应中的 <code>text</code> 可为空字符串，未回退时 <code>fallback_reason</code> 为 <code>null</code>。请按录音顺序依次提交。每个 Web 进程最多同时处理 4 个短段推理。格式、长度或渠道无效时返回 400、413 或 415，读取超时返回 408，服务繁忙或不可用返回 503，推理超时返回 504。</p>
 <p>从 <code>GET /api/audio/channels</code> 取得渠道 ID 与所属音色。显式提供 <code>channel</code> 时，未知渠道、非 TTS 渠道或不属于该渠道的 <code>voice</code> 返回 400；渠道未配置或未接入返回 503，不静默回退。省略 <code>channel</code> 保留原有服务端活动 TTS 配置和默认音色行为。</p>
 <p>TTS 响应提供 <code>X-TTS-Channel</code>、<code>X-TTS-Provider</code>、<code>X-TTS-Model</code>、<code>X-TTS-Voice</code> 等元数据；调用方应核对渠道/音色与实际音频内容，而不仅是 HTTP 200。</p>
 <p><a href="../voice-cloning/">一次性克隆</a>要求登录和 <code>X-CSRF-Token</code>。用 <code>multipart/form-data</code> 提交以下字段，每个字段最多出现一次。</p>
