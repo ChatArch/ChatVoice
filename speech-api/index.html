@@ -865,16 +865,22 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
+    <nav class="md-nav" aria-label="命令行合成">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        从文字生成音频
+        注册个人音色，生成日语旁白
       
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -882,7 +888,7 @@
   <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        保存本次生成的音频
+        选择朗读语言
       
     </span>
   </a>
@@ -893,7 +899,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        接入自己的音色
+        从文字生成音频
       
     </span>
   </a>
@@ -904,7 +910,7 @@
   <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
-        接口与错误
+        保存本次生成的音频
       
     </span>
   </a>
@@ -913,6 +919,45 @@
       
         <li class="md-nav__item">
   <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        接入自己的音色
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="接入自己的音色">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        网页「我的音色」
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        接口与错误
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
     <span class="md-ellipsis">
       
         部署者接入
@@ -1523,16 +1568,22 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
+    <nav class="md-nav" aria-label="命令行合成">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        从文字生成音频
+        注册个人音色，生成日语旁白
       
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1540,7 +1591,7 @@
   <a href="#_3" class="md-nav__link">
     <span class="md-ellipsis">
       
-        保存本次生成的音频
+        选择朗读语言
       
     </span>
   </a>
@@ -1551,7 +1602,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        接入自己的音色
+        从文字生成音频
       
     </span>
   </a>
@@ -1562,7 +1613,7 @@
   <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
-        接口与错误
+        保存本次生成的音频
       
     </span>
   </a>
@@ -1571,6 +1622,45 @@
       
         <li class="md-nav__item">
   <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        接入自己的音色
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="接入自己的音色">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        网页「我的音色」
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        接口与错误
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_9" class="md-nav__link">
     <span class="md-ellipsis">
       
         部署者接入
@@ -1644,87 +1734,134 @@
 </tbody>
 </table>
 <p>一般客户端只需前两项。已有 Token 不自动增加权限；需要新用途时创建新 Token。完整 Token 只在创建时显示一次，保存到客户端的凭据系统，服务端保存其哈希。不要把它放进前端代码、网页 URL、Git 或分享的终端截图。遗失时撤销后重新创建。</p>
-<p>Token 继承所属账号的权限与状态。撤销、过期或账号停用后不能继续调用；普通成员不能靠勾选权限访问管理员的私人音色。网页 Cookie 不能代替以下接口的 Bearer Token。</p>
+<p>Token 继承所属账号的权限与状态。撤销、过期或账号停用后不能继续调用。账号之间不能互相使用私人音色。<code>/v1/*</code> 接口需要 Bearer Token。</p>
 <h2 id="_1">命令行合成<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
-<p>客户端安装 <code>ChatVoice==0.6.3</code>。将 <code>VOICE_BASE_URL</code> 指向可信的服务根地址，通过凭据系统注入 <code>VOICE_API_TOKEN</code>。也可以用 <code>--url</code> 指定地址，用 <code>--token-env</code> 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 <code>http://127.0.0.1:18087</code>。客户端拒绝重定向。</p>
+<p>客户端安装 <code>ChatVoice==0.6.4</code>。将 <code>VOICE_BASE_URL</code> 指向可信的服务根地址，通过凭据系统注入 <code>VOICE_API_TOKEN</code>。也可以用 <code>--url</code> 指定地址，用 <code>--token-env</code> 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 <code>http://127.0.0.1:18087</code>。客户端拒绝重定向。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>voices<span class="w"> </span>--json
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>gen<span class="w"> </span><span class="s2">"欢迎收听"</span><span class="w"> </span>--voice<span class="w"> </span>VOICE_ID<span class="w"> </span>--out<span class="w"> </span>welcome.wav<span class="w"> </span>--json
 </code></pre></div>
 <p>将 <code>VOICE_ID</code> 替换成音色列表中的 ID。预览不会联网或写文件。确认模型可能产生的费用后，追加 <code>--submit</code> 执行一次合成。输出文件需位于已有目录，扩展名为 <code>.wav</code> 或 <code>.mp3</code>，已有文件不会被覆盖。把正文参数改为 <code>-</code> 可读取标准输入。可用 <code>--model</code> 指定音色支持的模型，或用 <code>--save</code> 同步保存到账号作品库，后者需要 <code>audio:write</code>。若请求超时，请先确认服务端状态再重试。</p>
-<h2 id="_2">从文字生成音频<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<h3 id="_2">注册个人音色，生成日语旁白<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h3>
+<p>准备授权录音和逐字稿。以下命令默认只在本机校验，适合先检查文件。用 <code>--prompt-text -</code> 从标准输入读取逐字稿，避免将内容写进命令历史。</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>register<span class="w"> </span>--name<span class="w"> </span><span class="s2">"旁白"</span><span class="w"> </span>--reference<span class="w"> </span>narration.wav<span class="w"> </span>--prompt-text<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>transcript.txt
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>gen<span class="w"> </span><span class="s2">"今日はいい天気ですね。"</span><span class="w"> </span>--voice<span class="w"> </span>VOICE_ID<span class="w"> </span>--language<span class="w"> </span>ja<span class="w"> </span>--out<span class="w"> </span>narration-ja.wav
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>delete<span class="w"> </span>VOICE_ID
+</code></pre></div>
+<ol>
+<li>先运行第一条。核实授权后，在 <code>&lt; transcript.txt</code> 之前加上 <code>--consent --submit</code> 提交注册，记下返回的 <code>id</code>。</li>
+<li>将第二条中的 <code>VOICE_ID</code> 替换为该 ID，加上 <code>--submit</code> 生成日语音频。每段旁白都可沿用此 ID。</li>
+<li>需要清理音色时，将第三条中的占位符替换为同一个 ID，核对后再加 <code>--submit</code> 删除。注册和删除都需要 <code>voices:write</code>。</li>
+</ol>
+<h2 id="_3">选择朗读语言<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<p>Qwen3-TTS 接受 <code>POST /v1/audio/speech</code> 的可选字段 <code>language</code>。例如 <code>{"input":"おはようございます。","voice":"VOICE_ID","language":"ja"}</code>。输入应为目标语言的文字，服务不会翻译。逐字稿始终与参考录音一致。</p>
+<p>可选代码为 <code>zh</code> 中文、<code>ja</code> 日语、<code>en</code> 英语、<code>ko</code> 韩语、<code>de</code> 德语、<code>fr</code> 法语、<code>ru</code> 俄语、<code>pt</code> 葡萄牙语、<code>es</code> 西班牙语、<code>it</code> 意大利语及 <code>auto</code> 自动识别。省略字段会沿用后端默认值。CosyVoice 和系统音色请省略此字段。未知代码或不匹配的模型会返回 400。若实验室目录未声明支持指定语种，服务返回 503 和 <code>language_unavailable</code>，不会提交合成。</p>
+<h2 id="_4">从文字生成音频<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
 <p>下面以 <code>VOICE_BASE_URL</code> 表示你的 Voice HTTPS 根地址。示例凭据从环境变量读取；在长期脚本中应由 ChatEnv、系统钥匙串或应用的秘密管理器注入。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">VOICE_BASE_URL</span><span class="o">=</span><span class="s1">'https://voice.example.com'</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1"># VOICE_API_TOKEN 由本机凭据系统提供，不在示例中填写真实值。</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>curl<span class="w"> </span>--fail-with-body<span class="w"> </span><span class="s2">"</span><span class="nv">$VOICE_BASE_URL</span><span class="s2">/v1/voices"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$VOICE_API_TOKEN</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">VOICE_BASE_URL</span><span class="o">=</span><span class="s1">'https://voice.example.com'</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># VOICE_API_TOKEN 由本机凭据系统提供，不在示例中填写真实值。</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>curl<span class="w"> </span>--fail-with-body<span class="w"> </span><span class="s2">"</span><span class="nv">$VOICE_BASE_URL</span><span class="s2">/v1/voices"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$VOICE_API_TOKEN</span><span class="s2">"</span>
 </code></pre></div>
 <p>从结果中选择 <code>id</code>。管理员已配置的 <strong>Rex QR-07</strong> 使用固定 ID <code>rex-qr-07</code>，默认模型为 <code>qwen3-tts</code>。它不是所有部署或所有账号的公共音色；以当前 Token 的音色列表为准。自定义音色使用注册接口返回的 ID。</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">base</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">token</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">]</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"你好，这段语音通过我自己的 Voice 服务生成。"</span><span class="p">,</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="s2">"voice"</span><span class="p">:</span> <span class="s2">"rex-qr-07"</span><span class="p">,</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    <span class="s2">"response_format"</span><span class="p">:</span> <span class="s2">"wav"</span><span class="p">,</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">}</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>    <span class="n">base</span> <span class="o">+</span> <span class="s2">"/v1/audio/speech"</span><span class="p">,</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">token</span><span class="p">,</span>
-<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="p">)</span>
-<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="n">output</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"voice-demo.wav"</span><span class="p">)</span>
-<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="k">if</span> <span class="n">output</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>    <span class="k">raise</span> <span class="ne">FileExistsError</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
-<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">180</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
-<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>    <span class="n">audio</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>    <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get_content_type</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"audio/wav"</span><span class="p">:</span>
-<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"服务没有返回 WAV"</span><span class="p">)</span>
-<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"实际音色："</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Voice"</span><span class="p">))</span>
-<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"实际模型："</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Model"</span><span class="p">))</span>
-<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="k">with</span> <span class="n">output</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"xb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
-<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>    <span class="n">stream</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">audio</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">base</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">token</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">]</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"你好，这段语音通过我自己的 Voice 服务生成。"</span><span class="p">,</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="s2">"voice"</span><span class="p">:</span> <span class="s2">"rex-qr-07"</span><span class="p">,</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="s2">"response_format"</span><span class="p">:</span> <span class="s2">"wav"</span><span class="p">,</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="p">}</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>    <span class="n">base</span> <span class="o">+</span> <span class="s2">"/v1/audio/speech"</span><span class="p">,</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">token</span><span class="p">,</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="p">)</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="n">output</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"voice-demo.wav"</span><span class="p">)</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="k">if</span> <span class="n">output</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="k">raise</span> <span class="ne">FileExistsError</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">180</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="n">audio</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get_content_type</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"audio/wav"</span><span class="p">:</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"服务没有返回 WAV"</span><span class="p">)</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"实际音色："</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Voice"</span><span class="p">))</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"实际模型："</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Model"</span><span class="p">))</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a><span class="k">with</span> <span class="n">output</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"xb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>    <span class="n">stream</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">audio</span><span class="p">)</span>
 </code></pre></div>
 <p><code>model</code> 可省略，此时采用所选音色的默认模型；显式模型必须是该音色支持的组合。<code>response_format</code> 为 <code>wav</code> 或 <code>mp3</code>，默认 WAV。自建模型先生成原始 WAV，MP3 由服务端转换。接口返回音频二进制，不是 Base64 JSON，也不是事件流。</p>
 <p>响应的 <code>X-TTS-Provider</code>、<code>X-TTS-Model</code>、<code>X-TTS-Voice</code> 说明实际后端和固定音色 ID。请求模型可以是简写，响应模型可能是完整 checkpoint 名称。当前为一次请求返回完整音频，不提供流式语音。</p>
-<h2 id="_3">保存本次生成的音频<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<h2 id="_5">保存本次生成的音频<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
 <p>默认只返回音频。需要在本账号保留 <strong>30 天</strong>时，向请求中加入 JSON 布尔字段 <code>"save": true</code>。Token 需要同时拥有 <code>speech:generate</code> 和 <code>audio:write</code> 权限。响应仍返回音频，新增的 <code>X-Audio-Id</code> 响应头给出成品 ID。查阅<a href="../audio-library/">我的合成音频</a>了解读取、配额与删除方式。</p>
-<h2 id="_4">接入自己的音色<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h2>
+<h2 id="_6">接入自己的音色<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
 <p>准备本人或已获授权的参考录音：<strong>3–30 秒、PCM16 WAV、单声道或双声道、16–48 kHz、最大 4 MiB</strong>。参考文字必须与录音内容对应，长度为 1–500 字符。干净、连续的人声更适合作为参考。</p>
 <p>使用带 <code>voices:write</code> 的 Token 注册一次，之后只需传返回的 ID，无需每次上传录音：</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">body</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"我的旁白音色"</span><span class="p">,</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="s2">"reference_audio_base64"</span><span class="p">:</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>        <span class="n">Path</span><span class="p">(</span><span class="s2">"my-reference.wav"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">(),</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="s2">"prompt_text"</span><span class="p">:</span> <span class="s2">"这里填写这段参考录音实际说出的完整文字。"</span><span class="p">,</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="s2">"consent"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="p">}</span>
-<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/v1/voices"</span><span class="p">,</span>
-<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">],</span>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
-<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="p">)</span>
-<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
-<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">response</span><span class="p">))</span>  <span class="c1"># 保存返回的音色 ID</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">body</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"我的旁白音色"</span><span class="p">,</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="s2">"reference_audio_base64"</span><span class="p">:</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>        <span class="n">Path</span><span class="p">(</span><span class="s2">"my-reference.wav"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">(),</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="s2">"prompt_text"</span><span class="p">:</span> <span class="s2">"这里填写这段参考录音实际说出的完整文字。"</span><span class="p">,</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="s2">"consent"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="p">}</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/v1/voices"</span><span class="p">,</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">],</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="p">)</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
+<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">response</span><span class="p">))</span>  <span class="c1"># 保存返回的音色 ID</span>
 </code></pre></div>
 <p>将返回的 <code>id</code> 用作生成请求的 <code>voice</code>。默认每个账号最多保存 8 个音色、合计 32 MiB 参考音频。自己的参考录音和文字存储在服务端私有运行目录，归属于注册账号；其他账号不能列出、生成或删除它。Token 撤销不自动删除音色，可换用同一账号的新 Token。</p>
 <p>用带 <code>voices:write</code> 的 Token 调用 <code>DELETE /v1/voices/{id}</code> 删除自己的参考音和逐字稿。服务内建音色不可通过该接口删除。已有成品与下载副本独立保留，不需要的成品请另行调用 <code>DELETE /v1/audio/{id}</code> 删除。</p>
 <p>网页<a href="../voice-cloning/">一次性克隆</a>仅在本次合成中使用参考音和逐字稿。选择保存成品也不会注册音色，成品元数据中的临时 <code>voice</code> ID 无法再次用于合成。</p>
-<h2 id="_5">接口与错误<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
+<h3 id="_7">网页「我的音色」<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h3>
+<p>网页、CLI 和 API 共用同一账号下的个人音色。以下网页接口需要登录会话，所有写操作都需要 <code>X-CSRF-Token</code>。即使持有 <code>voices:read</code>，仅凭 Bearer Token 也无法下载参考原音。</p>
+<table>
+<thead>
+<tr>
+<th>网页接口</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/my-voices</code></td>
+<td>返回个人音色和配额，不请求推理服务</td>
+</tr>
+<tr>
+<td><code>POST /api/my-voices</code></td>
+<td>使用与 <code>POST /v1/voices</code> 相同的 JSON 注册，名称为 1–80 个字符</td>
+</tr>
+<tr>
+<td><code>GET /api/my-voices/{id}/reference</code></td>
+<td>仅本账号可试听已保存的 WAV 参考原音</td>
+</tr>
+<tr>
+<td><code>POST /api/my-voices/speech</code></td>
+<td>使用 <code>/v1/audio/speech</code> 的合成参数，必须提供本账号的个人音色 ID</td>
+</tr>
+<tr>
+<td><code>DELETE /api/my-voices/{id}</code></td>
+<td>删除参考原音和逐字稿</td>
+</tr>
+</tbody>
+</table>
+<p>临时克隆使用 <code>POST /api/voice-clone/speech</code>，可在 multipart 表单中附带相同的 <code>language</code> 代码。</p>
+<h2 id="_8">接口与错误<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -1771,7 +1908,7 @@
 </tr>
 </tbody>
 </table>
-<p>自建模型生成文字最多 1000 字符，云舟最多 800 字符；音色列表的 <code>max_input_characters</code> 给出对应上限。长稿按句或段落拆分，缓存时同时包含文字、音色 ID、模型与格式，避免换音色后复用旧文件。服务按账号限制请求速率和并发，新增 Token 不会绕过同一账号的限制。</p>
+<p>自建模型生成文字最多 1000 字符，云舟最多 800 字符。音色列表的 <code>max_input_characters</code> 给出对应上限。长稿按句或段落拆分，缓存时同时包含文字、音色 ID、模型、语言与格式。服务按账号限制请求速率和并发，新增 Token 不会绕过同一账号的限制。</p>
 <table>
 <thead>
 <tr>
@@ -1811,8 +1948,8 @@
 </tbody>
 </table>
 <p>超时不一定能撤销已开始的 GPU 推理。客户端不要自动并发重试，不要在失败后悄悄切换音色或收费后端。</p>
-<h2 id="_6">部署者接入<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
-<p>使用 <code>ChatVoice[web]==0.6.3</code> 或更新版本即可使用 <code>/v1/voices</code>、<code>/v1/audio/speech</code> 和成品库。PyPI 的 0.5.3 版本不含这些接口。</p>
+<h2 id="_9">部署者接入<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h2>
+<p>安装 <code>ChatVoice[web]==0.6.4</code> 或更新版本。要启用显式语言选择，请确认实验室 <code>/api/catalog</code> 的 <code>qwen3-tts-self</code> 条目在 <code>managedLanguages</code> 数组中列出支持的语言代码，并能将 <code>/api/action</code> 的 <code>language</code> 传给推理服务。</p>
 <p>网页登录和 API Token 使用同一账号库；<code>/v1/*</code> 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 <code>CHATVOICE_CLONE_LAB_URL</code> 指定的回环实验室服务，沿用 <code>CHATVOICE_CLONE_LAB_ORIGIN</code> 与受管模型配置。模型服务和它们的内部 Token 不对外开放。</p>
 <p>系统音色复用已有的独立 TTS 配置，只有明确选择系统音色时才调用相应服务。音色列表包含已配置的能力，并不等于所有模型刚刚通过真实合成探测；上线仍要真实生成、核对模型/音色响应头并完整解码音频。</p>
 <p>单进程内按账号共享额度。默认每分钟读取音色或成品合计 60 次、合成 6 次，每小时注册 6 次、删除 30 次。默认同一账号同时只能进行一次合成或注册。合成的并发数和每分钟次数可用 <code>CHATVOICE_SPEECH_CONCURRENCY</code>、<code>CHATVOICE_SPEECH_PER_MINUTE</code> 调整，也可用 <code>CHATVOICE_SPEECH_ACCOUNT_LIMITS</code> 只为指定账号放宽（见<a href="../configuration/#runtime">配置</a>）；注册始终独占，不与同账号的合成并行。网页的一次性克隆和成品读取、删除也计入相应额度。多 worker 部署前须引入共享限流器。</p>

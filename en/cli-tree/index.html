@@ -1690,7 +1690,7 @@
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── serve  # Start packaged ChatVoice services; long-running side effects.
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── service  # Plan and inspect ChatVoice service deployment.
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── speech  # List voices and synthesize speech through a running ChatVoice service.
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── speech  # Manage personal voices and synthesize speech through a running ChatVoice service.
 <a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>└── tokens  # Manage service API tokens; remote credential side effects.
 </code></pre></div>
 <p>Top-level <a href="../migration/">dump and load</a> move private text and account metadata without credentials or media. For <code>load</code>, <code>--force</code> also accepts the alias <code>--backup-existing</code>. <code>load --help</code> shows the two arguments to <code>--password-env ACCOUNT ENV</code>.</p>
@@ -1732,10 +1732,12 @@
 <p>Service plan neither installs systemd units nor restarts a service. Only explicit <code>--ensure-dirs</code> creates runtime directories.</p>
 <h2 id="speech"><code>speech</code><a class="headerlink" href="#speech" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>chatvoice speech
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>├── gen &lt;TEXT&gt; [--voice VOICE] [--model MODEL] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit speech synthesis. Pass - to read text from stdin.
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List the voices accessible to this token.
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>├── delete &lt;VOICE-ID&gt; [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or delete a personal voice. Saved clips remain separate.
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>├── gen &lt;TEXT&gt; [--voice VOICE] [--model MODEL] [--language LANGUAGE] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit speech synthesis. Pass - to read text from stdin.
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>├── register [--name NAME] [--reference REFERENCE] [--prompt-text PROMPT-TEXT] [--consent] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Validate a reference offline or register it with explicit consent.
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List the voices accessible to this token.
 </code></pre></div>
-<p>Use <code>--voice</code> and <code>--out</code> with <code>gen</code>. See <a href="../speech-api/">Speech API</a> for token scopes, preview and submission.</p>
+<p>Use <code>--name</code>, <code>--reference</code> and <code>--prompt-text</code> with <code>register</code>. Add <code>--consent --submit</code> to upload an authorized reference. Use <code>--voice</code> and <code>--out</code> with <code>gen</code>, optionally adding <code>--language ja</code> for Japanese on Qwen3-TTS. Both <code>gen</code> and <code>delete</code> preview by default and require <code>--submit</code> to execute. See <a href="../speech-api/">Speech API</a>.</p>
 <h2 id="tokens"><code>tokens</code><a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>chatvoice tokens
 <a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>├── create [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--name NAME] [--expires-days EXPIRES-DAYS] [--scope SCOPES] [--timeout TIMEOUT] [--json]  # Create a remote token; prints its secret value exactly once.

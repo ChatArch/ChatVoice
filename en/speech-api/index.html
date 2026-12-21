@@ -865,6 +865,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Speech CLI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#register-a-voice-and-generate-japanese-narration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Register a voice and generate Japanese narration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-a-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Select a language
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -897,6 +925,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Register your own voice">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#my-voices-in-the-web-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        My Voices in the web app
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1523,6 +1568,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Speech CLI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#register-a-voice-and-generate-japanese-narration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Register a voice and generate Japanese narration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-a-language" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Select a language
+      
+    </span>
+  </a>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1555,6 +1628,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Register your own voice">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#my-voices-in-the-web-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        My Voices in the web app
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1644,48 +1734,62 @@
 </tbody>
 </table>
 <p>Most clients need only the first two. Existing tokens do not gain scopes automatically. The complete token is shown once; store it in your client's secret manager. The server stores a hash. Do not embed tokens in frontend code, URLs, Git or shared screenshots.</p>
-<p>Tokens inherit their account's access. Revoked or expired tokens and disabled accounts are rejected. A member cannot access an administrator's private voice by selecting more scopes. Browser cookies do not substitute for Bearer authentication on these routes.</p>
+<p>Tokens inherit their account's access. Revoked or expired tokens and disabled accounts are rejected. Private voices belong to a single account. The <code>/v1/*</code> routes require Bearer authentication.</p>
 <h2 id="speech-cli">Speech CLI<a class="headerlink" href="#speech-cli" title="Permanent link">&para;</a></h2>
-<p>Install <code>ChatVoice==0.6.3</code> on the client. Set <code>VOICE_BASE_URL</code> to the trusted service origin and inject <code>VOICE_API_TOKEN</code> through your secret manager. Use <code>--url</code> to override the origin and <code>--token-env</code> to name another environment variable. Remote origins require HTTPS. HTTP is accepted only for loopback development, defaulting to <code>http://127.0.0.1:18087</code>. Redirects are rejected.</p>
+<p>Install <code>ChatVoice==0.6.4</code> on the client. Set <code>VOICE_BASE_URL</code> to the trusted service origin and inject <code>VOICE_API_TOKEN</code> through your secret manager. Use <code>--url</code> to override the origin and <code>--token-env</code> to name another environment variable. Remote origins require HTTPS. HTTP is accepted only for loopback development, defaulting to <code>http://127.0.0.1:18087</code>. Redirects are rejected.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>voices<span class="w"> </span>--json
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>gen<span class="w"> </span><span class="s2">"Welcome"</span><span class="w"> </span>--voice<span class="w"> </span>VOICE_ID<span class="w"> </span>--out<span class="w"> </span>welcome.wav<span class="w"> </span>--json
 </code></pre></div>
 <p>Use an ID from the list. Preview works offline and creates no file. Add <code>--submit</code> once you accept any model charges. Choose a new <code>.wav</code> or <code>.mp3</code> path in an existing directory. Pass <code>-</code> for text on stdin, <code>--model</code> to choose a supported model, or <code>--save</code> to also keep the clip in your account with <code>audio:write</code>. Check the service before retrying a timed-out request.</p>
+<h3 id="register-a-voice-and-generate-japanese-narration">Register a voice and generate Japanese narration<a class="headerlink" href="#register-a-voice-and-generate-japanese-narration" title="Permanent link">&para;</a></h3>
+<p>Prepare an authorized recording and its transcript. These commands preview locally by default. Pass <code>--prompt-text -</code> to read the transcript from stdin and keep it out of shell history.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>register<span class="w"> </span>--name<span class="w"> </span><span class="s2">"Narrator"</span><span class="w"> </span>--reference<span class="w"> </span>narration.wav<span class="w"> </span>--prompt-text<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>transcript.txt
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>gen<span class="w"> </span><span class="s2">"今日はいい天気ですね。"</span><span class="w"> </span>--voice<span class="w"> </span>VOICE_ID<span class="w"> </span>--language<span class="w"> </span>ja<span class="w"> </span>--out<span class="w"> </span>narration-ja.wav
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>delete<span class="w"> </span>VOICE_ID
+</code></pre></div>
+<ol>
+<li>Run the first command to validate the file. Once you have permission, add <code>--consent --submit</code> before <code>&lt; transcript.txt</code> to register the voice. Keep the returned <code>id</code>.</li>
+<li>Replace <code>VOICE_ID</code> in the second command with that ID. Add <code>--submit</code> to generate Japanese audio. Reuse the ID across clips.</li>
+<li>To remove a voice, replace the placeholder in the last command, check the ID, then add <code>--submit</code>. Registration and deletion both require <code>voices:write</code>.</li>
+</ol>
+<h2 id="select-a-language">Select a language<a class="headerlink" href="#select-a-language" title="Permanent link">&para;</a></h2>
+<p>Qwen3-TTS accepts an optional <code>language</code> field on <code>POST /v1/audio/speech</code>. A Japanese request can use <code>{"input":"おはようございます。","voice":"VOICE_ID","language":"ja"}</code>. Supply the text in the target language. The service does not translate it. The reference transcript must still match the original recording.</p>
+<p>Use <code>zh</code> for Chinese, <code>ja</code> for Japanese, <code>en</code> for English, <code>ko</code> for Korean, <code>de</code> for German, <code>fr</code> for French, <code>ru</code> for Russian, <code>pt</code> for Portuguese, <code>es</code> for Spanish, <code>it</code> for Italian or <code>auto</code> for detection. Omit the field for the backend default or when using CosyVoice or system voices. Unknown codes and incompatible models return 400. When the lab does not advertise the selected language, ChatVoice returns 503 with <code>language_unavailable</code> before sending a synthesis request.</p>
 <h2 id="generate-speech">Generate speech<a class="headerlink" href="#generate-speech" title="Permanent link">&para;</a></h2>
 <p>Use your deployment's HTTPS origin as <code>VOICE_BASE_URL</code>, and inject <code>VOICE_API_TOKEN</code> from a secret manager.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">VOICE_BASE_URL</span><span class="o">=</span><span class="s1">'https://voice.example.com'</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>curl<span class="w"> </span>--fail-with-body<span class="w"> </span><span class="s2">"</span><span class="nv">$VOICE_BASE_URL</span><span class="s2">/v1/voices"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$VOICE_API_TOKEN</span><span class="s2">"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">VOICE_BASE_URL</span><span class="o">=</span><span class="s1">'https://voice.example.com'</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>curl<span class="w"> </span>--fail-with-body<span class="w"> </span><span class="s2">"</span><span class="nv">$VOICE_BASE_URL</span><span class="s2">/v1/voices"</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$VOICE_API_TOKEN</span><span class="s2">"</span>
 </code></pre></div>
 <p>Choose an accessible <code>id</code> from that response. Where configured for the owner, <strong>Rex QR-07</strong> has the stable ID <code>rex-qr-07</code> and default model <code>qwen3-tts</code>. It is not a public voice on every deployment or for every account. Registered voices use the ID returned during registration.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"Hello. This audio is generated by my own Voice service."</span><span class="p">,</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="s2">"voice"</span><span class="p">:</span> <span class="s2">"rex-qr-07"</span><span class="p">,</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="s2">"response_format"</span><span class="p">:</span> <span class="s2">"wav"</span><span class="p">,</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">}</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/v1/audio/speech"</span><span class="p">,</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">],</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">)</span>
-<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="n">output</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"voice-demo.wav"</span><span class="p">)</span>
-<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="k">if</span> <span class="n">output</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="k">raise</span> <span class="ne">FileExistsError</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
-<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">180</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
-<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>    <span class="n">audio</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>    <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get_content_type</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"audio/wav"</span><span class="p">:</span>
-<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Expected a WAV response"</span><span class="p">)</span>
-<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Voice:"</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Voice"</span><span class="p">))</span>
-<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Model:"</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Model"</span><span class="p">))</span>
-<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="k">with</span> <span class="n">output</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"xb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
-<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>    <span class="n">stream</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">audio</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"Hello. This audio is generated by my own Voice service."</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="s2">"voice"</span><span class="p">:</span> <span class="s2">"rex-qr-07"</span><span class="p">,</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="s2">"response_format"</span><span class="p">:</span> <span class="s2">"wav"</span><span class="p">,</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="p">}</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/v1/audio/speech"</span><span class="p">,</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">],</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="p">)</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="n">output</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"voice-demo.wav"</span><span class="p">)</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="k">if</span> <span class="n">output</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>    <span class="k">raise</span> <span class="ne">FileExistsError</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">180</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="n">audio</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>    <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get_content_type</span><span class="p">()</span> <span class="o">!=</span> <span class="s2">"audio/wav"</span><span class="p">:</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Expected a WAV response"</span><span class="p">)</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Voice:"</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Voice"</span><span class="p">))</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Model:"</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"X-TTS-Model"</span><span class="p">))</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="k">with</span> <span class="n">output</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"xb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>    <span class="n">stream</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">audio</span><span class="p">)</span>
 </code></pre></div>
 <p>Omit <code>model</code> to use the selected voice's default. An explicit model must be supported by that voice. <code>response_format</code> accepts <code>wav</code> or <code>mp3</code> and defaults to WAV. Self-hosted backends generate WAV first; the service converts MP3. Responses contain audio bytes, not base64 JSON or a stream of events.</p>
 <p><code>X-TTS-Provider</code>, <code>X-TTS-Model</code> and <code>X-TTS-Voice</code> identify the actual result. A short request model alias may resolve to a full checkpoint name in the response. This endpoint returns complete audio rather than streaming chunks.</p>
@@ -1694,32 +1798,65 @@
 <h2 id="register-your-own-voice">Register your own voice<a class="headerlink" href="#register-your-own-voice" title="Permanent link">&para;</a></h2>
 <p>Use your own voice or an explicitly authorized recording: <strong>3–30 seconds, PCM16 WAV, mono or stereo, 16–48 kHz, up to 4 MiB</strong>. Supply an accurate transcript of 1–500 characters. Clean, continuous speech works best as a reference.</p>
 <p>With <code>voices:write</code>, register once and reuse the returned ID:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"My narration voice"</span><span class="p">,</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="s2">"reference_audio_base64"</span><span class="p">:</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>        <span class="n">Path</span><span class="p">(</span><span class="s2">"my-reference.wav"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">(),</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="s2">"prompt_text"</span><span class="p">:</span> <span class="s2">"The exact words spoken in this reference recording."</span><span class="p">,</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="s2">"consent"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="p">}</span>
-<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/v1/voices"</span><span class="p">,</span>
-<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">],</span>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
-<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="p">)</span>
-<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
-<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">response</span><span class="p">))</span>  <span class="c1"># Keep the returned voice ID.</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">urlopen</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">payload</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"My narration voice"</span><span class="p">,</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"qwen3-tts"</span><span class="p">,</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="s2">"reference_audio_base64"</span><span class="p">:</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>        <span class="n">Path</span><span class="p">(</span><span class="s2">"my-reference.wav"</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">(),</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="s2">"prompt_text"</span><span class="p">:</span> <span class="s2">"The exact words spoken in this reference recording."</span><span class="p">,</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="s2">"consent"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="p">}</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="n">request</span> <span class="o">=</span> <span class="n">Request</span><span class="p">(</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>    <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_BASE_URL"</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"/v1/voices"</span><span class="p">,</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>    <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>    <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="s2">"Bearer "</span> <span class="o">+</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"VOICE_API_TOKEN"</span><span class="p">],</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>             <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">},</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="p">)</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="k">with</span> <span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>
+<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">response</span><span class="p">))</span>  <span class="c1"># Keep the returned voice ID.</span>
 </code></pre></div>
 <p>Use the returned <code>id</code> as <code>voice</code> in a speech request. The default quota is eight voices and 32 MiB of reference audio per account. References and transcripts are stored privately and belong to the registering account. Other accounts cannot list, use or delete them. Revoking a token does not delete its account's voices; a new token for the same account can use them.</p>
 <p>Use <code>DELETE /v1/voices/{id}</code> with <code>voices:write</code> to remove your reference and transcript. Built-in voices cannot be deleted here. Saved clips and downloaded copies remain available independently. Delete each unwanted saved clip with <code>DELETE /v1/audio/{id}</code>.</p>
 <p><a href="../voice-cloning/">One-shot cloning</a> uses the reference and transcript only for that request. Saving its output never enrolls a reusable voice. Its clip metadata may include a temporary <code>voice</code> ID that cannot be reused for synthesis.</p>
+<h3 id="my-voices-in-the-web-app">My Voices in the web app<a class="headerlink" href="#my-voices-in-the-web-app" title="Permanent link">&para;</a></h3>
+<p>The web app, CLI and API share each account's private voice IDs. These browser routes require a signed-in session and an <code>X-CSRF-Token</code> header on writes. Bearer tokens alone cannot download the original reference, even with <code>voices:read</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Browser route</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/my-voices</code></td>
+<td>List private voices and quotas without contacting the inference service</td>
+</tr>
+<tr>
+<td><code>POST /api/my-voices</code></td>
+<td>Register using the same JSON as <code>POST /v1/voices</code> with a name of 1–80 characters</td>
+</tr>
+<tr>
+<td><code>GET /api/my-voices/{id}/reference</code></td>
+<td>Play the original WAV reference as its owner</td>
+</tr>
+<tr>
+<td><code>POST /api/my-voices/speech</code></td>
+<td>Use <code>/v1/audio/speech</code> parameters with a required personal voice ID from this account</td>
+</tr>
+<tr>
+<td><code>DELETE /api/my-voices/{id}</code></td>
+<td>Remove the original reference and transcript</td>
+</tr>
+</tbody>
+</table>
+<p>One-shot cloning uses <code>POST /api/voice-clone/speech</code> and accepts the same optional <code>language</code> codes in its multipart form.</p>
 <h2 id="routes-and-errors">Routes and errors<a class="headerlink" href="#routes-and-errors" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1767,7 +1904,7 @@
 </tr>
 </tbody>
 </table>
-<p>Speech input is limited to 1000 characters for self-hosted models and 800 for Yunzhou; each catalog entry exposes <code>max_input_characters</code>. Split long scripts at sentence boundaries. Cache by text, voice ID, model and format so a new voice never reuses an old recording. Rate and concurrency limits apply per account, including across multiple tokens.</p>
+<p>Speech input is limited to 1000 characters for self-hosted models and 800 for Yunzhou. Each catalog entry exposes <code>max_input_characters</code>. Split long scripts at sentence boundaries. Cache by text, voice ID, model, language and format. Rate and concurrency limits apply per account, including across multiple tokens.</p>
 <table>
 <thead>
 <tr>
@@ -1808,7 +1945,7 @@
 </table>
 <p>A timeout may not cancel GPU inference already in progress. Do not automatically retry in parallel or switch to another voice or paid provider.</p>
 <h2 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h2>
-<p>Install <code>ChatVoice[web]==0.6.3</code> or a newer release to use <code>/v1/voices</code>, <code>/v1/audio/speech</code> and the audio library. PyPI version 0.5.3 lacks these routes.</p>
+<p>Install <code>ChatVoice[web]==0.6.4</code> or a newer release. For explicit language selection, verify that the <code>qwen3-tts-self</code> provider in the lab's <code>/api/catalog</code> lists its codes in a <code>managedLanguages</code> array and that the lab forwards <code>language</code> from <code>/api/action</code> to the inference service.</p>
 <p>The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by <code>CHATVOICE_CLONE_LAB_URL</code>, using <code>CHATVOICE_CLONE_LAB_ORIGIN</code> and its managed models. Do not expose model ports or their internal credentials publicly.</p>
 <p>System voices reuse the independent TTS configuration and run only when selected explicitly. Configured capabilities in the catalog are not proof of a recent successful synthesis. Verify a real generation, returned voice/model metadata and complete audio decoding before declaring a backend ready.</p>
 <p>By default one worker enforces a shared per-account limit of 60 voice or clip reads per minute, six syntheses per minute, six registrations per hour and 30 deletions per hour. Each account may run only one synthesis or registration at a time. <code>CHATVOICE_SPEECH_CONCURRENCY</code> and <code>CHATVOICE_SPEECH_PER_MINUTE</code> change the speech limits, and <code>CHATVOICE_SPEECH_ACCOUNT_LIMITS</code> raises them for named accounts only (see <a href="../configuration/#runtime">configuration</a>); a registration still runs alone, never beside a synthesis of the same account. These limits also cover browser one-shot cloning and saved clip operations. Use a shared limiter before adding workers.</p>

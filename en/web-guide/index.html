@@ -701,6 +701,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Voice library">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#my-voices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        My voices
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public samples
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1644,6 +1672,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Voice library">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#my-voices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        My voices
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public samples
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1736,9 +1792,9 @@
 <td>Administrators and owners manage lab samples</td>
 </tr>
 <tr>
-<td>Choose a voice</td>
+<td>Add or choose a voice</td>
 <td>Voice library</td>
-<td>Read-only listening samples, no user data</td>
+<td>Manage authorized recordings and transcripts when signed in, or listen to public samples</td>
 </tr>
 <tr>
 <td>Talk to an audio model</td>
@@ -1792,6 +1848,7 @@
 <li>Available voices and defaults depend on server settings and the installed voice library. Select the legacy Bailian Token Plan channel explicitly if configured. Missing or unsupported configurations disable generation and display a reason. Failures do not switch channels.</li>
 <li>Enter text, choose MP3/WAV, then generate, play or download. When signed in, check the save option before generating to keep the output for 30 days. Open <a href="../audio-library/">My works</a> to play, download or delete it. Saving is off by default.</li>
 </ol>
+<p>To read Japanese dialogue, select <strong>My voices</strong> or <strong>One-shot cloning with Qwen3-TTS</strong>, choose <strong>Japanese</strong> under <strong>Reading language</strong> and enter your script or click <strong>Insert Japanese example</strong>. Changing languages updates the example and preserves your own text. The setting controls pronunciation without translating the script. <strong>Default (Chinese)</strong> uses the service default. <strong>Auto-detect</strong> explicitly asks the model to identify the language. The page shows an error if the service lacks the selected language. TeoRead remains a separate mode.</p>
 <p><strong>Compare voices</strong> uses only voices from the current channel. Select up to 6 and press <strong>Generate comparison</strong>; the same text is synthesized in turn, with playback and download side by side. Switching channels clears previous comparison selections and results.</p>
 <p><strong>One-shot cloning with Qwen3-TTS</strong> is available to all signed-in accounts. Choose it under <strong>Audio channel</strong>, upload or record a 3–30 second reference and enter its exact transcript. Add the new text, confirm permission and generate a WAV. Changing the reference resets the transcript and consent. Saving the result does not enroll a personal voice. See <a href="../voice-cloning/">voice cloning</a>.</p>
 <h2 id="voice-clone">Voice cloning<a class="headerlink" href="#voice-clone" title="Permanent link">&para;</a></h2>
@@ -1804,6 +1861,14 @@
 </ul>
 <p>The address bar remembers the current page (<code>/?area=clone&amp;path=/samples</code>); opening <code>/clone/...</code> directly lands inside the voice page. Without <code>CHATVOICE_CLONE_LAB_URL</code> the area says it is not connected.</p>
 <h2 id="voice-library">Voice library<a class="headerlink" href="#voice-library" title="Permanent link">&para;</a></h2>
+<h3 id="my-voices">My voices<a class="headerlink" href="#my-voices" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Sign in and open <strong>Voice library → My voices → Add voice</strong> or use the shortcut in <strong>Speech synthesis</strong>. The page shows your voice count and storage quota.</li>
+<li>Name the voice and select a 3–30 second recording up to 8 MiB. A clear 10–20 second clip of one speaker works best. Your browser converts supported files locally to a 24 kHz mono PCM16 WAV.</li>
+<li>Preview the recording, enter its exact transcript in the original language, confirm permission and click <strong>Save voice</strong>. Your account stores the audio and transcript privately. Public samples and download bundles exclude them. Repeat <strong>Add voice</strong> for each additional authorized recording.</li>
+<li>Play the original reference or click <strong>Use this voice</strong> to open the studio. Confirming deletion removes the recording and transcript while keeping saved works.</li>
+</ol>
+<h3 id="public-samples">Public samples<a class="headerlink" href="#public-samples" title="Permanent link">&para;</a></h3>
 <p>The voice library plays installed sample clips. <strong>By source</strong> lets you select an engine and voice. <strong>All voices</strong> compares readings of the same text. <strong>Favorites</strong> lists voices starred in this browser. Switch texts or turn <strong>Volume alignment</strong> off to hear the originals. Download preview MP3s, original files or a ZIP via <strong>Download all samples</strong>. For supported voices, <strong>Use this voice</strong> opens speech synthesis with the voice selected. <strong>Listen only</strong> samples are for comparison.</p>
 <p>The audio is not in the repository or the wheel. Deployment copies the release into <code>data/voice-library/</code> under the data root (each clip SHA256-checked); the page reads it through read-only routes with Range support.</p>
 <h2 id="realtime">Realtime conversation<a class="headerlink" href="#realtime" title="Permanent link">&para;</a></h2>
