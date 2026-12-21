@@ -26,8 +26,8 @@ def test_web_guide_describes_locked_meeting_routes_not_optional_import_retention
     zh = (root / 'docs/web-guide.md').read_text()
     en = (root / 'docs/web-guide.en.md').read_text()
     assert '导入始终建立“录音+识别”会议' in zh
-    assert '再次录音须新建会议' in zh
+    assert '在原会议继续录音' in zh and '再次录音须新建会议' not in zh
     assert 'Import always creates a recording-and-transcription meeting' in en
-    assert 'A further recording requires a new meeting' in en
+    assert 'Continue recording in the same meeting' in en and 'A further recording requires a new meeting' not in en
     for stale in ['先选择是否保存原始录音', '结束后再次开始录音', 'Choose whether to retain the original', 'A later recording pass creates another audio asset']:
         assert stale not in zh + en

@@ -31,7 +31,8 @@ def test_capture_mode_locks_before_transcript_and_rejects_late_switch_or_append(
             assert started.json()["meeting"]["capture_state"] == "started"
             assert started.json()["meeting"]["transcript_segments"] == []
 
-            omitted = await client.put(path, headers=csrf, json=_meeting_payload(title="仍可保存文字"))
+            omitted = await client.put(path, headers=csrf, json=_meeting_payload(
+                title="仍可保存文字", capture_token="capture-token-0001"))
             assert omitted.status_code == 200
             assert omitted.json()["meeting_mode"] == "recording"
             malicious = await client.put(
@@ -197,7 +198,7 @@ def test_deleted_meeting_rejects_a_late_autosave_and_long_meetings_can_finish(au
             assert (await client.post(path + "/capture/start", headers=csrf,
                                       json={**capture, "meeting_mode": "recognition"})).status_code == 200
             update = {**csrf, "If-Match": "*"}
-            record = _meeting_payload(transcript_segments=[{"text": "一段转写"}] * 1500)
+            record = _meeting_payload(transcript_segments=[{"text": "一段转写"}] * 1500, **capture)
             assert (await client.put(path, headers=update, json=record)).status_code == 200
             assert (await client.post(path + "/capture/finish", headers=csrf, json=capture)).status_code == 200
             assert (await client.delete(path, headers=csrf)).status_code == 200

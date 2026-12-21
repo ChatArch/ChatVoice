@@ -24,7 +24,7 @@ ChatVoice is the ChatArch Python package behind the Speakr recording and meeting
 Python 3.10+ is required. Use a dedicated virtual environment.
 
 ```bash
-python -m pip install "ChatVoice[web]==0.6.5"
+python -m pip install "ChatVoice[web]==0.6.6"
 chatvoice --version
 chatvoice --tree
 chatvoice serve app --dry-run --json
@@ -47,10 +47,10 @@ The second command previews locally. Add `--submit` to generate audio, which can
 
 Choose a recognition channel on the recording page. Use **Check channels** to see recent results or sign in to run individual checks. Automatic selection tries enabled providers in order, starting with Volcengine Plan, followed by the HTTP ASR service, FunASR GPU and FunASR CPU. A self-hosted Qwen3-ASR service can process short utterances with CPU as a fallback. Selecting experimental Doubao web sends audio to Doubao in short windows over an unofficial protocol. See the [web guide](docs/web-guide.en.md).
 
-**End** releases the microphone immediately. Switch views while the last segment is confirmed or queue a new meeting after saving. If the connection closes early, the recorder keeps the text on screen and flags the unconfirmed tail. Failed saves can be retried.
+**End** releases the microphone immediately. Once saving finishes, select **Continue recording** (续录) to add to the same meeting. You can also reopen it from the sidebar and continue later. New text follows the saved transcript, the timer continues from the previous duration, and your edited notes and to-dos stay in place. Use **New meeting** for a separate record.
 
-- Meeting recording, live transcription, pause/resume, titles, tags and history. Audio is discarded by default; account users may explicitly retain recordings for owner-protected playback and download.
-- A blank meeting has exactly two routes: recognition-only discards source audio with no replay; signed-in users may choose recording + recognition to retain and replay this meeting. First start locks the route permanently. Import requires login, always retains the source for replay, and supports files up to 128 MiB (over 12 MiB uses sequential 30-second ASR windows).
+- Guests and signed-in users can continue a meeting in transcript-only mode, the default. Signed-in users can enable **Keep recording** before the first recording. The same choice applies to all later segments. Each saved audio file is available for separate playback and download.
+- Import requires login and retains the source file for replay. Files can be up to 128 MiB. Files over 12 MiB are decoded in sequential 30-second windows.
 - Summary generation, direct editing, conversation-based refinement and undo.
 - Explicit summary-to-Todo conversion, a separate Markdown editor and refinement conversation, copy and `.md` export. No automatic conversion or task execution.
 - Select a system voice or sign in to use Qwen3-TTS. Try an authorized recording once or save multiple references and transcripts in My Voices. Select Japanese or another available language on supported backends. Saving the generated clip is optional.
@@ -66,7 +66,7 @@ The Copilot preview adapts Backchannel's bounded live context and lightweight pa
 
 Account records use SQLite below `~/.chatarch/chatvoice`. Guest records remain in the browser. Original audio is discarded by default; explicit account opt-in stores private files associated with the meeting. Playback, download and deletion check ownership. Guests cannot retain server recordings. Provider keys never reach the browser.
 
-Clearing does not unlock a meeting route; a finished meeting needs a new meeting for more audio. Explicit clear/delete keeps existing cleanup semantics, while migration never deletes legacy audio. A database backup does not include recording bytes; back up the private audio directory together with the database when retention is used.
+Clearing a meeting removes all associated recordings and leaves the retention setting locked. Deleting a meeting also removes its recordings. Upgrading in place preserves existing audio files. A database backup excludes recording files, so back up the private audio directory as well. After an interruption, check the saved transcript and recordings. History cannot recover audio that never uploaded. See [recording retention and backups](docs/recording-storage.en.md).
 
 Self-registration is disabled; operators provision invited accounts. ChatVoice 0.5.x reuses ChatLogin 0.2.0 `ChatVoiceAuth`, existing accounts, sessions and CSRF, and mounts `/user-management`: OWNER/ADMIN users manage the directory and members manage their own profile. ChatVoice retains meeting ownership and token policy. Guest drafts must commit their IndexedDB transaction before login navigation.
 

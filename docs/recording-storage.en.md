@@ -21,15 +21,17 @@ Blank meetings default to **recognition-only**. Signed-in users can toggle **Kee
 | Recognition-only | Discard all source audio after processing and expose no replay | Default for accounts and guests |
 | Recording + recognition | Capture from recording start, associate it with this meeting after normal completion, and allow replay | Logged-in accounts |
 
-In a blank meeting, Keep recording can be switched on and off; starting a capture (or importing) locks the route as chosen at that moment and greys the button as "locked". Pause/resume and normal tail finalization remain part of that capture. After finish, create a new meeting for more audio. Clear, reopen and reload do not unlock, and started meetings reject another recording or import. Recording archives remain limited to 128 MiB.
+In a blank meeting, you can toggle **Keep recording**. The first recording locks this setting. Pausing and resuming keeps the same segment. After you select **End** and saving finishes, you can [continue recording](web-guide.md#resume) in the same meeting. Clearing, reopening or reloading leaves the setting locked.
 
-The backend stores lock, start/final state and owned capture identity, rejecting later changes in either direction. Legacy records and mixed retained assets migrate conservatively as finished and are never deleted by classification.
+Transcript-only meetings gain text and recording time. With retention enabled, each recording that finishes and uploads successfully adds a separate file to the meeting. Each file can be up to 128 MiB and has its own playback and download controls. An imported meeting keeps the original file alongside any later recordings. To change the retention setting, create a new meeting.
+
+If recording stops unexpectedly, reopen the meeting to continue from the saved content. History cannot recover audio that never uploaded. If **Download unsent recording** appears, use it before continuing, reloading or leaving the page. Upgrading in place preserves existing audio files.
 
 ## Import existing audio
 
-Use the audio-import control in the meeting recorder. WAV, MP3, WebM, Ogg, M4A/MP4 and FLAC containers are accepted up to 128 MiB per file; actual decoding depends on the selected ASR channel. Successful import opens a normal meeting for titles, summaries and note refinement, not a separate audio library.
+Select **Import audio** in the meeting recorder. WAV, MP3, WebM, Ogg, M4A/MP4 and FLAC files are accepted up to 128 MiB each. Decoding depends on the selected ASR channel. A successful import opens a new meeting where you can generate a title, summarize the transcript and refine the notes.
 
-Import always creates a locked, finished recording + recognition meeting and retains the original for replay; retention is not optional. Import requires login, while guests receive a visible explanation rather than a silent text-only downgrade. Recognition failures, empty results, cancellation and storage failures create no half-finished meeting. Cancellation prevents result commit but cannot promise immediate upstream interruption.
+Import requires login and always creates a locked recording + recognition meeting with the original file retained for replay. Each import creates a separate meeting. Recognition failures, empty results, confirmed cancellations and storage failures leave no partial meeting. Cancellation prevents saving the result, though the upstream model may still be running. If cancellation is unconfirmed, check history before trying again.
 
 Files over 12 MiB require FFmpeg on the main-service host. Decoding produces sequential 30-second, 16-kHz mono WAV windows through the selected ASR channel and reuses the existing persistent GPU model. Server recognition has a 15-minute budget with cancellation checks between windows. The browser has a 30-minute total upload-and-recognition budget; a long upload consumes that total. Allow 128 MiB plus multipart overhead at the reverse proxy and an ASR request wait of at least 1020 seconds. Smaller files retain the original ASR path.
 

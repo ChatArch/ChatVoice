@@ -267,8 +267,10 @@
     .stream-status.connecting i, .stream-status.finishing i { background: var(--warn); }
     .stream-status.paused i { background: var(--warn); }
     .stream-status.error b, .stream-status.finishing b, .stream-status.ended b { white-space: normal; overflow-wrap: anywhere; }
-    .record-toggle.start-another { background: var(--text); font-size: 13px; }
-    .record-toggle.start-another::after { content: "新建"; }
+    .meeting-alert { margin: 6px auto; padding: 8px 12px; width: min(880px, calc(100% - 32px)); color: var(--text-2); background: var(--warn-soft); border-radius: var(--radius-sm); font-size: 13px; }
+    .meeting-alert .link-button { margin-left: 6px; font-weight: 600; }
+    .record-toggle.continue-capture { font-size: 14px; font-weight: 600; }
+    .record-toggle.continue-capture:disabled { opacity: .55; }
     .stream-status.error i { background: var(--danger); }
     .stream-status b { font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .stream-actions { display: inline-flex; align-items: center; gap: 10px; flex: none; }
@@ -359,7 +361,9 @@
     #import-meeting-audio { margin-left: auto; }
     .audio-retention-hint { margin: 0; color: var(--text-3); font-size: 12px; line-height: 1.5; }
     .audio-retention-hint:empty { display: none; }
-    .meeting-audio-assets { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; }
+    .meeting-audio-assets { display: flex; max-height: 76px; overflow-y: auto; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; }
+    .meeting-audio-assets > span { display: inline-flex; align-items: center; gap: 6px; }
+    .meeting-audio-assets button:disabled { opacity: .5; cursor: default; }
     .meeting-audio-assets:empty { display: none; }
     .meeting-audio-assets button { border: 0; background: none; color: var(--accent-text); padding: 0; }
     #meeting-audio-player { width: 100%; height: 36px; margin-top: 4px; }
@@ -993,6 +997,8 @@
         </div>
       </header>
 
+      <div class="meeting-alert" id="meeting-conflict" role="alert" hidden>本会议已在另一页更新。请先复制需要保留的文字。<button type="button" class="link-button" id="reload-meeting">重新打开</button></div>
+      <div class="meeting-alert" id="meeting-recovery" role="status" hidden>上次录音未正常结束，当前为只读。可点底部「续录」，或<button type="button" class="link-button" id="recover-editing">只恢复编辑</button></div>
       <nav class="content-tabs" role="tablist" aria-label="会议内容">
         <button class="content-tab active" id="transcript-tab" data-tab="transcript" type="button" role="tab" aria-selected="true">转写</button>
         <button class="content-tab" id="summary-tab" data-tab="summary" type="button" role="tab" aria-selected="false">纪要</button>
@@ -1632,7 +1638,11 @@
     let meetingModeLocked = false;
     let meetingCaptureState = 'blank';
     let meetingCaptureToken = '';
-    let retainedCaptureRetryBlockedFor = '';
+    let retainedPassStarted = false;
+    let pendingResume = null;
+    let meetingSavedAt = '';
+    let meetingConflict = false;
+    let firstPassSegment = 0;
     let meetingCaptureStarting = false;
     let meetingCaptureFinalizing = false;
     let meetingFinishFailed = false;
@@ -1907,6 +1917,14 @@
       }
     }
 
+    function needsCaptureRecovery() {
+      return meetingCaptureState === 'started' && !meetingCaptureToken;
+    }
+
+    function meetingReadOnly() {
+      return meetingConflict || needsCaptureRecovery() || Boolean(pendingResume);
+    }
+
     function updateAudioRetentionUi() {
       const active = ['connecting', 'recording', 'paused', 'finishing'].includes(recorderState);
       $('asr-channel').disabled = active || meetingCaptureStarting || meetingCaptureFinalizing || meetingImportRunning;
@@ -1920,7 +1938,24 @@
       $('cancel-meeting-import').hidden = !meetingImportRunning;
       $('retry-meeting-finish').hidden = !meetingFinishFailed;
       $('retry-meeting-finish').disabled = meetingCaptureFinalizing;
-      $('record-toggle').disabled = meetingOpening || Boolean(deletingMeetingId) || meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'finishing'].includes(recorderState);
+      $('meeting-conflict').hidden = !meetingConflict;
+      $('meeting-recovery').hidden = meetingConflict || !needsCaptureRecovery();
+      $('recover-editing').disabled = meetingCaptureStarting || meetingCaptureFinalizing;
+      const readOnly = meetingReadOnly() || meetingCaptureStarting || meetingAudioClearRunning;
+      $('meeting-title').readOnly = readOnly;
+      $('summary-canvas').readOnly = readOnly || summaryRevisionRunning;
+      $('todo-canvas').readOnly = readOnly;
+      for (const id of ['meeting-tags', 'refresh-title', 'generate-summary', 'summary-to-todo',
+                        'generate-todo', 'summary-chat-form', 'todo-chat-form', 'undo-summary-revision', 'undo-todo']) {
+        $(id).inert = readOnly;
+      }
+      $('reset-recording').disabled = readOnly || meetingCaptureFinalizing;
+      $('reload-meeting').disabled = meetingCaptureFinalizing || meetingOpening || retainedAudioSaving;
+      if (meetingConflict) $('retry-meeting-finish').hidden = true;
+      $('meeting-audio-assets').querySelectorAll('[data-audio-play]').forEach(button => {
+        button.disabled = active || meetingCaptureStarting;
+      });
+      $('record-toggle').disabled = meetingConflict || meetingOpening || Boolean(deletingMeetingId) || meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || ['connecting', 'finishing'].includes(recorderState);
       $('account-action').disabled = meetingCaptureStarting || meetingCaptureFinalizing || meetingCreationRunning || meetingImportRunning || retainedAudioSaving || meetingAudioClearRunning || active;
       $('audio-retention-mode').setAttribute('aria-pressed', String(audioRetentionMode === 'retain'));
       $('audio-retention-mode').textContent = audioRetentionMode === 'retain' ? '保留录音：开' : '保留录音：关';
@@ -1931,7 +1966,8 @@
           ? (meetingModeLocked ? '本次会议会保存录音，可回放。' : '会保存录音，可回放；开始录音前可以关掉。')
           : meetingModeLocked ? '本次会议不保存录音。' : '');
       $('local-save-status').textContent = meetingAudioClearRunning ? '正在清理录音…' : retainedAudioSaving ? '正在保存录音…' : retainedAudioError ? '录音保存出错'
-        : audioRetentionMode === 'retain' ? '保存录音' : '不保存录音';
+        : meetingCaptureStarting ? '正在连接…' : meetingCaptureFinalizing ? '正在保存…' : meetingFinishFailed ? '请重试保存'
+        : recorderState === 'ended' ? '可继续录音' : audioRetentionMode === 'retain' ? '保存录音' : '不保存录音';
     }
 
     function setAudioRetentionMode(mode, options) {
@@ -1969,15 +2005,20 @@
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
       try {
-        const response = await fetch(`/api/meetings/${encodeURIComponent(recordId)}/audio`, { method: 'DELETE', headers: meetingHeaders(true), signal: controller.signal });
+        await meetingSaveChain;
+        const version = meetingSavedAt ? '?expected_generation=' + meetingAudioGeneration + '&expected_updated_at=' + encodeURIComponent(meetingSavedAt) : '';
+        const response = await fetch(`/api/meetings/${encodeURIComponent(recordId)}/audio` + version, { method: 'DELETE', headers: meetingHeaders(true), signal: controller.signal });
+        if (response.status === 409) markMeetingConflict();
         const payload = await response.json();
         if (!response.ok && response.status !== 404) throw new Error('录音清理未完成');
         if (activeMeetingId === recordId && authUser?.id === owner) {
           meetingAudioGeneration = response.status === 404 ? 0 : Number(payload.audio_generation || 0);
           renderMeetingAudioAssets([]);
+          return true;
         }
       } catch (_) {
         if (activeMeetingId === recordId && authUser?.id === owner) { retainedAudioError = '原始录音清理未完成，请重新打开会议核对或重试删除。'; renderMeetingAudioAssets(previousAssets); showToast(retainedAudioError); }
+        return false;
       } finally { clearTimeout(timer); meetingAudioClearRunning = false; updateAudioRetentionUi(); }
     }
 
@@ -1993,8 +2034,9 @@
     }
 
     function confirmLeaveRecording() {
+      if (meetingConflict && !confirm('其他页面已修改此会议。离开会放弃本页未保存的内容，确认继续？')) return false;
       if (removedMeetings.has(activeMeetingId) && !confirm('这条记录已删除，当前文字不会保存。确认离开？')) return false;
-      if (meetingFinishFailed && !removedMeetings.has(activeMeetingId) && !confirm('结束状态尚未保存，离开后无法再次提交。仍要离开？')) return false;
+      if (!meetingConflict && meetingFinishFailed && !removedMeetings.has(activeMeetingId) && !confirm('结束状态尚未保存，离开后无法再次提交。仍要离开？')) return false;
       return !recoveryAudioUrl || confirm('原始录音上传失败。离开本次会议会丢失临时录音。确认已下载，或放弃录音？');
     }
 
@@ -2046,7 +2088,7 @@
       try {
         recorder.start(1000);
         retainedRecorderStarted = true;
-        retainedCaptureRetryBlockedFor = activeMeetingId;
+        retainedPassStarted = true;
       } catch (error) {
         discardRetainedAudioCapture();
         throw error;
@@ -4323,7 +4365,7 @@
       return guestDbPromise;
     }
 
-    async function guestDbRequest(mode, operation, storeName = GUEST_STORE, requireExistingId = null) {
+    async function guestDbRequest(mode, operation, storeName = GUEST_STORE, requireExistingId = null, expected = null) {
       const db = await openGuestDb();
       return new Promise((resolve, reject) => {
         const transaction = db.transaction(storeName, mode);
@@ -4353,6 +4395,11 @@
             reject(Object.assign(new Error('该记录已在其他窗口删除，请先复制文字'), {status: 412}));
             return;
           }
+          if (expected && (request.result.updated_at !== expected.updated_at ||
+              Number(request.result.audio_generation || 0) !== expected.generation)) {
+            reject(Object.assign(new Error('会议已在另一页更新，请重新打开'), {status: 409}));
+            return;
+          }
           apply();
         };
       });
@@ -4369,7 +4416,7 @@
         if (response.status === 412) throw Object.assign(new Error('该记录已在其他窗口删除，请先复制文字'), {status: 412});
         if (response.status === 404 && options.method === 'DELETE') return {};
         const result = response.status === 204 ? {} : await response.json();
-        if (!response.ok) throw new Error(typeof result.detail === 'string' ? failure + '，' + result.detail : failure);
+        if (!response.ok) throw Object.assign(new Error(typeof result.detail === 'string' ? failure + '，' + result.detail : failure), {status: response.status});
         return result;
       } catch (error) {
         if (error.name === 'AbortError') throw new Error(failure + '，请求超时');
@@ -4396,7 +4443,10 @@
     async function putStoredMeeting(meetingId, payload, targetMode = storageMode, targetCsrfToken = csrfToken) {
       if (targetMode === 'guest') {
         const localRecord = { id: meetingId, ...payload, preview: payload.transcript_segments.map((segment) => segment.text).join(' ').slice(0, 120) };
-        await guestDbRequest('readwrite', (store) => store.put(localRecord), GUEST_STORE, persistedMeetings.has(meetingId) ? meetingId : null);
+        const expected = payload.expected_updated_at ? { updated_at: payload.expected_updated_at, generation: payload.expected_generation } : null;
+        delete localRecord.expected_updated_at;
+        delete localRecord.expected_generation;
+        await guestDbRequest('readwrite', (store) => store.put(localRecord), GUEST_STORE, persistedMeetings.has(meetingId) ? meetingId : null, expected);
         return localRecord;
       }
       const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': targetCsrfToken };
@@ -4515,6 +4565,7 @@
     }
 
     async function requestTodoUpdate(instruction = null) {
+      if (meetingReadOnly()) return;
       if (todoRunning) return;
       if (!storageMode || showingDemo) { updateTodoUi('请先生成真实摘要，或进入会议填写 Todo'); return; }
       const source = summaryContent();
@@ -4957,7 +5008,25 @@
       if (home) renderMeetingHomeRecent();
     }
 
+    function setMeetingRevision(meeting = {}) {
+      meetingSavedAt = meeting.updated_at || '';
+      meetingAudioGeneration = Number(meeting.audio_generation || 0);
+      pendingResume = null;
+      meetingConflict = false;
+      retainedPassStarted = false;
+    }
+
+    function markMeetingConflict() {
+      meetingConflict = true;
+      pendingResume = null;
+      clearTimeout(meetingSaveTimer);
+      meetingSaveTimer = null;
+      if (['recording', 'paused'].includes(recorderState)) finishRecording();
+      updateAudioRetentionUi();
+    }
+
     function goMeetingHome() {
+      setMeetingRevision();
       meetingCaptureState = 'blank';
       meetingCaptureToken = '';
       meetingFinishFailed = false;
@@ -4973,7 +5042,13 @@
       syncMeetingHome();
     }
 
-    async function saveActiveMeeting() {
+    async function saveActiveMeeting(options) {
+      const newGuestPass = Boolean(options?.newGuestPass);
+      // A reopened, interrupted meeting has no write ownership until the
+      // user explicitly takes over. Its first operation must be /resume.
+      if (meetingConflict) return false;
+      if (needsCaptureRecovery()) return;
+      if (pendingResume && !meetingCaptureStarting) return;
       if (!storageMode || !activeMeetingId || showingDemo || activeMeetingId === deletingMeetingId) return;
       clearTimeout(meetingSaveTimer);
       meetingSaveTimer = null;
@@ -5002,11 +5077,22 @@
       meetingSaveChain = meetingSaveChain.catch(() => {}).then(async () => {
         if (removedMeetings.has(recordId)) return true;
         try {
-          if (recordId === deletingMeetingId) return false;
+          if (recordId === deletingMeetingId || meetingConflict || pendingResume) return false;
+          if (recordId !== activeMeetingId || targetMode !== storageMode) return false;
+          // Evaluate preconditions inside the queue. Earlier writes can
+          // change either revision while this draft is waiting to be sent.
+          if (meetingSavedAt) {
+            payload.expected_generation = meetingAudioGeneration;
+            payload.expected_updated_at = meetingSavedAt;
+          }
+          payload.updated_at = new Date(Math.max(Date.now(), (Date.parse(meetingSavedAt) || 0) + 1)).toISOString();
+          payload.capture_token = meetingCaptureToken;
+          if (targetMode === 'guest') payload.audio_generation = meetingAudioGeneration + (newGuestPass ? 1 : 0);
           const saved = await putStoredMeeting(recordId, payload, targetMode, targetCsrfToken);
           persistedMeetings.add(recordId);
           if (recordId === deletingMeetingId) return false;
           if (recordId === activeMeetingId && targetMode === storageMode) {
+            meetingSavedAt = saved.updated_at || payload.updated_at;
             if (!meetingAudioClearRunning && Number.isInteger(saved.audio_generation)) meetingAudioGeneration = saved.audio_generation;
             const meta = meetingMetaFromRecord(saved);
             meetingIndex = [meta, ...meetingIndex.filter((meeting) => meeting.id !== meta.id)];
@@ -5014,6 +5100,7 @@
           }
           return true;
         } catch (error) {
+          if (error.status === 409 && targetMode === storageMode && recordId === activeMeetingId) markMeetingConflict();
           if (error.status === 412 && targetMode === storageMode) {
             removedMeetings.add(recordId);
             meetingIndex = meetingIndex.filter(item => item.id !== recordId);
@@ -5042,8 +5129,13 @@
     }
 
     async function openMeeting(meetingId) {
+      if (activeMeetingId === meetingId && ['recording', 'paused', 'connecting'].includes(recorderState)) {
+        closeSidebarOnSmallScreen();
+        setActiveTab('transcript');
+        return true;
+      }
       if (!confirmLeaveRecording()) return false;
-      if (meetingOpening || meetingCreationRunning || deletingMeetingId) return false;
+      if (meetingOpening || meetingCreationRunning || deletingMeetingId || meetingAudioClearRunning) return false;
       if (retainedAudioSaving) { showToast('正在保存录音，请稍候'); return false; }
       if (meetingCaptureStarting || meetingCaptureFinalizing || recorderState === 'finishing') { showToast('请等待录音开始或收尾完成'); return false; }
       if (meetingImportRunning) { showToast('请先完成或取消音频导入'); return false; }
@@ -5054,8 +5146,10 @@
       meetingOpening = true;
       updateAudioRetentionUi();
       try {
-        if (meetingSaveTimer && await saveActiveMeeting() === false) return false;
-        if (await meetingSaveChain === false && activeMeetingId && await saveActiveMeeting() === false) return false;
+        if (!meetingConflict && !pendingResume) {
+          if (meetingSaveTimer && await saveActiveMeeting() === false) return false;
+          if (await meetingSaveChain === false && activeMeetingId && await saveActiveMeeting() === false) return false;
+        }
         cancelSummaryWork();
         const meeting = await getStoredMeeting(meetingId);
         if (!meeting) throw new Error('会议记录不存在');
@@ -5071,7 +5165,7 @@
         meetingModeLocked = typeof meeting.mode_locked === 'boolean' ? meeting.mode_locked : true;
         meetingCaptureState = meeting.capture_state || 'finished';
         meetingCaptureToken = '';
-        meetingAudioGeneration = Number(meeting.audio_generation || 0);
+        setMeetingRevision(meeting);
         retainedAudioError = '';
         renderMeetingAudioAssets(meeting.audio_assets || []);
         transcriptSegments = (meeting.transcript_segments || []).map((segment) => ({ ...segment, demo: false, revisable: false }));
@@ -5102,7 +5196,8 @@
           clearSummaryContent();
         }
         updateRecorderUi(meetingCaptureState === 'blank' ? 'idle' : 'ended',
-          meetingCaptureState === 'started' ? '这条记录没有收到结束确认，已保留已存文字' : '已打开会议记录');
+          meetingCaptureState === 'started' ? '上次录音未正常结束，可从已保存的内容继续录音' :
+          meetingCaptureState === 'blank' ? '准备就绪' : '已打开会议，点「续录」追加到本次会议');
         renderTranscript();
         renderMeetingIndex();
         setActiveTab('transcript');
@@ -5119,7 +5214,7 @@
 
     async function createNewMeeting(options) {
       if (!confirmLeaveRecording()) return false;
-      if (meetingOpening || deletingMeetingId) return false;
+      if (meetingOpening || deletingMeetingId || meetingAudioClearRunning) return false;
       const { announce = true } = options || {};
       if (retainedAudioSaving) { showToast('正在保存录音，请稍候'); return false; }
       if (meetingCreationRunning || meetingCaptureStarting || meetingCaptureFinalizing || recorderState === 'finishing') { showToast('会议正在开始或完成最后收尾，请稍候'); return false; }
@@ -5132,8 +5227,9 @@
         interruptActiveRecording({ reason: 'new-meeting', message: '录音已中断，正在建立新会议…' });
       }
       if (!storageMode) return showEntryDialog();
-      if (activeMeetingId && !showingDemo && await saveActiveMeeting() === false) return false;
+      if (activeMeetingId && !showingDemo && !meetingConflict && await saveActiveMeeting() === false) return false;
       activeMeetingId = createRecordId();
+      setMeetingRevision();
       meetingFinishFailed = false;
       retainedAudioError = '';
       activeMeetingCreatedAt = new Date().toISOString();
@@ -5363,6 +5459,7 @@
       if (storageMode && activeConversationId) await saveActiveConversation();
       await Promise.all([meetingSaveChain.catch(() => {}), conversationSaveChain.catch(() => {})]);
       storageMode = mode;
+      setMeetingRevision();
       persistedMeetings.clear();
       removedMeetings.clear();
       persistedConversations.clear();
@@ -5517,7 +5614,7 @@
       if (!normalized) return;
       clearDemoContent();
       settlePendingTranscript();
-      const duplicate = transcriptSegments.some((segment) => segment.text === normalized);
+      const duplicate = transcriptSegments.slice(firstPassSegment).some((segment) => segment.text === normalized);
       if (duplicate) return;
       transcriptSegments.push({
         speaker: meta.speaker || '说话人 1',
@@ -5621,7 +5718,8 @@
       $('record-toggle').disabled = nextState === 'connecting' || nextState === 'finishing';
       $('finish-recording').disabled = !['connecting', 'recording', 'paused'].includes(nextState);
       $('finish-recording').textContent = nextState === 'connecting' ? '取消' : nextState === 'finishing' ? '收尾中' : '结束';
-      $('record-toggle').classList.toggle('start-another', nextState === 'ended' && meetingCaptureState !== 'blank');
+      const canContinue = ['ended', 'error'].includes(nextState) && meetingCaptureState !== 'blank';
+      $('record-toggle').classList.toggle('continue-capture', canContinue);
       $('finish-recording').classList.toggle('hidden', nextState === 'ended' || nextState === 'error');
       $('reset-recording').classList.toggle('visible', nextState === 'ended' || nextState === 'error');
       if (nextState === 'recording') {
@@ -5634,9 +5732,9 @@
         $('local-save-status').textContent = '已暂停';
       } else {
         $('record-toggle').innerHTML = '<span class="record-icon"></span>';
-        if (nextState === 'ended' && meetingCaptureState !== 'blank') {
-          $('record-toggle').innerHTML = '';
-          $('record-toggle').setAttribute('aria-label', '新建会议');
+        if (canContinue) {
+          $('record-toggle').innerHTML = '<span>续录</span>';
+          $('record-toggle').setAttribute('aria-label', '继续录音');
         } else $('record-toggle').setAttribute('aria-label', nextState === 'error' ? '重试录音' : '开始录音');
         $('local-save-status').textContent = nextState === 'ended' ? '已结束' : '不保存录音';
       }
@@ -5798,15 +5896,14 @@
       }
       if (!['connecting', 'recording', 'paused'].includes(recorderState)) return;
       const preserveRetainedAudio = retainedRecorderStarted && Boolean(retainedRecorder);
-      const retainedCaptureUsed = Boolean(activeMeetingId && retainedCaptureRetryBlockedFor === activeMeetingId);
+      const retainedCaptureUsed = retainedPassStarted;
       if (preserveRetainedAudio) {
-        retainedCaptureRetryBlockedFor = activeMeetingId;
         finalizeRetainedAudioCapture();
       }
       interruptActiveRecording({ reason: 'asr-failure', preserveRetainedAudio });
       if (retainedCaptureUsed) {
-        updateRecorderUi('ended', `${message}；请核对本段录音保存结果，再新建会议继续录音`);
-        showToast('本次录音已停止，请新建会议继续');
+        updateRecorderUi('ended', `${message}。本段已停止，保存后可在原会议继续录音`);
+        showToast('录音中断，已显示的文字保留在本次会议');
         void finalizeMeetingCaptureState();
       } else updateRecorderUi('error', `${message}；请点击录音按钮重试`);
       scheduleMeetingSave(0);
@@ -5861,7 +5958,7 @@
           if (pauseFlush && recorderState === 'paused') $('status-message').textContent = '暂停整理完成，可以继续录音';
         } else {
           pauseCommitPending = false;
-          finishSessionUi(payload.limit_reached ? '当前录音已到上限并完整收尾；请新建会议后继续' : '');
+          finishSessionUi(payload.limit_reached ? '本段已达时长上限并完成收尾，可在此会议继续录音' : '');
         }
       }
     }
@@ -5955,17 +6052,27 @@
       );
     }
 
-    function requestResetSession() {
+    async function requestResetSession() {
+      if (meetingReadOnly() || meetingAudioClearRunning || meetingOpening || deletingMeetingId) return;
       if (retainedAudioSaving) { showToast('正在保存录音，请稍候'); return; }
       if (meetingCaptureStarting || meetingCaptureFinalizing || recorderState === 'finishing') { showToast('请等待录音开始或收尾完成'); return; }
       if (hasResettableMeetingContent()) {
-        const ok = confirm('确定清空这一次录音/会议内容吗？已显示的文字和摘要会从当前页面移除。');
+        const ok = confirm('确定清空这一次录音/会议内容吗？将删除本会议全部录音、转写、纪要和待办。');
         if (!ok) return;
       }
-      clearStoredMeetingAudio();
+      if (meetingAudioAssets.length) {
+        clearTimeout(meetingSaveTimer);
+        meetingSaveTimer = null;
+        if (await clearStoredMeetingAudio() === false) return;
+        meetingCaptureState = 'finished';
+      }
       interruptActiveRecording({ reason: 'reset', message: '录音已中断，正在清空内容…' });
       resetSession({ audioCleanupStarted: true });
-      if (meetingCaptureState !== 'blank') updateRecorderUi('ended', '内容已清空，点「新建」开始下一次录音');
+      firstPassSegment = 0;
+      if (meetingCaptureState !== 'blank') {
+        if (meetingCaptureState === 'started' && meetingCaptureToken) await finalizeMeetingCaptureState();
+        updateRecorderUi('ended', '内容已清空，点「续录」可在本会议重新录音');
+      }
     }
 
     function closeSettingsMenu() {
@@ -6018,24 +6125,34 @@
       showToast('文字记录已复制');
     }
 
-    async function startRecordingSession() {
+    async function startRecordingSession(editOnly = false) {
+      if (editOnly && !needsCaptureRecovery()) return;
       if (removedMeetings.has(activeMeetingId)) { showToast('这条记录已删除，请新建会议'); return; }
       if (meetingOpening || deletingMeetingId || meetingCreationRunning || meetingCaptureStarting || meetingCaptureFinalizing) { showToast('会议正在建立或完成收尾，请稍候'); return; }
       if (retainedAudioSaving || meetingAudioClearRunning) { showToast('请先等待原始录音保存或清理完成'); return; }
       if (meetingImportRunning) { showToast('请先完成或取消音频导入'); return; }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!editOnly && (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)) {
         updateRecorderUi('error', '当前浏览器不支持麦克风录音');
         return;
       }
       if (!storageMode) { showEntryDialog(); return; }
-      if (recorderState === 'error' && ((activeMeetingId && retainedCaptureRetryBlockedFor === activeMeetingId) || (audioRetentionMode === 'retain' && meetingAudioAssets.length))) {
-        showToast('本会议录音已开始或保存异常，请核对后新建会议继续'); return;
+      if (meetingConflict || ['recording', 'paused', 'connecting', 'finishing'].includes(recorderState)) return;
+      if (meetingFinishFailed) {
+        await finalizeMeetingCaptureState();
+        if (meetingFinishFailed || meetingCaptureFinalizing) return;
       }
-      if (!canUseAsrSelection()) return;
+      if (recoveryAudioUrl && !confirmLeaveRecording()) return;
+      if (!editOnly && !canUseAsrSelection()) return;
       const requestedAsrChannel = $('asr-channel').value || 'auto';
-      const retryCapture = recorderState === 'error' && meetingCaptureState !== 'finished' && Boolean(meetingCaptureToken && activeMeetingId);
-      if (meetingCaptureState !== 'blank' && !retryCapture) { showToast('此会议已经开始或结束，请新建会议后再录音'); return; }
-      if (audioRetentionMode === 'retain') {
+      const retryCapture = recorderState === 'error' && meetingCaptureState !== 'finished'
+        && Boolean(meetingCaptureToken && activeMeetingId) && !pendingResume && !retainedPassStarted;
+      const resume = Boolean(pendingResume) || (meetingCaptureState !== 'blank' && !retryCapture);
+      const recover = resume && meetingCaptureState === 'started' && !meetingCaptureToken;
+      if (recover && !pendingResume) {
+        const action = editOnly ? '结束上段并恢复编辑（不会打开麦克风）' : '从已保存的内容续录';
+        if (!confirm('上次录音未正常结束。如果其他页面还在录音，接管后它将无法继续保存。确认' + action + '？')) return;
+      }
+      if (!editOnly && audioRetentionMode === 'retain') {
         if (storageMode !== 'account') { showToast('录音+识别需要先登录账号'); return; }
         if (typeof MediaRecorder === 'undefined' || !['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].some((type) => MediaRecorder.isTypeSupported(type))) {
           updateRecorderUi('error', '当前浏览器不能保留会议录音，请新建会议并选择纯识别'); return;
@@ -6045,81 +6162,143 @@
       ensureActiveMeeting();
       const meetingId = activeMeetingId;
       const captureMode = storageMode;
-      const captureToken = retryCapture ? meetingCaptureToken : createRecordId();
+      const captureToken = pendingResume?.capture_token || (retryCapture ? meetingCaptureToken : createRecordId());
+      const stillCurrent = () => meetingId === activeMeetingId && captureMode === storageMode && !removedMeetings.has(meetingId);
       meetingCaptureStarting = true;
+      const player = $('meeting-audio-player');
+      player.pause();
+      player.hidden = true;
       updateAudioRetentionUi();
       try {
-      meetingCaptureToken = captureToken;
-      if (await saveActiveMeeting() === false) { if (!retryCapture) meetingCaptureToken = ''; return; }
-      if (meetingId !== activeMeetingId || captureMode !== storageMode) { meetingCaptureToken = ''; return; }
-      try {
-        if (storageMode === 'account') {
-          await meetingRequest(`/api/meetings/${encodeURIComponent(meetingId)}/capture/start`, {
-            method: 'POST', headers: meetingHeaders(true), body: JSON.stringify({ meeting_mode: audioRetentionMode === 'retain' ? 'recording' : 'recognition', capture_token: captureToken }),
-          }, '会议模式锁定失败');
-        }
-        if (meetingId !== activeMeetingId || captureMode !== storageMode) return;
-        meetingModeLocked = true;
-        meetingCaptureState = 'started';
-        if (storageMode === 'guest' && await saveActiveMeeting() === false) throw new Error('访客会议状态保存失败');
-        updateAudioRetentionUi();
-      } catch (error) {
-        if (!retryCapture) meetingCaptureToken = captureToken;
-        updateRecorderUi('error', `${error.message || '会议模式锁定失败'}；请点击录音按钮重试，或新建会议`);
-        return;
-      }
-      beginTranscriptPass();
-      passMillis = 0;
-      recordingPassSeconds = 0;
-      asrPassLimitSeconds = 10 * 60;
-      asrWindowCommitPending = false;
-      pauseCommitPending = false;
-      lastAsrWindowCommitAt = 0;
-      if (!retryCapture) elapsedSeconds = 0;
-      $('elapsed').textContent = formatTime(elapsedSeconds);
-      sessionStartedAt = new Date();
-      activeMeetingCreatedAt = activeMeetingCreatedAt || sessionStartedAt.toISOString();
-      $('created-at').textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(activeMeetingCreatedAt));
-      $('live-text').innerHTML = '<span class="typing-caret"></span>';
-      updateRecorderUi('connecting', '会议模式已锁定，正在连接识别服务…');
-      const streamToken = ++activeAsrSessionToken;
-      let handshakeStarted = false;
-      asrStartTimeoutTimer = setTimeout(() => failRecordingConnection('识别连接启动超时', streamToken), 15000);
-      try {
-        asrStreamWs = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/asr/stream`);
-      } catch (error) {
-        failRecordingConnection(error.message || '无法连接实时转写服务', streamToken);
-        return;
-      }
-      asrStreamWs.onopen = async () => {
-        if (streamToken !== activeAsrSessionToken) return;
-        try {
-          asrStreamWs.send(JSON.stringify({ type: 'asr.stream.start', channel: requestedAsrChannel, sample_rate: 16000, chunk_seconds: 3 }));
-          if (!await startMicrophoneCapture(streamToken)) return;
-          sendingAudio = true;
-          startRetainedAudioCapture(microphoneStream);
-          updateRecorderUi('recording');
-          startTimer();
-          if (handshakeStarted) { clearTimeout(asrStartTimeoutTimer); asrStartTimeoutTimer = null; }
-        } catch (error) {
-          if (streamToken !== activeAsrSessionToken) return;
-          failRecordingConnection(error && error.name === 'NotAllowedError' ? '未获得麦克风权限，请在浏览器设置中允许' : (error.message || '无法打开麦克风，请检查输入设备'), streamToken);
-        }
-      };
-      asrStreamWs.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (streamToken !== activeAsrSessionToken) return;
-          if (payload.demo_event === 'asr.stream.started') {
-            handshakeStarted = true;
-            if (recorderState === 'recording' || recorderState === 'paused') { clearTimeout(asrStartTimeoutTimer); asrStartTimeoutTimer = null; }
+        if (resume || retryCapture) {
+          // Do not let a previous pass's delayed title or automatic summary
+          // overwrite edits made during the new pass.
+          if (summaryRunning) {
+            summaryAbortController?.abort();
+            summaryAbortController = null;
+            summaryRunning = false;
+            $('generate-summary').disabled = false;
+            if (!hasGeneratedSummary) clearSummaryContent();
+            else $('summary-state').textContent = '已保留上次纪要';
           }
-          payload.session_token = streamToken;
-          handleAsrEvent(payload);
-        } catch (_) {}
-      };
-      asrStreamWs.onerror = () => failRecordingConnection('无法连接实时转写服务', streamToken);
-      asrStreamWs.onclose = () => failRecordingConnection('实时转写连接已断开', streamToken);
+          resetMeetingTitleGeneration(meetingTitleMode === 'manual' ? 'manual' :
+            $('meeting-title').value === '新录音' ? 'default' : 'auto');
+        }
+        if (!pendingResume) {
+          if (!resume || meetingSaveTimer) {
+            if (await saveActiveMeeting() === false) return;
+          } else if (await meetingSaveChain === false && await saveActiveMeeting() === false) return;
+        }
+        if (!stillCurrent() || meetingConflict) return;
+        try {
+          if (captureMode === 'account') {
+            const part = { meeting_mode: audioRetentionMode === 'retain' ? 'recording' : 'recognition', capture_token: captureToken };
+            if (resume && !pendingResume) pendingResume = {
+              ...part, expected_generation: meetingAudioGeneration, expected_updated_at: meetingSavedAt, recover,
+            };
+            // Retry an unacknowledged /resume with exactly the same token and
+            // revision. Serialize the ownership change with ordinary autosaves.
+            const endpoint = resume ? '/capture/resume' : '/capture/start';
+            const requestBody = pendingResume || part;
+            const opening = meetingSaveChain.then(async () => {
+              const result = await meetingRequest(`/api/meetings/${encodeURIComponent(meetingId)}` + endpoint, {
+                method: 'POST', headers: meetingHeaders(true), body: JSON.stringify(requestBody),
+              }, resume ? '续录未开始' : '会议模式锁定失败');
+              if (!stillCurrent()) return;
+              if (resume && (!Number.isInteger(result.meeting?.audio_generation) ||
+                  result.meeting.audio_generation !== requestBody.expected_generation + 1)) throw new Error('未收到续录确认');
+              if (result.meeting) {
+                if (Number.isInteger(result.meeting.audio_generation)) meetingAudioGeneration = result.meeting.audio_generation;
+                if (result.meeting.updated_at) meetingSavedAt = result.meeting.updated_at;
+                if (resume && Array.isArray(result.meeting.audio_assets)) renderMeetingAudioAssets(result.meeting.audio_assets);
+              }
+              pendingResume = null;
+              meetingCaptureToken = captureToken;
+              meetingModeLocked = true;
+              meetingCaptureState = 'started';
+            });
+            meetingSaveChain = opening.then(() => true, () => false);
+            await opening;
+          } else {
+            const previous = [meetingModeLocked, meetingCaptureState, meetingCaptureToken];
+            meetingCaptureToken = captureToken;
+            meetingModeLocked = true;
+            meetingCaptureState = 'started';
+            if (await saveActiveMeeting({newGuestPass: resume}) === false) {
+              [meetingModeLocked, meetingCaptureState, meetingCaptureToken] = previous;
+              throw new Error('访客会议状态保存失败');
+            }
+          }
+          if (!stillCurrent()) return;
+          retainedPassStarted = false;
+          updateAudioRetentionUi();
+        } catch (error) {
+          if (!stillCurrent()) return;
+          if (error.status === 409) markMeetingConflict();
+          if (captureMode === 'account' && !resume) meetingCaptureToken = captureToken;
+          updateRecorderUi('error', meetingConflict ? '会议已有更新，请重新打开后续录' : `${error.message || '连接失败'}，请点录音按钮重试`);
+          return;
+        }
+        if (editOnly) {
+          updateRecorderUi('ended', '正在恢复编辑…');
+          await finalizeMeetingCaptureState();
+          if (!meetingFinishFailed) $('status-message').textContent = '已恢复编辑，可以继续录音';
+          return;
+        }
+        beginTranscriptPass();
+        passMillis = 0;
+        recordingPassSeconds = 0;
+        asrPassLimitSeconds = 10 * 60;
+        asrWindowCommitPending = false;
+        pauseCommitPending = false;
+        lastAsrWindowCommitAt = 0;
+        firstPassSegment = transcriptSegments.length;
+        shortAsrWindows = false;
+        $('meeting-import-status').textContent = '';
+        $('elapsed').textContent = formatTime(elapsedSeconds);
+        sessionStartedAt = new Date();
+        activeMeetingCreatedAt = activeMeetingCreatedAt || sessionStartedAt.toISOString();
+        $('created-at').textContent = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(activeMeetingCreatedAt));
+        $('live-text').innerHTML = '<span class="typing-caret"></span>';
+        updateRecorderUi('connecting', resume ? '正在连接，准备继续录音…' : '会议模式已锁定，正在连接识别服务…');
+        const streamToken = ++activeAsrSessionToken;
+        let handshakeStarted = false;
+        asrStartTimeoutTimer = setTimeout(() => failRecordingConnection('识别连接启动超时', streamToken), 15000);
+        try {
+          asrStreamWs = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/asr/stream`);
+        } catch (error) {
+          failRecordingConnection(error.message || '无法连接实时转写服务', streamToken);
+          return;
+        }
+        asrStreamWs.onopen = async () => {
+          if (streamToken !== activeAsrSessionToken) return;
+          try {
+            asrStreamWs.send(JSON.stringify({ type: 'asr.stream.start', channel: requestedAsrChannel, sample_rate: 16000, chunk_seconds: 3 }));
+            if (!await startMicrophoneCapture(streamToken)) return;
+            sendingAudio = true;
+            startRetainedAudioCapture(microphoneStream);
+            updateRecorderUi('recording');
+            startTimer();
+            if (handshakeStarted) { clearTimeout(asrStartTimeoutTimer); asrStartTimeoutTimer = null; }
+          } catch (error) {
+            if (streamToken !== activeAsrSessionToken) return;
+            failRecordingConnection(error && error.name === 'NotAllowedError' ? '未获得麦克风权限，请在浏览器设置中允许' : (error.message || '无法打开麦克风，请检查输入设备'), streamToken);
+          }
+        };
+        asrStreamWs.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (streamToken !== activeAsrSessionToken) return;
+            if (payload.demo_event === 'asr.stream.started') {
+              handshakeStarted = true;
+              if (recorderState === 'recording' || recorderState === 'paused') { clearTimeout(asrStartTimeoutTimer); asrStartTimeoutTimer = null; }
+            }
+            payload.session_token = streamToken;
+            handleAsrEvent(payload);
+          } catch (_) {}
+        };
+        asrStreamWs.onerror = () => failRecordingConnection('无法连接实时转写服务', streamToken);
+        asrStreamWs.onclose = () => failRecordingConnection('实时转写连接已断开', streamToken);
       } finally {
         meetingCaptureStarting = false;
         updateAudioRetentionUi();
@@ -6140,6 +6319,10 @@
 
     function resumeRecording() {
       if (recorderState !== 'paused') return;
+      if (asrStreamWs?.readyState !== WebSocket.OPEN || microphoneStream?.getTracks().some(track => track.readyState === 'ended')) {
+        failRecordingConnection('连接已中断');
+        return;
+      }
       timerBaseline = Date.now();
       resumeRetainedAudioCapture();
       sendingAudio = true;
@@ -6216,6 +6399,7 @@
         if (meetingId !== activeMeetingId || token !== meetingCaptureToken) return;
         if (storageMode === 'guest') meetingCaptureState = 'finished';
         const saved = await saveActiveMeeting();
+        if (meetingConflict) return;
         if (storageMode === 'account' && meetingCaptureState !== 'finished') {
           // /finish is idempotent for the original capture token. A missing
           // acknowledgement must never start a second recording or upload.
@@ -6227,6 +6411,7 @@
         if (saved === false && await saveActiveMeeting() === false) throw new Error('文字尚未保存');
         if (retry) $('status-message').textContent = '录音已结束，文字和结束状态已保存';
       } catch (error) {
+        if (error.status === 409) { markMeetingConflict(); return; }
         meetingFinishFailed = true;
         $('status-message').textContent = '录音已停止，' + (error.message || '结束状态未保存');
         showToast('录音已停止，请重试保存');
@@ -6235,7 +6420,7 @@
         updateAudioRetentionUi();
         const next = pendingMeetingAction;
         pendingMeetingAction = null;
-        if (next && !meetingFinishFailed && !retainedAudioError && activeProductView === 'meeting') next();
+        if (next && !meetingConflict && !meetingFinishFailed && !retainedAudioError && activeProductView === 'meeting') next();
       }
     }
 
@@ -6250,6 +6435,7 @@
     }
 
     async function generateSummary({ explicit = false } = {}) {
+      if (meetingReadOnly() || meetingCaptureStarting) return;
       const text = transcriptText();
       if (!text) { showToast('还没有可用于摘要的真实转写内容'); return; }
       if (summaryRunning) return;
@@ -6292,7 +6478,7 @@
         lastSummaryAt = Date.now();
         scheduleMeetingSave(0);
       } catch (error) {
-        if (error.name === 'AbortError' || requestEpoch !== contentEpoch) return;
+        if (error.name === 'AbortError' || requestEpoch !== contentEpoch || summaryAbortController !== controller) return;
         $('summary-output').className = 'summary-output error';
         if (previouslyGenerated) syncSummaryContent(previousSummary, { canvasState: '生成失败 · 已保留原纪要' });
         else syncSummaryContent('纪要生成失败，请稍后重试。', { canvasState: '生成失败' });
@@ -6332,6 +6518,7 @@
     }
 
     async function reviseSummaryWithChat(instruction) {
+      if (meetingReadOnly()) return;
       const normalizedInstruction = String(instruction || '').trim();
       if (!normalizedInstruction || summaryRevisionRunning) return;
       const transcript = transcriptText();
@@ -7239,7 +7426,14 @@
         return;
       }
       const openButton = event.target.closest('[data-meeting-id]');
-      if (openButton && switchProductView('meeting')) afterRecording(() => openMeeting(openButton.dataset.meetingId));
+      if (openButton && switchProductView('meeting')) {
+        const id = openButton.dataset.meetingId;
+        if (id !== activeMeetingId && ['recording', 'paused'].includes(recorderState)) {
+          if (!confirm('结束并保存当前录音，再打开所选会议？回来后仍可继续录音。')) return;
+          finishRecording();
+        }
+        afterRecording(() => openMeeting(id));
+      }
     });
     $('toggle-sidebar').addEventListener('click', () => {
       if (matchMedia('(max-width: 900px)').matches) document.body.classList.toggle('sidebar-open');
@@ -7271,10 +7465,11 @@
     $('record-toggle').addEventListener('click', async () => {
       if (recorderState === 'recording') pauseRecording();
       else if (recorderState === 'paused') resumeRecording();
-      else if (recorderState === 'ended' && meetingCaptureState !== 'blank') await createNewMeeting();
       else await startRecordingSession();
     });
     $('retry-meeting-finish').addEventListener('click', finalizeMeetingCaptureState);
+    $('reload-meeting').addEventListener('click', () => openMeeting(activeMeetingId));
+    $('recover-editing').addEventListener('click', () => startRecordingSession(true));
     $('finish-recording').addEventListener('click', () => finishRecording());
     $('audio-retention-mode').addEventListener('click', () => setAudioRetentionMode(audioRetentionMode === 'retain' ? 'discard' : 'retain'));
     $('import-meeting-audio').addEventListener('click', () => {
@@ -7290,7 +7485,7 @@
     $('cancel-meeting-import').addEventListener('click', () => cancelMeetingAudioImport());
     $('meeting-audio-assets').addEventListener('click', async (event) => {
       const button = event.target.closest('[data-audio-play]');
-      if (!button) return;
+      if (!button || meetingCaptureStarting || ['connecting','recording','paused','finishing'].includes(recorderState)) return;
       const player = $('meeting-audio-player'); player.src = button.dataset.audioPlay; player.hidden = false;
       try { await player.play(); } catch (_) { showToast('无法播放录音，请尝试下载或重新登录'); }
     });

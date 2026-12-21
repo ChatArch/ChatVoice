@@ -21,7 +21,7 @@ Tokens inherit their account's access. Revoked or expired tokens and disabled ac
 
 ## Speech CLI
 
-Install `ChatVoice==0.6.5` on the client. Set `VOICE_BASE_URL` to the trusted service origin and inject `VOICE_API_TOKEN` through your secret manager. Use `--url` to override the origin and `--token-env` to name another environment variable. Remote origins require HTTPS. HTTP is accepted only for loopback development, defaulting to `http://127.0.0.1:18087`. Redirects are rejected.
+Install `ChatVoice==0.6.6` on the client. Set `VOICE_BASE_URL` to the trusted service origin and inject `VOICE_API_TOKEN` through your secret manager. Use `--url` to override the origin and `--token-env` to name another environment variable. Remote origins require HTTPS. HTTP is accepted only for loopback development, defaulting to `http://127.0.0.1:18087`. Redirects are rejected.
 
 ```bash
 chatvoice speech voices --json
@@ -180,7 +180,7 @@ A timeout may not cancel GPU inference already in progress. Do not automatically
 
 ## Deployment
 
-Install `ChatVoice[web]==0.6.5` or a newer release. For explicit language selection, verify that the `qwen3-tts-self` provider in the lab's `/api/catalog` lists its codes in a `managedLanguages` array and that the lab forwards `language` from `/api/action` to the inference service.
+Install `ChatVoice[web]==0.6.6` or a newer release. For explicit language selection, verify that the `qwen3-tts-self` provider in the lab's `/api/catalog` lists its codes in a `managedLanguages` array and that the lab forwards `language` from `/api/action` to the inference service.
 
 The API uses the existing Voice origin and account/token store. Self-hosted speech goes through the loopback service configured by `CHATVOICE_CLONE_LAB_URL`, using `CHATVOICE_CLONE_LAB_ORIGIN` and its managed models. Do not expose model ports or their internal credentials publicly.
 

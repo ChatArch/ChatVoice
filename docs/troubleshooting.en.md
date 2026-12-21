@@ -5,6 +5,7 @@ Separate user entry, business processing and external models before restarting c
 | Symptom | Inspect first | Reference |
 | --- | --- | --- |
 | Page/microphone unavailable | Actual URL, HTTPS, browser permission | [Web guide](web-guide.md) |
+| Cannot continue an interrupted recording | Check that saving has finished and select **Continue recording** in the original meeting. If another window changed the meeting, copy any unsaved text before reopening it. | [Continue recording](web-guide.md#resume) |
 | Summary/Todo failure | Purpose-specific settings, 502/503, quota | [Text models](text-models.md) |
 | TTS catalog/generation failure | Independent TTS settings and audio format | [Speech backends](tts-models.md) |
 | Cloning failed | Reference audio, lab configuration and model status | [Clone diagnosis](#voiceclone) |

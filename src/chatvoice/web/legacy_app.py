@@ -368,11 +368,20 @@ class MeetingRecordInput(BaseModel):
     todo_chat_messages: list[MeetingNotesChatMessage] = Field(default_factory=list, max_length=100)
     audio_retention: bool = False
     meeting_mode: str | None = Field(default=None, pattern="^(recognition|recording)$")
+    expected_generation: int | None = Field(default=None, ge=0)
+    expected_updated_at: str | None = Field(default=None, min_length=1, max_length=64)
+    capture_token: str = Field(default="", max_length=180)
 
 
 class MeetingCaptureStartRequest(BaseModel):
     meeting_mode: str = Field(..., pattern="^(recognition|recording)$")
     capture_token: str = Field(..., min_length=8, max_length=180, pattern="^[A-Za-z0-9_-]+$")
+
+
+class MeetingCaptureResumeRequest(MeetingCaptureStartRequest):
+    expected_generation: int = Field(..., ge=0)
+    expected_updated_at: str = Field(..., min_length=1, max_length=64)
+    recover: bool = Field(default=False, strict=True)
 
 
 class MeetingCaptureFinishRequest(BaseModel):
@@ -1473,6 +1482,23 @@ def _meeting_db() -> sqlite3.Connection:
         "CREATE INDEX IF NOT EXISTS meeting_audio_owner_meeting "
         "ON meeting_audio_assets(owner_id, meeting_id, created_at)"
     )
+    # Historical media stays in place. Segment rows are created only when a
+    # meeting is continued, including the prior token so it cannot be reused.
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS meeting_capture_segments (
+            owner_id TEXT NOT NULL,
+            meeting_id TEXT NOT NULL,
+            generation INTEGER NOT NULL,
+            capture_token TEXT NOT NULL,
+            upload_token TEXT,
+            PRIMARY KEY (owner_id, meeting_id, generation),
+            UNIQUE (owner_id, meeting_id, capture_token),
+            FOREIGN KEY (owner_id, meeting_id)
+                REFERENCES meeting_records(owner_id, meeting_id) ON DELETE CASCADE
+        )
+        """
+    )
     if needs_mode_migration:
         connection.execute(
             """UPDATE meeting_records
@@ -1942,7 +1968,7 @@ def _remove_audio_files(storage_keys: list[str] | tuple[str, ...]) -> None:
 
 def _meeting_audio_rows(connection: sqlite3.Connection, owner_id: str, meeting_id: str) -> list[sqlite3.Row]:
     return connection.execute(
-        "SELECT * FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? ORDER BY created_at, id",
+        "SELECT * FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? ORDER BY created_at, rowid",
         (owner_id, meeting_id),
     ).fetchall()
 
@@ -2051,6 +2077,15 @@ def get_meeting(meeting_id: str, request: Request) -> JSONResponse:
     return JSONResponse(_meeting_row_payload(row, True, audio_assets=audio_assets))
 
 
+def _check_meeting_version(row: sqlite3.Row, generation: int | None, updated_at: str | None) -> None:
+    # An unversioned client only knows the original capture. A continuation
+    # or clear fences off earlier tabs even when they omit both preconditions.
+    if row["audio_generation"] != (generation if generation is not None else 0):
+        raise HTTPException(409, "录音已在其他窗口续录或清空，请重新打开会议")
+    if updated_at is not None and updated_at != row["updated_at"]:
+        raise HTTPException(409, "会议内容已更新，请重新打开会议")
+
+
 @app.put("/api/meetings/{meeting_id}")
 def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request) -> JSONResponse:
     auth = _auth_row(request)
@@ -2065,12 +2100,20 @@ def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request
     mode_locked = content_started or bool(record.summary_content.strip() or summary_chat_messages
                                           or record.todo_markdown.strip() or record.todo_chat_messages)
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         existing = connection.execute(
             "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
             (owner_id, record_id),
         ).fetchone()
-        if existing is None and request.headers.get("if-match") == "*":
+        versioned = record.expected_generation is not None or record.expected_updated_at is not None
+        if existing is None and (request.headers.get("if-match") == "*" or versioned):
             raise HTTPException(status_code=412, detail="该会议已删除，不能再次写入")
+        if existing is not None:
+            _check_meeting_version(existing, record.expected_generation, record.expected_updated_at)
+            if existing["capture_state"] == "started" and (
+                not record.capture_token or record.capture_token != existing["capture_token"]
+            ):
+                raise HTTPException(409, "录音由其他窗口持有，请先确认接续录音")
         requested_mode = record.meeting_mode if "meeting_mode" in record.model_fields_set else None
         if "audio_retention" in record.model_fields_set:
             legacy_mode = "recording" if record.audio_retention else "recognition"
@@ -2119,7 +2162,7 @@ def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request
                 record_id,
                 record.title.strip() or "新录音",
                 record.created_at,
-                record.updated_at,
+                _iso_utc() if record.expected_updated_at == record.updated_at else record.updated_at,
                 record.duration_seconds,
                 json.dumps(segments, ensure_ascii=False),
                 record.summary_title,
@@ -2147,12 +2190,12 @@ def upsert_meeting(meeting_id: str, record: MeetingRecordInput, request: Request
                 "UPDATE meeting_records SET todo_chat_json = ? WHERE owner_id = ? AND meeting_id = ?",
                 (json.dumps([message.model_dump() for message in record.todo_chat_messages], ensure_ascii=False), owner_id, record_id),
             )
-        connection.commit()
         row = connection.execute(
             "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
             (owner_id, record_id),
         ).fetchone()
         audio_assets = _meeting_audio_rows(connection, owner_id, record_id)
+        connection.commit()
     return JSONResponse(_meeting_row_payload(row, True, audio_assets=audio_assets))
 
 
@@ -2164,6 +2207,7 @@ def start_meeting_capture(meeting_id: str, capture: MeetingCaptureStartRequest, 
     record_id = _validated_record_key(meeting_id, "meeting id")
     token = _validated_record_key(capture.capture_token, "capture token")
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?", (owner_id, record_id)
         ).fetchone()
@@ -2173,19 +2217,69 @@ def start_meeting_capture(meeting_id: str, capture: MeetingCaptureStartRequest, 
             assets = _meeting_audio_rows(connection, owner_id, record_id)
             return JSONResponse({"meeting": _meeting_row_payload(row, True, audio_assets=assets), "duplicate": True})
         if row["capture_state"] != "blank":
-            raise HTTPException(status_code=409, detail="此会议已经开始或结束，请新建会议后再录音")
+            raise HTTPException(status_code=409, detail="此会议已有录音过程，请重新打开会议后选择继续录音")
         if row["meeting_mode"] != capture.meeting_mode:
             raise HTTPException(status_code=409, detail="会议模式与开始请求不一致")
         connection.execute(
             "UPDATE meeting_records SET mode_locked = 1, capture_state = 'started', capture_token = ? WHERE owner_id = ? AND meeting_id = ?",
             (token, owner_id, record_id),
         )
-        connection.commit()
         row = connection.execute(
             "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?", (owner_id, record_id)
         ).fetchone()
         assets = _meeting_audio_rows(connection, owner_id, record_id)
+        connection.commit()
     return JSONResponse({"meeting": _meeting_row_payload(row, True, audio_assets=assets), "duplicate": False})
+
+
+@app.post("/api/meetings/{meeting_id}/capture/resume")
+def resume_meeting_capture(meeting_id: str, capture: MeetingCaptureResumeRequest, request: Request) -> JSONResponse:
+    """Claim another segment without resetting the meeting or replacing any audio."""
+    auth = _auth_row(request)
+    _require_csrf(request, auth)
+    owner_id = auth["user_id"]
+    record_id = _validated_record_key(meeting_id, "meeting id")
+    token = _validated_record_key(capture.capture_token, "capture token")
+    key = (owner_id, record_id)
+    with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        select = "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?"
+        row = connection.execute(select, key).fetchone()
+        if row is None:
+            raise HTTPException(404, "meeting not found")
+        if row["meeting_mode"] != capture.meeting_mode:
+            raise HTTPException(409, "续录必须沿用原会议的录音模式")
+        generation = capture.expected_generation + 1
+        duplicate = (row["capture_state"] == "started" and row["capture_token"] == token
+                     and row["audio_generation"] == generation)
+        if not duplicate:
+            _check_meeting_version(row, capture.expected_generation, capture.expected_updated_at)
+            if row["capture_state"] == "started" and not capture.recover:
+                raise HTTPException(409, "录音可能仍在其他窗口进行，请确认后再接续")
+            if row["capture_state"] not in {"started", "finished"}:
+                raise HTTPException(409, "空白会议请直接开始录音")
+            previous = row["capture_token"]
+            if previous:
+                connection.execute(
+                    """INSERT OR IGNORE INTO meeting_capture_segments (owner_id, meeting_id, generation, capture_token)
+                       VALUES (?, ?, ?, ?)""", (*key, row["audio_generation"], previous),
+                )
+            try:
+                connection.execute(
+                    """INSERT INTO meeting_capture_segments (owner_id, meeting_id, generation, capture_token)
+                       VALUES (?, ?, ?, ?)""", (*key, generation, token),
+                )
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "续录需要新的录音标识") from None
+            connection.execute(
+                """UPDATE meeting_records
+                   SET mode_locked = 1, capture_state = 'started', capture_token = ?, audio_generation = ?
+                   WHERE owner_id = ? AND meeting_id = ?""", (token, generation, *key),
+            )
+            row = connection.execute(select, key).fetchone()
+        assets = _meeting_audio_rows(connection, *key)
+        connection.commit()
+    return JSONResponse({"meeting": _meeting_row_payload(row, True, audio_assets=assets), "duplicate": duplicate})
 
 
 @app.post("/api/meetings/{meeting_id}/capture/finish")
@@ -2196,6 +2290,7 @@ def finish_meeting_capture(meeting_id: str, capture: MeetingCaptureFinishRequest
     record_id = _validated_record_key(meeting_id, "meeting id")
     token = _validated_record_key(capture.capture_token, "capture token")
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?", (owner_id, record_id)
         ).fetchone()
@@ -2209,11 +2304,11 @@ def finish_meeting_capture(meeting_id: str, capture: MeetingCaptureFinishRequest
                 "UPDATE meeting_records SET capture_state = 'finished' WHERE owner_id = ? AND meeting_id = ?",
                 (owner_id, record_id),
             )
-            connection.commit()
             row = connection.execute(
                 "SELECT * FROM meeting_records WHERE owner_id = ? AND meeting_id = ?", (owner_id, record_id)
             ).fetchone()
         assets = _meeting_audio_rows(connection, owner_id, record_id)
+        connection.commit()
     return JSONResponse({"meeting": _meeting_row_payload(row, True, audio_assets=assets), "duplicate": duplicate})
 
 
@@ -2224,6 +2319,7 @@ def delete_meeting(meeting_id: str, request: Request) -> JSONResponse:
     owner_id = auth["user_id"]
     record_id = _validated_record_key(meeting_id, "meeting id")
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         storage_keys = [
             row["storage_key"]
             for row in _meeting_audio_rows(connection, owner_id, record_id)
@@ -2253,6 +2349,47 @@ def _owned_audio_asset(owner_id: str, meeting_id: str, audio_id: str) -> sqlite3
     return row
 
 
+def _check_audio_upload(connection: sqlite3.Connection, owner_id: str, record_id: str,
+                        token: str, upload: str, generation: int) -> sqlite3.Row | None:
+    """Check before staging, then again in the write transaction after the await."""
+    key = (owner_id, record_id)
+    meeting = connection.execute(
+        """SELECT audio_retention, audio_generation, meeting_mode, capture_state, capture_token
+           FROM meeting_records WHERE owner_id = ? AND meeting_id = ?""", key,
+    ).fetchone()
+    if meeting is None:
+        raise HTTPException(404, "meeting not found")
+    _check_meeting_version(meeting, generation, None)
+    if meeting["capture_token"] != token:
+        raise HTTPException(409, "录音文件不属于当前会议的录音过程")
+    if meeting["meeting_mode"] != "recording" or not meeting["audio_retention"]:
+        raise HTTPException(409, "纯识别会议不保存或回放原始录音")
+    segment = connection.execute(
+        """SELECT upload_token FROM meeting_capture_segments
+           WHERE owner_id = ? AND meeting_id = ? AND generation = ?""", (*key, generation),
+    ).fetchone()
+    duplicate = connection.execute(
+        "SELECT * FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? AND upload_token = ?",
+        (*key, upload),
+    ).fetchone()
+    if duplicate is not None:
+        if segment is not None and segment["upload_token"] != upload:
+            raise HTTPException(409, "上传标识已用于其他录音段")
+        return duplicate
+    if meeting["capture_state"] != "started":
+        raise HTTPException(409, "录音文件不属于当前会议的录音过程")
+    # Original captures, including pre-upgrade ones, have no segment row.
+    if segment is None:
+        occupied = connection.execute(
+            "SELECT 1 FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? LIMIT 1", key,
+        ).fetchone()
+    else:
+        occupied = segment["upload_token"]
+    if occupied:
+        raise HTTPException(409, "本段录音已保存，请勿重复上传")
+    return None
+
+
 @app.post("/api/meetings/{meeting_id}/audio")
 async def finalize_meeting_audio(
     meeting_id: str,
@@ -2269,66 +2406,21 @@ async def finalize_meeting_audio(
     finalize_token = _validated_record_key(upload_token, "audio upload token")
     owned_capture_token = _validated_record_key(capture_token, "capture token")
 
+    upload = (owner_id, record_id, owned_capture_token, finalize_token, generation)
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
-        meeting = connection.execute(
-            "SELECT audio_retention, audio_generation, meeting_mode, capture_state, capture_token FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
-            (owner_id, record_id),
-        ).fetchone()
-        duplicate = connection.execute(
-            "SELECT * FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? AND upload_token = ?",
-            (owner_id, record_id, finalize_token),
-        ).fetchone()
-    if meeting is None:
-        raise HTTPException(status_code=404, detail="meeting not found")
-    if meeting["capture_token"] != owned_capture_token:
-        raise HTTPException(status_code=409, detail="录音文件不属于当前会议的录音过程")
-    if meeting["meeting_mode"] != "recording" or not bool(meeting["audio_retention"]):
-        raise HTTPException(status_code=409, detail="纯识别会议不保存或回放原始录音")
-    if duplicate is not None:
-        return JSONResponse({"audio": _audio_asset_payload(duplicate), "duplicate": True})
-    with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
-        existing_audio = connection.execute(
-            "SELECT 1 FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? LIMIT 1",
-            (owner_id, record_id),
-        ).fetchone()
-    if existing_audio is not None:
-        raise HTTPException(status_code=409, detail="此会议已有录音，请新建会议后再录音")
-    if meeting["capture_state"] != "started":
-        raise HTTPException(status_code=409, detail="录音文件不属于当前会议的录音过程")
-    if meeting["audio_generation"] != generation:
-        raise HTTPException(status_code=409, detail="会议录音已清空，这次录音不能重新保存")
+        duplicate = _check_audio_upload(connection, *upload)
+        if duplicate is not None:
+            return JSONResponse({"audio": _audio_asset_payload(duplicate), "duplicate": True})
 
     staged = await _stage_audio_upload(file, max_bytes=MAX_RETAINED_AUDIO_BYTES)
     final_path: Path | None = None
     committed = False
     try:
         with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
-            meeting = connection.execute(
-                "SELECT audio_retention, audio_generation, meeting_mode, capture_state, capture_token FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
-                (owner_id, record_id),
-            ).fetchone()
-            if meeting is None:
-                raise HTTPException(status_code=404, detail="meeting not found")
-            if meeting["capture_token"] != owned_capture_token:
-                raise HTTPException(status_code=409, detail="录音文件不属于当前会议的录音过程")
-            if meeting["meeting_mode"] != "recording" or not bool(meeting["audio_retention"]):
-                raise HTTPException(status_code=409, detail="纯识别会议不保存或回放原始录音")
-            duplicate = connection.execute(
-                "SELECT * FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? AND upload_token = ?",
-                (owner_id, record_id, finalize_token),
-            ).fetchone()
+            connection.execute("BEGIN IMMEDIATE")
+            duplicate = _check_audio_upload(connection, *upload)
             if duplicate is not None:
                 return JSONResponse({"audio": _audio_asset_payload(duplicate), "duplicate": True})
-            existing_audio = connection.execute(
-                "SELECT 1 FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ? LIMIT 1",
-                (owner_id, record_id),
-            ).fetchone()
-            if existing_audio is not None:
-                raise HTTPException(status_code=409, detail="此会议已有录音，请新建会议后再录音")
-            if meeting["capture_state"] != "started":
-                raise HTTPException(status_code=409, detail="录音文件不属于当前会议的录音过程")
-            if meeting["audio_generation"] != generation:
-                raise HTTPException(status_code=409, detail="会议录音已清空，这次录音不能重新保存")
 
             audio_id = "audio_" + secrets.token_urlsafe(12)
             storage_key = audio_id + staged["extension"]
@@ -2354,6 +2446,11 @@ async def finalize_meeting_audio(
                         finalize_token,
                         staged["sha256"],
                     ),
+                )
+                connection.execute(
+                    """UPDATE meeting_capture_segments SET upload_token = ?
+                       WHERE owner_id = ? AND meeting_id = ? AND generation = ?""",
+                    (finalize_token, owner_id, record_id, generation),
                 )
                 connection.commit()
                 committed = True
@@ -2418,22 +2515,29 @@ def download_meeting_audio(meeting_id: str, audio_id: str, request: Request) -> 
 
 
 @app.delete("/api/meetings/{meeting_id}/audio")
-def delete_meeting_audio(meeting_id: str, request: Request) -> JSONResponse:
+def delete_meeting_audio(meeting_id: str, request: Request, expected_generation: int | None = None,
+                         expected_updated_at: str | None = None) -> JSONResponse:
     auth = _auth_row(request)
     _require_csrf(request, auth)
     owner_id = auth["user_id"]
     record_id = _validated_record_key(meeting_id, "meeting id")
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         meeting = connection.execute(
-            "SELECT audio_generation FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
+            "SELECT audio_generation, updated_at FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
             (owner_id, record_id),
         ).fetchone()
         if meeting is None:
             raise HTTPException(status_code=404, detail="meeting not found")
+        _check_meeting_version(meeting, expected_generation, expected_updated_at)
         rows = _meeting_audio_rows(connection, owner_id, record_id)
         _remove_audio_files([row["storage_key"] for row in rows])
         next_generation = int(meeting["audio_generation"]) + 1
-        connection.execute("UPDATE meeting_records SET audio_generation = ? WHERE owner_id = ? AND meeting_id = ?", (next_generation, owner_id, record_id))
+        connection.execute(
+            """UPDATE meeting_records SET audio_generation = ?,
+               capture_state = CASE WHEN capture_state = 'started' THEN 'finished' ELSE capture_state END
+               WHERE owner_id = ? AND meeting_id = ?""", (next_generation, owner_id, record_id),
+        )
         connection.execute(
             "DELETE FROM meeting_audio_assets WHERE owner_id = ? AND meeting_id = ?",
             (owner_id, record_id),
@@ -4308,7 +4412,7 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
                         closing = "commit"
                         await plan.finish()
     except ValueError:
-        await client.send_json({"demo_event": "asr.stream.error", "message": "音频帧或录音时长超出限制；请新建会议继续。"})
+        await client.send_json({"demo_event": "asr.stream.error", "message": "音频帧或本段录音时长超出限制，请在原会议继续录音。"})
         return None
     except (PlanError, DoubaoError) as exc:
         reason = exc.reason
@@ -4352,7 +4456,7 @@ async def _run_plan_stream(client: WebSocket, session: AsrStreamSession, selecte
                                     "max_connection_seconds": session.max_connection_seconds})
             return local
         await client.send_json({"demo_event": "asr.stream.error", "channel": cloud_channel, "fallback_reason": reason,
-                                "message": "云端识别中断；已显示的文字已保留。请新建会议继续录音或选择本地通道重试。"})
+                                "message": "云端识别中断，已显示的文字已保留。请在原会议继续录音，或选择本地通道重试。"})
         return None
     finally:
         if inflight:
@@ -4812,7 +4916,7 @@ def asr_channels(request: Request) -> JSONResponse:
             "max_connection_seconds": ACCOUNT_ASR_STREAM_SECONDS if authenticated else GUEST_ASR_STREAM_SECONDS,
             "context_seconds": ASR_STREAM_CONTEXT_SECONDS,
             "pause_counts_toward_limit": False,
-            "can_continue_existing_meeting": False,
+            "can_continue_existing_meeting": True,
         },
     })
 
@@ -5051,6 +5155,32 @@ async def probe_model_channel(channel_id: str, request: Request, confirm: bool =
     return JSONResponse({"id": channel_id, "health": health}, headers={"Cache-Control": "no-store"})
 
 
+def _import_duration(staged: dict[str, Any], audio: bytes, result: dict[str, Any]) -> int:
+    """Use the decoded duration where possible so continuation timestamps start after the source."""
+    if staged["extension"] == ".wav":
+        with suppress(wave.Error, EOFError, ZeroDivisionError):
+            with wave.open(io.BytesIO(audio), "rb") as decoded:
+                return math.ceil(decoded.getnframes() / decoded.getframerate())
+    meta = result.get("meta")
+    seconds = meta.get("seconds") if isinstance(meta, dict) else None
+    if isinstance(seconds, (float, int)) and 0 < seconds <= 86400:
+        return math.ceil(seconds)
+    # A provider may omit timing for a short compressed file. Preserve import
+    # support on hosts without ffprobe or inputs with no usable duration.
+    probe = shutil.which("ffprobe")
+    if probe:
+        with suppress(OSError, ValueError, subprocess.SubprocessError):
+            value = subprocess.check_output(
+                [probe, "-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration",
+                 "-of", "default=noprint_wrappers=1:nokey=1", str(staged["path"])],
+                timeout=4, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            seconds = float(value)
+            if 0 < seconds <= 86400:
+                return math.ceil(seconds)
+    return 0
+
+
 @app.post("/api/meetings/{meeting_id}/import")
 async def import_meeting_audio(
     meeting_id: str,
@@ -5136,11 +5266,7 @@ async def import_meeting_audio(
         filename = re.split(r"[\\/]", file.filename or "导入录音")[-1]
         title = Path(filename).stem.strip()[:100] or "导入录音"
         segments = [{"speaker": "说话人 1", "time": "00:00", "text": text[offset:offset + 5000]} for offset in range(0, len(text), 5000)]
-        duration = 0
-        if staged["extension"] == ".wav":
-            with suppress(wave.Error, EOFError, ZeroDivisionError):
-                with wave.open(io.BytesIO(audio_bytes), "rb") as decoded:
-                    duration = math.ceil(decoded.getnframes() / decoded.getframerate())
+        duration = await asyncio.to_thread(_import_duration, staged, audio_bytes, result)
         with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
             current = connection.execute("SELECT status FROM meeting_import_requests WHERE owner_id = ? AND import_token = ?", (owner_id, token)).fetchone()
             if current is None or current["status"] != "pending":
@@ -5203,14 +5329,17 @@ def cancel_meeting_import(import_token: str, request: Request) -> JSONResponse:
     token = _validated_record_key(import_token, "import token")
     storage_keys: list[str] = []
     with _MEETING_DB_LOCK, closing(_meeting_db()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
         row = connection.execute("SELECT * FROM meeting_import_requests WHERE owner_id = ? AND import_token = ?", (owner_id, token)).fetchone()
         if row is not None and row["status"] == "completed":
             current = connection.execute(
-                "SELECT import_token FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
+                "SELECT import_token, audio_generation FROM meeting_records WHERE owner_id = ? AND meeting_id = ?",
                 (owner_id, row["meeting_id"]),
             ).fetchone()
             # An old cancel request must not touch a replacement meeting's files.
             if current is not None and current["import_token"] == token:
+                if current["audio_generation"] > 0:
+                    raise HTTPException(409, "该会议已续录或清空，不能再取消原导入")
                 storage_keys = [asset["storage_key"] for asset in _meeting_audio_rows(connection, owner_id, row["meeting_id"])]
                 _remove_audio_files(storage_keys)
                 connection.execute("DELETE FROM meeting_records WHERE owner_id = ? AND meeting_id = ? AND import_token = ?", (owner_id, row["meeting_id"], token))

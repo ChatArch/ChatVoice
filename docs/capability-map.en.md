@@ -5,7 +5,7 @@ This map explains what ChatVoice owns. Invocation details live in the [CLI tree]
 | Capability | Entry | Dependency/boundary |
 | --- | --- | --- |
 | Recording and transcription | Web, ASR HTTP/WebSocket | Microphone permission and configured ASR; stub is only a fixture |
-| Two meeting routes and lock | Web and meeting-audio APIs | Choose recognition-only or recording + recognition while blank; first start persists the lock and finished meetings reject append |
+| Continue recording and retain audio | Web and meeting audio APIs | Guests and signed-in users can extend the transcript and duration. The first recording locks the retention setting. Each retained segment has its own audio file |
 | Existing audio import | Web and meeting-import APIs | Login required, always retained and replayable; configured ASR, 128 MiB, cancellation/rollback |
 | Summaries and refinement | Web, notes API | Independent text model; transcript is retained |
 | Markdown Todo | Web, Todo API, Python callback module | Explicit conversion/edit/refinement/undo/export; no task execution |
