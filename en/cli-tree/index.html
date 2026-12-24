@@ -1293,6 +1293,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        music
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#serve" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1592,6 +1603,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        music
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#serve" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1687,11 +1709,12 @@
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── dump &lt;ARCHIVE&gt; [--home HOME] [--json]  # Export text and account metadata to a new .tar.gz or .tar.zst archive.
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── health  # Read health from a running ChatVoice service; no writes.
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── load &lt;ARCHIVE&gt; [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # Validate or restore a portable archive. Stop the target service before restoring.
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── serve  # Start packaged ChatVoice services; long-running side effects.
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── service  # Plan and inspect ChatVoice service deployment.
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── speech  # Manage personal voices and synthesize speech through a running ChatVoice service.
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>└── tokens  # Manage service API tokens; remote credential side effects.
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── music  # List models, submit async music generation and manage music tracks.
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── serve  # Start packaged ChatVoice services; long-running side effects.
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── service  # Plan and inspect ChatVoice service deployment.
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>├── speech  # Manage personal voices and synthesize speech through a running ChatVoice service.
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>└── tokens  # Manage service API tokens; remote credential side effects.
 </code></pre></div>
 <p>Top-level <a href="../migration/">dump and load</a> move private text and account metadata without credentials or media. For <code>load</code>, <code>--force</code> also accepts the alias <code>--backup-existing</code>. <code>load --help</code> shows the two arguments to <code>--password-env ACCOUNT ENV</code>.</p>
 <h2 id="accounts"><code>accounts</code><a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h2>
@@ -1720,29 +1743,39 @@
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>└── status [--url URL] [--timeout TIMEOUT] [--json]  # Read /api/status; returns redacted text or JSON.
 </code></pre></div>
 <p>Health status reads <code>/api/status</code>; connectivity does not establish every model entitlement or sidecar availability.</p>
+<h2 id="music"><code>music</code><a class="headerlink" href="#music" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice music
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>├── delete &lt;TRACK-ID&gt; [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or delete one saved music track.
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>├── download &lt;TRACK-ID&gt; [--out OUT] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Download one saved music track to a new local file.
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>├── gen [--mode MODE] [--prompt PROMPT] [--lyrics LYRICS] [--lyrics-file LYRICS-FILE] [--model MODEL] [--language LANGUAGE] [--duration DURATION-SECONDS] [--bpm BPM] [--format AUDIO-FORMAT] [--title TITLE] [--seed SEED] [--out OUT] [--no-wait] [--poll-interval POLL-INTERVAL] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit async music generation.
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>├── list [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List saved music tracks in the account library.
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>├── models [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List self-hosted and official API music models available on the service.
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>└── status &lt;JOB-ID&gt; [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Check one async music generation job.
+</code></pre></div>
+<p>Both <code>gen</code> and <code>delete</code> preview offline by default and require <code>--submit</code> to execute.</p>
 <h2 id="serve"><code>serve</code><a class="headerlink" href="#serve" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice serve
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>└── app [--host HOST] [--port PORT] [--reload] [--workers WORKERS] [--dry-run] [--json]  # Start the Speakr web app; --dry-run only prints a safe plan.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>chatvoice serve
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>└── app [--host HOST] [--port PORT] [--reload] [--workers WORKERS] [--dry-run] [--json]  # Start the Speakr web app; --dry-run only prints a safe plan.
 </code></pre></div>
 <p>Keep one service process with SQLite. Reload is for development; dry-run opens no listening port.</p>
 <h2 id="service"><code>service</code><a class="headerlink" href="#service" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>chatvoice service
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>└── plan [--host HOST] [--port PORT] [--workers WORKERS] [--ensure-dirs] [--json]  # Render a safe plan; --ensure-dirs creates runtime directories.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>chatvoice service
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>└── plan [--host HOST] [--port PORT] [--workers WORKERS] [--ensure-dirs] [--json]  # Render a safe plan; --ensure-dirs creates runtime directories.
 </code></pre></div>
 <p>Service plan neither installs systemd units nor restarts a service. Only explicit <code>--ensure-dirs</code> creates runtime directories.</p>
 <h2 id="speech"><code>speech</code><a class="headerlink" href="#speech" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>chatvoice speech
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>├── delete &lt;VOICE-ID&gt; [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or delete a personal voice. Saved clips remain separate.
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>├── gen &lt;TEXT&gt; [--voice VOICE] [--model MODEL] [--language LANGUAGE] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit speech synthesis. Pass - to read text from stdin.
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>├── register [--name NAME] [--reference REFERENCE] [--prompt-text PROMPT-TEXT] [--consent] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Validate a reference offline or register it with explicit consent.
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List the voices accessible to this token.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>chatvoice speech
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>├── delete &lt;VOICE-ID&gt; [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or delete a personal voice. Saved clips remain separate.
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>├── gen &lt;TEXT&gt; [--voice VOICE] [--model MODEL] [--language LANGUAGE] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit speech synthesis. Pass - to read text from stdin.
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>├── register [--name NAME] [--reference REFERENCE] [--prompt-text PROMPT-TEXT] [--consent] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Validate a reference offline or register it with explicit consent.
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List the voices accessible to this token.
 </code></pre></div>
 <p>Use <code>--name</code>, <code>--reference</code> and <code>--prompt-text</code> with <code>register</code>. Add <code>--consent --submit</code> to upload an authorized reference. Use <code>--voice</code> and <code>--out</code> with <code>gen</code>, optionally adding <code>--language ja</code> for Japanese on Qwen3-TTS. Both <code>gen</code> and <code>delete</code> preview by default and require <code>--submit</code> to execute. See <a href="../speech-api/">Speech API</a>.</p>
 <h2 id="tokens"><code>tokens</code><a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>chatvoice tokens
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>├── create [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--name NAME] [--expires-days EXPIRES-DAYS] [--scope SCOPES] [--timeout TIMEOUT] [--json]  # Create a remote token; prints its secret value exactly once.
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>├── list [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # List remote token metadata; read-only, without token values.
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>└── revoke &lt;TOKEN-ID&gt; [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # Revoke a remote API token by id; destructive credential write.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>chatvoice tokens
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>├── create [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--name NAME] [--expires-days EXPIRES-DAYS] [--scope SCOPES] [--timeout TIMEOUT] [--json]  # Create a remote token; prints its secret value exactly once.
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>├── list [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # List remote token metadata; read-only, without token values.
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>└── revoke &lt;TOKEN-ID&gt; [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # Revoke a remote API token by id; destructive credential write.
 </code></pre></div>
 <p>These commands log into a remote service. Token creation returns a one-time secret; keep it out of public logs. Revocation invalidates that token.</p>
 <h2 id="common-paths">Common paths<a class="headerlink" href="#common-paths" title="Permanent link">&para;</a></h2>

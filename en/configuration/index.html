@@ -1058,6 +1058,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Music generation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#runtime" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1559,6 +1570,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Music generation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#runtime" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1867,6 +1889,79 @@
 </tbody>
 </table>
 <p>Any nonempty independent field enables completeness checks. The resource ID is not required for <code>openai</code> or <code>qwen</code>; other required fields cannot be omitted. The Qwen path retains its <code>sk-sp</code> guard, which is not applied to other protocols. See <a href="../tts-models/">TTS examples and endpoint paths</a>.</p>
+<h2 id="music">Music generation<a class="headerlink" href="#music" title="Permanent link">&para;</a></h2>
+<p>Music generation is decoupled from speech synthesis, preserves stereo 44.1 kHz output (MP3 / WAV / FLAC), and uses async jobs plus a dedicated music library. It supports self-hosted open-source ACE-Step 1.5 and explicit opt-in official cloud APIs (Google Gemini Lyria and MiniMax Music), and never silently falls back from a stopped local GPU server to a billed cloud API.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CHATVOICE_MUSIC_ACESTEP_URL</code></td>
+<td>Empty</td>
+<td>Loopback HTTP origin for self-hosted ACE-Step 1.5 API server (e.g. <code>http://127.0.0.1:18193</code>)</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_ACESTEP_API_KEY</code></td>
+<td>Empty</td>
+<td>Sensitive optional Bearer credential for the loopback ACE-Step server</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_ACESTEP_MODEL</code></td>
+<td><code>acestep-v15-turbo</code></td>
+<td>Default self-hosted ACE-Step DiT model identifier</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_GEMINI_BASE</code></td>
+<td><code>https://generativelanguage.googleapis.com</code></td>
+<td>HTTPS origin for Google Gemini Interactions API (<code>v1beta</code>) used by Lyria models</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_GEMINI_API_KEY</code></td>
+<td>Empty</td>
+<td>Sensitive dedicated paid-tier API key for Google Lyria (<code>lyria-4</code>, <code>lyria-3.5</code>, <code>lyria-3-clip-preview</code>)</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_GEMINI_ALLOWED</code></td>
+<td><code>0</code></td>
+<td>Set to <code>1</code> only after confirming paid-tier billing authorization for Lyria</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_BASE</code></td>
+<td><code>https://api.minimaxi.com</code></td>
+<td>HTTPS origin for official MiniMax Music API</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_API_KEY</code></td>
+<td>Empty</td>
+<td>Sensitive dedicated API key for MiniMax Music</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_MODEL</code></td>
+<td><code>music-2.5+</code></td>
+<td>MiniMax Music model identifier (e.g. <code>music-2.5+</code> or <code>minimax-music-v3.0</code>)</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_ALLOWED</code></td>
+<td><code>0</code></td>
+<td>Set to <code>1</code> only after confirming paid authorization for MiniMax Music</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_CONCURRENCY</code></td>
+<td><code>1</code></td>
+<td>Active music generation jobs per account, 1–8</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_PER_HOUR</code></td>
+<td><code>20</code></td>
+<td>Music generation jobs an account may submit per hour, 1–240</td>
+</tr>
+</tbody>
+</table>
 <h2 id="runtime">Voice cloning and runtime<a class="headerlink" href="#runtime" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

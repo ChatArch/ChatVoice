@@ -1058,6 +1058,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        音乐生成
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#runtime" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1559,6 +1570,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        音乐生成
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#runtime" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1867,6 +1889,79 @@
 </tbody>
 </table>
 <p>任何独立 TTS 字段非空都会启用完整性校验。<code>openai</code> / <code>qwen</code> 不要求资源标识，其他必要字段不能缺。Qwen 保留 <code>sk-sp</code> 密钥限制；这个限制不应用于其他协议。<a href="../tts-models/">查看配置示例与协议路径</a>。</p>
+<h2 id="music">音乐生成<a class="headerlink" href="#music" title="Permanent link">&para;</a></h2>
+<p>音乐生成模块独立于语音合成，保留立体声 44.1 kHz 输出（MP3 / WAV / FLAC），采用异步任务队列与独立音乐库。支持内网自托管开源模型（ACE-Step 1.5）与显式开启的官方云音乐 API（Google Gemini Lyria、MiniMax Music），绝不因自托管停机而静默回退到收费渠道。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>默认值</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CHATVOICE_MUSIC_ACESTEP_URL</code></td>
+<td>空</td>
+<td>自托管 ACE-Step 1.5 API 服务的回环 HTTP 地址（例如 <code>http://127.0.0.1:18193</code>）</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_ACESTEP_API_KEY</code></td>
+<td>空</td>
+<td>回环 ACE-Step 服务的 Bearer 密钥，敏感</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_ACESTEP_MODEL</code></td>
+<td><code>acestep-v15-turbo</code></td>
+<td>自托管默认 DiT 模型名</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_GEMINI_BASE</code></td>
+<td><code>https://generativelanguage.googleapis.com</code></td>
+<td>Google Gemini Interactions API (<code>v1beta</code>) 的 HTTPS 根地址</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_GEMINI_API_KEY</code></td>
+<td>空</td>
+<td>独立用于 Google Lyria（<code>lyria-4</code> / <code>lyria-3.5</code> / <code>lyria-3-clip-preview</code>）的付费层密钥，敏感</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_GEMINI_ALLOWED</code></td>
+<td><code>0</code></td>
+<td>确认已启用付费层计费授权后才设为 <code>1</code></td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_BASE</code></td>
+<td><code>https://api.minimaxi.com</code></td>
+<td>官方 MiniMax Music API 的 HTTPS 根地址</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_API_KEY</code></td>
+<td>空</td>
+<td>独立用于 MiniMax Music 的密钥，敏感</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_MODEL</code></td>
+<td><code>music-2.5+</code></td>
+<td>MiniMax 音乐模型标识（如 <code>music-2.5+</code> 或 <code>minimax-music-v3.0</code>）</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_MINIMAX_ALLOWED</code></td>
+<td><code>0</code></td>
+<td>确认已授权 MiniMax 付费音乐接口后才设为 <code>1</code></td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_CONCURRENCY</code></td>
+<td><code>1</code></td>
+<td>同一账号同时进行中的音乐生成任务数，1–8</td>
+</tr>
+<tr>
+<td><code>CHATVOICE_MUSIC_PER_HOUR</code></td>
+<td><code>20</code></td>
+<td>同一账号每小时可提交的音乐生成任务数，1–240</td>
+</tr>
+</tbody>
+</table>
 <h2 id="runtime">声音复刻与运行目录<a class="headerlink" href="#runtime" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
