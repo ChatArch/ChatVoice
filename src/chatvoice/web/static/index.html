@@ -1509,6 +1509,14 @@
           <pre id="music-generated-lyrics" style="white-space:pre-wrap;font-size:12px;color:var(--text-2);margin-top:12px;max-height:220px;overflow:auto;" hidden></pre>
         </section>
 
+        <section class="studio-card studio-works" id="music-samples-section" aria-labelledby="music-samples-title" hidden>
+          <header class="studio-card-header">
+            <h2 id="music-samples-title">音乐试听样例</h2>
+            <small id="music-samples-summary" style="color:var(--text-3);"></small>
+          </header>
+          <div id="music-samples-list" style="display:grid;gap:12px;"></div>
+        </section>
+
         <section class="studio-card studio-works" aria-labelledby="music-library-title">
           <header class="studio-card-header">
             <h2 id="music-library-title">我的音乐作品</h2>
@@ -8411,7 +8419,131 @@
       renderMusicTracks(data.data || [], data.quota || null);
     }
 
+    function renderMusicSamples(items) {
+      const section = $('music-samples-section');
+      const list = $('music-samples-list');
+      const summary = $('music-samples-summary');
+      if (!section || !list) return;
+      list.innerHTML = '';
+      if (!items || !items.length) {
+        section.hidden = true;
+        return;
+      }
+      section.hidden = false;
+      if (summary) summary.textContent = `共 ${items.length} 首实测样例 · 支持在线试听、填入提示词复现与对比`;
+      items.forEach((sample) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:grid;gap:10px;background:var(--surface);';
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+        const titleWrap = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = sample.title || sample.id;
+        const badge = document.createElement('small');
+        badge.style.cssText = 'display:block;color:var(--text-3);margin-top:2px;';
+        const modeLabel = sample.mode === 'song' ? '带歌词歌曲' : '纯音乐 BGM';
+        const dur = sample.duration_seconds ? `${Math.round(sample.duration_seconds)}s` : '';
+        const bpm = sample.bpm ? `${sample.bpm} BPM` : '';
+        const sizeMb = sample.bytes ? `${(sample.bytes / (1024 * 1024)).toFixed(2)} MiB` : '';
+        badge.textContent = [modeLabel, sample.model || sample.provider, dur, bpm, sizeMb].filter(Boolean).join(' · ');
+        titleWrap.append(title, badge);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;';
+        if (sample.prompt) {
+          const fillBtn = document.createElement('button');
+          fillBtn.type = 'button';
+          fillBtn.className = 'link-button';
+          fillBtn.textContent = '填入此提示词';
+          fillBtn.addEventListener('click', () => {
+            setMusicMode(sample.mode === 'song' ? 'song' : 'bgm');
+            $('music-title-input').value = sample.title || '';
+            $('music-prompt-input').value = sample.prompt || '';
+            $('music-lyrics-input').value = sample.lyrics || '';
+            if (sample.duration_seconds) $('music-duration-input').value = String(Math.min(300, Math.max(15, Math.round(sample.duration_seconds))));
+            if (sample.bpm) $('music-bpm-input').value = String(sample.bpm);
+            if (sample.language) $('music-language-select').value = sample.language;
+            $('music-composer-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showToast('已填入样例提示词，可直接调整并生成');
+          });
+          actions.append(fillBtn);
+        }
+        const dl = document.createElement('a');
+        dl.className = 'link-button';
+        dl.href = sample.download_url || `/api/music/samples/${encodeURIComponent(sample.id)}/audio?download=1`;
+        dl.setAttribute('download', '');
+        dl.textContent = '下载样例';
+        actions.append(dl);
+        head.append(titleWrap, actions);
+
+        const audio = document.createElement('audio');
+        audio.controls = true;
+        audio.preload = 'metadata';
+        audio.style.width = '100%';
+        audio.src = sample.audio_url || `/api/music/samples/${encodeURIComponent(sample.id)}/audio`;
+
+        card.append(head, audio);
+
+        if (sample.note) {
+          const note = document.createElement('p');
+          note.style.cssText = 'margin:0;color:var(--text-2);font-size:12.5px;line-height:1.6;';
+          note.textContent = sample.note;
+          card.append(note);
+        }
+
+        if (Array.isArray(sample.external_links) && sample.external_links.length) {
+          const linksRow = document.createElement('div');
+          linksRow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;';
+          sample.external_links.forEach((ext) => {
+            if (!ext || typeof ext.url !== 'string' || !ext.url.startsWith('https://')) return;
+            const a = document.createElement('a');
+            a.className = 'link-button';
+            a.href = ext.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = `${ext.label || '对比试听'} ↗`;
+            linksRow.append(a);
+          });
+          if (linksRow.childNodes.length) card.append(linksRow);
+        }
+
+        if (sample.prompt || sample.lyrics) {
+          const details = document.createElement('details');
+          details.style.cssText = 'font-size:12.5px;color:var(--text-2);';
+          const sum = document.createElement('summary');
+          sum.style.cursor = 'pointer';
+          sum.textContent = sample.lyrics ? '查看风格提示词与歌词' : '查看风格提示词';
+          details.append(sum);
+          if (sample.prompt) {
+            const p = document.createElement('pre');
+            p.style.cssText = 'white-space:pre-wrap;margin:8px 0 0;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:12px;';
+            p.textContent = sample.prompt;
+            details.append(p);
+          }
+          if (sample.lyrics) {
+            const l = document.createElement('pre');
+            l.style.cssText = 'white-space:pre-wrap;margin:8px 0 0;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:12px;max-height:220px;overflow:auto;';
+            l.textContent = sample.lyrics;
+            details.append(l);
+          }
+          card.append(details);
+        }
+
+        list.appendChild(card);
+      });
+    }
+
+    async function loadMusicSamples() {
+      try {
+        const resp = await fetch('/api/music/samples');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        renderMusicSamples(data.available ? (data.items || []) : []);
+      } catch (_) {}
+    }
+
     async function loadMusicWorkspace() {
+      void loadMusicSamples();
       if (!currentUser) {
         $('music-auth-notice').hidden = false;
         $('music-composer-body').hidden = true;

@@ -108,6 +108,7 @@ def install_music_routes(
     library_factory,
     session_auth,
     require_csrf,
+    samples_factory=None,
     concurrency: int = 1,
     per_hour: int = 20,
 ):
@@ -280,6 +281,44 @@ def install_music_routes(
         gen_dep=web_owner,
         write_dep=web_owner,
     )
+
+    @app.get("/api/music/samples")
+    async def list_music_samples():
+        """Read-only showcase samples installed in the data root (mirrors /api/voice-library)."""
+        if samples_factory is None:
+            return JSONResponse({"available": False, "items": []}, headers={"Cache-Control": "no-store"})
+        items = await asyncio.to_thread(samples_factory().list_samples)
+        return JSONResponse(
+            {"available": bool(items), "items": items},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/music/samples/{sample_id}/audio")
+    async def read_music_sample_audio(sample_id: str, request: Request, download: bool = False):
+        if samples_factory is None:
+            return failure(MusicError(404, "sample_not_found", "未找到该音乐样例。"))
+        try:
+            byte_range = _parse_range(request.headers.get("range"))
+            start, end = byte_range if byte_range is not None else (0, None)
+            chunk, total, media_type, filename = await asyncio.to_thread(
+                samples_factory().read_sample, sample_id, start=start, end=end
+            )
+        except MusicError as exc:
+            return failure(exc)
+        ext = ALLOWED_MEDIA_TYPES.get(media_type, "mp3")
+        disposition = "attachment" if download else "inline"
+        headers = {
+            "Cache-Control": "public, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+            "Accept-Ranges": "bytes",
+            "Content-Disposition": f'{disposition}; filename="{sample_id}.{ext}"',
+        }
+        if byte_range is not None:
+            actual_end = start + len(chunk) - 1
+            headers["Content-Range"] = f"bytes {start}-{actual_end}/{total}"
+            return Response(chunk, status_code=206, media_type=media_type, headers=headers)
+        return Response(chunk, status_code=200, media_type=media_type, headers=headers)
+
     return limits
 
 

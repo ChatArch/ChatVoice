@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
@@ -18,7 +19,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from chatvoice.cli import main as cli_main
-from chatvoice.music_library import MusicAudio, MusicError, MusicLibrary
+from chatvoice.music_library import MusicAudio, MusicError, MusicLibrary, MusicSampleLibrary
 from chatvoice.music_service import MusicProviderConfig, MusicService, validate_music_request
 
 
@@ -381,3 +382,83 @@ def test_acestep_health_reports_starting_when_models_uninitialized(tmp_path):
             assert exc.value.code == "model_stopped"
 
     asyncio.run(scenario())
+
+
+def test_music_samples_library_validation_and_range_routes(monkeypatch, tmp_path):
+    from chatvoice.web import legacy_app
+
+    samples_root = tmp_path / "music-samples"
+    # Missing directory degrades cleanly
+    empty_lib = MusicSampleLibrary(samples_root)
+    assert empty_lib.list_samples() == []
+
+    audio_dir = samples_root / "audio"
+    audio_dir.mkdir(parents=True)
+    good_wav = audio_dir / "bgm-demo.wav"
+    good_wav.write_bytes(SAMPLE_STEREO_WAV)
+    bad_hash_wav = audio_dir / "tampered.wav"
+    bad_hash_wav.write_bytes(SAMPLE_STEREO_WAV)
+
+    manifest = {
+        "samples": [
+            {
+                "id": "bgm-demo",
+                "title": "极简钢琴播客 BGM",
+                "mode": "bgm",
+                "provider": "acestep",
+                "model": "acestep-v15-turbo",
+                "duration_seconds": 45,
+                "bpm": 96,
+                "language": "auto",
+                "prompt": "Warm minimalist piano BGM",
+                "note": "RTX 3090 实测样例",
+                "file": "audio/bgm-demo.wav",
+                "sha256": hashlib.sha256(SAMPLE_STEREO_WAV).hexdigest(),
+                "external_links": [
+                    {"label": "Suno 对比", "url": "https://suno.com/song/example"},
+                    {"label": "Bad XSS", "url": "javascript:alert(1)"},
+                ],
+            },
+            {
+                "id": "tampered",
+                "title": "Should be skipped",
+                "file": "audio/tampered.wav",
+                "sha256": "0" * 64,
+            },
+            {
+                "id": "escape-attempt",
+                "title": "Traversal",
+                "file": "audio/../samples.json",
+            },
+        ]
+    }
+    (samples_root / "samples.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    sample_lib = MusicSampleLibrary(samples_root)
+    items = sample_lib.list_samples()
+    assert len(items) == 1
+    assert items[0]["id"] == "bgm-demo"
+    assert items[0]["external_links"] == [{"label": "Suno 对比", "url": "https://suno.com/song/example"}]
+
+    monkeypatch.setattr(legacy_app, "MUSIC_SAMPLES_DIR", samples_root)
+    client = TestClient(legacy_app.app)
+
+    # Public read-only listing (no login required, mirrors /api/voice-library)
+    listed = client.get("/api/music/samples")
+    assert listed.status_code == 200
+    body = listed.json()
+    assert body["available"] is True and len(body["items"]) == 1
+
+    # Range 206 playback & download
+    r206 = client.get("/api/music/samples/bgm-demo/audio", headers={"Range": "bytes=0-63"})
+    assert r206.status_code == 206
+    assert len(r206.content) == 64
+    assert r206.headers["content-range"].startswith("bytes 0-63/")
+
+    dl = client.get("/api/music/samples/bgm-demo/audio?download=1")
+    assert dl.status_code == 200
+    assert dl.content == SAMPLE_STEREO_WAV
+    assert "attachment" in dl.headers["content-disposition"]
+
+    assert client.get("/api/music/samples/tampered/audio").status_code == 404
+    assert client.get("/api/music/samples/nonexistent/audio").status_code == 404

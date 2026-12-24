@@ -1,5 +1,13 @@
 # 更新日志
 
+## 0.7.0 - 2026-12-24
+
+- 新增多后端音乐生成能力，支持纯音乐 BGM 与带歌词完整歌曲，与现有单声道语音合成与录音库独立解耦。
+  - 自托管开源主力：通过回环 HTTP 异步桥接对接内网 GPU 按需运行的 `ACE-Step 1.5`（免费、MIT 协议，识别 `models_initialized` 启动态，停机时明确返回未就绪而不静默回退到付费云）。
+  - 官方商业 API 可选通道：支持 Google Gemini Lyria（`lyria-4`、`lyria-3.5`、`lyria-3-clip-preview`，`v1beta/interactions`）与国内直连 MiniMax Music（`music-2.5+`、`minimax-music-v3.0`），均受显式 `ALLOWED=1` 计费开关保护。
+- 新增独立 44.1 kHz 立体声音乐库（`music.sqlite3` + `0600` 私有文件存储），支持 MP3/WAV/FLAC、HTTP `206` Range 拖拽播放、单账号配额与自动过期清理；新增数据目录只读「音乐试听样例」（`GET /api/music/samples` 与 Range 音频接口），镜像音色库模式，不将样例音频写入仓库或安装包。
+- 网页新增第 5 个顶栏页签「音乐生成」，内置创作参数、预设模板、歌词段落标签、异步进度轮询、音乐试听样例（支持一键填入提示词）与个人作品库；新增 `/v1/music/*` 与 `music:read`、`music:generate`、`music:write` Token 权限，以及 `chatvoice music {models, gen, status, list, download, delete}` 命令行工具（`gen`/`delete` 默认离线预览）。
+
 ## 0.6.7 - 2026-12-22
 
 - 手机上使用自托管识别时，会议和分轮对话可直接通过 HTTPS 分段传音。点击时立即请求麦克风并启动音频，避免在连接等待中错过授权或浏览器手势。

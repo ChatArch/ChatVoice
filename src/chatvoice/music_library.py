@@ -11,6 +11,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 JOB_ID = re.compile(r"mjob-[0-9a-f]{32}\Z")
 TRACK_ID = re.compile(r"mus-[0-9a-f]{32}\Z")
+SAMPLE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{1,63}\Z")
 MAX_MUSIC_AUDIO_BYTES = 64 * 1024 * 1024
 DEFAULT_RETENTION_SECONDS = 90 * 86400
 DEFAULT_MAX_TRACKS = 100
@@ -35,6 +37,11 @@ ALLOWED_MEDIA_TYPES = {
     "audio/mpeg": "mp3",
     "audio/wav": "wav",
     "audio/flac": "flac",
+}
+EXT_TO_MEDIA_TYPE = {
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
 }
 _INITIALIZE = threading.Lock()
 
@@ -547,16 +554,155 @@ def count_music_tracks(runtime_root: Path) -> int:
         return 0
 
 
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class MusicSampleLibrary:
+    """Read-only showcase music samples stored under ``<data_dir>/music-samples``.
+
+    Mirrors ``voice_library``: sample audio files never go into git or the
+    Python wheel. Operators install ``samples.json`` plus ``audio/*.mp3|wav|flac``
+    into the data root, and the web UI serves verified files with HTTP Range.
+    """
+
+    def __init__(self, root: Path):
+        self.root = Path(root)
+
+    def _safe_audio_path(self, rel: str) -> tuple[Path, str] | None:
+        if not isinstance(rel, str):
+            return None
+        parts = rel.split("/")
+        if len(parts) != 2 or parts[0] != "audio":
+            return None
+        name = parts[1]
+        if not name or "/" in name or "\\" in name or ".." in name or name.startswith("."):
+            return None
+        ext = Path(name).suffix.lower()
+        media_type = EXT_TO_MEDIA_TYPE.get(ext)
+        if not media_type:
+            return None
+        audio_dir = self.root / "audio"
+        candidate = audio_dir / name
+        if self.root.is_symlink() or audio_dir.is_symlink() or candidate.is_symlink():
+            return None
+        if not candidate.is_file():
+            return None
+        try:
+            candidate.resolve().relative_to(audio_dir.resolve())
+        except ValueError:
+            return None
+        return candidate, media_type
+
+    def _safe_external_links(self, raw: object) -> list[dict]:
+        links: list[dict] = []
+        if not isinstance(raw, list):
+            return links
+        for entry in raw[:8]:
+            if not isinstance(entry, dict):
+                continue
+            label = str(entry.get("label") or "").strip()[:80]
+            url = str(entry.get("url") or "").strip()[:512]
+            if label and url.startswith("https://") and not any(ord(c) < 32 for c in url):
+                links.append({"label": label, "url": url})
+        return links
+
+    def _load_entries(self) -> list[tuple[dict, Path, str]]:
+        manifest_path = self.root / "samples.json"
+        if not manifest_path.is_file() or manifest_path.is_symlink() or self.root.is_symlink():
+            return []
+        try:
+            raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        raw_items = raw.get("samples") if isinstance(raw, dict) else None
+        if not isinstance(raw_items, list):
+            return []
+        seen: set[str] = set()
+        entries: list[tuple[dict, Path, str]] = []
+        for item in raw_items[:32]:
+            if not isinstance(item, dict):
+                continue
+            sid = str(item.get("id") or "").strip()
+            if not SAMPLE_ID.fullmatch(sid) or sid in seen:
+                continue
+            resolved = self._safe_audio_path(str(item.get("file") or ""))
+            if resolved is None:
+                continue
+            audio_path, media_type = resolved
+            expected_sha = str(item.get("sha256") or "").strip().lower()
+            try:
+                size = audio_path.stat().st_size
+                if not 0 < size <= MAX_MUSIC_AUDIO_BYTES:
+                    continue
+                if expected_sha and _file_sha256(audio_path) != expected_sha:
+                    continue
+            except OSError:
+                continue
+            seen.add(sid)
+            mode = "song" if item.get("mode") == "song" else "bgm"
+            duration = item.get("duration_seconds")
+            bpm = item.get("bpm")
+            meta = {
+                "id": sid,
+                "title": str(item.get("title") or sid).strip()[:120],
+                "mode": mode,
+                "provider": str(item.get("provider") or "acestep").strip()[:40],
+                "model": str(item.get("model") or "").strip()[:80],
+                "duration_seconds": float(duration) if isinstance(duration, (int, float)) else None,
+                "bpm": int(bpm) if isinstance(bpm, int) and not isinstance(bpm, bool) else None,
+                "language": str(item.get("language") or "auto").strip()[:16],
+                "prompt": str(item.get("prompt") or "").strip()[:1000],
+                "lyrics": str(item.get("lyrics") or "").strip()[:3500],
+                "note": str(item.get("note") or "").strip()[:300],
+                "media_type": media_type,
+                "bytes": size,
+                "audio_url": f"/api/music/samples/{sid}/audio",
+                "download_url": f"/api/music/samples/{sid}/audio?download=1",
+                "external_links": self._safe_external_links(item.get("external_links")),
+            }
+            entries.append((meta, audio_path, media_type))
+        return entries
+
+    def list_samples(self) -> list[dict]:
+        return [meta for meta, _, _ in self._load_entries()]
+
+    def read_sample(
+        self, sample_id: str, *, start: int = 0, end: int | None = None
+    ) -> tuple[bytes, int, str, str]:
+        if not SAMPLE_ID.fullmatch(sample_id):
+            raise MusicError(404, "sample_not_found", "未找到该音乐样例。")
+        for meta, audio_path, media_type in self._load_entries():
+            if meta["id"] == sample_id:
+                try:
+                    chunk, total = _read_private_slice(
+                        audio_path, limit=MAX_MUSIC_AUDIO_BYTES, start=start, end=end
+                    )
+                except FileNotFoundError:
+                    raise MusicError(404, "sample_not_found", "音乐样例文件已不存在。") from None
+                except OSError:
+                    raise _storage_error() from None
+                return chunk, total, media_type, audio_path.name
+        raise MusicError(404, "sample_not_found", "未找到该音乐样例。")
+
+
 __all__ = [
     "ALLOWED_MEDIA_TYPES",
     "DEFAULT_MAX_BYTES",
     "DEFAULT_MAX_TRACKS",
     "DEFAULT_RETENTION_SECONDS",
+    "EXT_TO_MEDIA_TYPE",
     "JOB_ID",
     "MAX_MUSIC_AUDIO_BYTES",
     "MusicAudio",
     "MusicError",
     "MusicLibrary",
+    "MusicSampleLibrary",
+    "SAMPLE_ID",
     "TRACK_ID",
     "audit",
     "count_music_tracks",

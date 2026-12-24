@@ -49,7 +49,7 @@ from chatvoice.speech_service import MODELS as SPEECH_MODELS, SpeechAudio, Speec
 from chatvoice.web import teoread
 from chatvoice.web.clone_upload import read_reference_form
 from chatvoice.audio_library import AudioLibrary
-from chatvoice.music_library import MusicLibrary
+from chatvoice.music_library import MusicLibrary, MusicSampleLibrary
 from chatvoice.music_service import MusicProviderConfig, MusicService
 from chatvoice.web.music_routes import install_music_routes
 from chatvoice.web.speech_routes import SpeechLimits, install_speech_routes, parse_speech_limits
@@ -267,6 +267,7 @@ MEETING_TAG_FORBIDDEN_CHARS = set('<>"`\\')
 MEETING_AUDIO_DIR = _RUNTIME_PATHS.data_dir / "meeting-audio"
 # Copied TTS Lab release (listening samples); never part of git or the wheel.
 VOICE_LIBRARY_DIR = _RUNTIME_PATHS.data_dir / "voice-library"
+MUSIC_SAMPLES_DIR = _RUNTIME_PATHS.data_dir / "music-samples"
 AUDIO_UPLOAD_TEMP_DIR = _RUNTIME_PATHS.temp_dir / "audio-uploads"
 MAX_RETAINED_AUDIO_BYTES = 128 * 1024 * 1024
 MAX_IMPORTED_AUDIO_BYTES = 128 * 1024 * 1024
@@ -1925,6 +1926,10 @@ def _music_library() -> MusicLibrary:
     return MusicLibrary(RUNTIME_ROOT / "music")
 
 
+def _music_samples() -> MusicSampleLibrary:
+    return MusicSampleLibrary(MUSIC_SAMPLES_DIR)
+
+
 def _music_service() -> MusicService:
     global _MUSIC_SERVICE
     with _MUSIC_SERVICE_LOCK:
@@ -1945,6 +1950,7 @@ install_music_routes(
     authenticate=lambda request, **kw: _api_token_auth_row(request, **kw),
     service_factory=lambda: _music_service(),
     library_factory=lambda: _music_library(),
+    samples_factory=lambda: _music_samples(),
     session_auth=_auth_row,
     require_csrf=_require_csrf,
     concurrency=_music_limit_int("CHATVOICE_MUSIC_CONCURRENCY", 1, 8),
