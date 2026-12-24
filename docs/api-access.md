@@ -191,6 +191,19 @@ TTS 响应提供 `X-TTS-Channel`、`X-TTS-Provider`、`X-TTS-Model`、`X-TTS-Voi
 
 旧版 `POST /api/voice-clone/jobs`（需 CSRF）和 `GET /api/voice-clone/jobs/{id}/audio` 通过登录校验后返回 410。仅管理员可通过 `GET/DELETE /api/voice-clone/jobs/{id}` 查看和清理遗留任务，删除需 CSRF。
 
+## 音乐生成 {#music}
+
+音乐生成接口同时提供网页会话入口（`/api/music/*`，写操作需 `X-CSRF-Token`）与 Bearer Token 入口（`/v1/music/*`，对应 `music:read`、`music:generate`、`music:write` 权限），支持自托管 ACE-Step 1.5 与显式开启的官方云 API（Google Gemini Lyria、MiniMax Music）：
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /v1/music/models` · `GET /api/music/models` | 列出可用音乐模型、自托管就绪状态、是否计费及个人音乐库配额 |
+| `POST /v1/music/generations` · `POST /api/music/generations` | 提交异步音乐生成任务（`mode`: `bgm`/`song`、`prompt`、`lyrics`、`model`、`duration_seconds`、`bpm`、`format`），返回 `202` 与 `job` |
+| `GET /v1/music/generations/{job_id}` · `GET /api/music/generations/{job_id}` | 轮询任务进度与完成后的 `track_id` |
+| `GET /v1/music/tracks` · `GET /api/music/tracks` | 列出本人已保存的立体声音乐作品 |
+| `GET /v1/music/tracks/{track_id}/audio` · `GET /api/music/tracks/{track_id}/audio` | 支持 HTTP `Range 206` 拖动播放；`?download=1` 以附件下载 |
+| `DELETE /v1/music/tracks/{track_id}` · `DELETE /api/music/tracks/{track_id}` | 删除自己的音乐作品并释放空间 |
+
 ## API Token 与导出 {#tokens}
 
 [语音 API 与自有音色](speech-api.md)中，`GET /v1/voices` 需要 `voices:read`，`POST /v1/voices` 和 `DELETE /v1/voices/{id}` 需要 `voices:write`，`POST /v1/audio/speech` 需要 `speech:generate`。`GET /v1/audio` 和 `GET /v1/audio/{id}` 需要 `audio:read`，合成时保存成品或调用 `DELETE /v1/audio/{id}` 需要 `audio:write`。已有 Token 不自动扩权。

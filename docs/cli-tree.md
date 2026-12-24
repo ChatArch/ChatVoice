@@ -19,6 +19,7 @@ chatvoice
 ├── dump <ARCHIVE> [--home HOME] [--json]  # 导出账号元数据和文本到新的迁移归档
 ├── health  # 检查运行中服务
 ├── load <ARCHIVE> [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # 预演或恢复迁移归档，实际恢复前先停目标服务
+├── music  # 查看音乐模型、预览或提交异步音乐生成并管理音乐作品
 ├── paths [--json]  # 只读解析后的运行目录
 ├── serve  # 启动网页服务
 ├── service  # 查看部署计划
@@ -69,6 +70,20 @@ chatvoice health
 ```
 
 `health status` 读取 `/api/status`。连接成功不等于所有模型、套餐权限或 sidecar 均可用。
+
+## `music`
+
+```text
+chatvoice music
+├── delete <TRACK-ID> [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览或删除指定音乐作品
+├── download <TRACK-ID> [--out OUT] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 将音乐作品下载到新的本地文件
+├── gen [--mode MODE] [--prompt PROMPT] [--lyrics LYRICS] [--lyrics-file LYRICS-FILE] [--model MODEL] [--language LANGUAGE] [--duration DURATION-SECONDS] [--bpm BPM] [--format AUDIO-FORMAT] [--title TITLE] [--seed SEED] [--out OUT] [--no-wait] [--poll-interval POLL-INTERVAL] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览或提交异步音乐生成（bgm 纯音乐或 song 带歌词歌曲）
+├── list [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出本人已保存的音乐作品
+├── models [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出服务上自托管与官方 API 音乐模型及就绪状态
+└── status <JOB-ID> [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 查询异步音乐任务进度
+```
+
+`gen` 和 `delete` 默认本地预览，显式传入 `--submit` 才会发起生成或删除。
 
 ## `serve`
 

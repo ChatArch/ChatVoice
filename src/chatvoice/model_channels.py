@@ -21,6 +21,7 @@ CAPABILITIES: tuple[tuple[str, str], ...] = (
     ("title", "标题"),
     ("realtime", "实时对话"),
     ("voice-clone", "声音克隆"),
+    ("music", "音乐生成"),
 )
 HEALTH_STATES = ("available", "connected", "idle", "failed", "unverified", "unconfigured", "unintegrated")
 LONG_FAILURES = {"entitlement", "authentication", "quota"}

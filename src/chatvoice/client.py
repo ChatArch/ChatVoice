@@ -300,12 +300,123 @@ def generate_remote_speech(base_url: str, token: str, payload: dict, *, timeout:
     return raw, metadata
 
 
+def _music_request(
+    url: str,
+    token: str,
+    timeout: float,
+    method: str,
+    path: str,
+    *,
+    payload: dict | None = None,
+    binary: bool = False,
+    expected_statuses: tuple[int, ...] = (200,),
+):
+    """One authenticated music API call without redirects or retry replays."""
+    import http.client
+    import math
+
+    parts = urllib.parse.urlsplit(speech_origin(url))
+    if not token or not token.isascii() or not token.isprintable() or any(c.isspace() for c in token):
+        raise ChatVoiceApiError("Missing or invalid music API token")
+    if not math.isfinite(timeout) or timeout <= 0 or timeout > 3600:
+        raise ChatVoiceApiError("Timeout must be positive and at most 3600 seconds")
+    connection = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    headers = {"Authorization": f"Bearer {token}", "Accept": "audio/mpeg, audio/wav, audio/flac" if binary else "application/json"}
+    body = None
+    limit = 64 * 1024 * 1024 if binary else 2 * 1024 * 1024
+    if payload is not None:
+        body = json.dumps(payload, ensure_ascii=False).encode()
+        headers["Content-Type"] = "application/json"
+    conn = connection(parts.hostname, parts.port, timeout=timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers)
+        with conn.getresponse() as response:
+            if response.status not in expected_statuses:
+                raise ChatVoiceApiError(
+                    "Music request rejected. Check the origin, token scopes, model and service status.",
+                    status_code=response.status,
+                )
+            raw = response.read(limit + 1)
+            if not raw or len(raw) > limit:
+                raise ChatVoiceApiError("Empty or oversized music response")
+            if token.encode() in raw:
+                raise ChatVoiceApiError("Unsafe music response")
+            mime = response.getheader("Content-Type", "").split(";")[0].strip().lower()
+            return mime, raw
+    except (OSError, ValueError, http.client.HTTPException):
+        raise ChatVoiceApiError("Music connection failed. Check job status before submitting again.") from None
+    finally:
+        conn.close()
+
+
+def list_remote_music_models(base_url: str, token: str, *, timeout: float = 15.0) -> dict:
+    mime, raw = _music_request(base_url, token, timeout, "GET", "/v1/music/models")
+    if mime != "application/json":
+        raise ChatVoiceApiError("Invalid music models response")
+    return json.loads(raw)
+
+
+def submit_remote_music(base_url: str, token: str, payload: dict, *, timeout: float = 30.0) -> dict:
+    mime, raw = _music_request(
+        base_url, token, timeout, "POST", "/v1/music/generations", payload=payload, expected_statuses=(202, 200)
+    )
+    if mime != "application/json":
+        raise ChatVoiceApiError("Invalid music generation response")
+    return json.loads(raw)
+
+
+def get_remote_music_job(base_url: str, token: str, job_id: str, *, timeout: float = 15.0) -> dict:
+    from chatvoice.music_library import JOB_ID
+
+    if not isinstance(job_id, str) or not JOB_ID.fullmatch(job_id):
+        raise ChatVoiceApiError("Invalid music job ID")
+    mime, raw = _music_request(base_url, token, timeout, "GET", "/v1/music/generations/" + job_id)
+    if mime != "application/json":
+        raise ChatVoiceApiError("Invalid music job response")
+    return json.loads(raw)
+
+
+def list_remote_music_tracks(base_url: str, token: str, *, timeout: float = 15.0) -> dict:
+    mime, raw = _music_request(base_url, token, timeout, "GET", "/v1/music/tracks")
+    if mime != "application/json":
+        raise ChatVoiceApiError("Invalid music track list")
+    return json.loads(raw)
+
+
+def download_remote_music_track(base_url: str, token: str, track_id: str, *, timeout: float = 120.0) -> tuple[bytes, str]:
+    from chatvoice.music_library import TRACK_ID
+
+    if not isinstance(track_id, str) or not TRACK_ID.fullmatch(track_id):
+        raise ChatVoiceApiError("Invalid music track ID")
+    mime, raw = _music_request(
+        base_url, token, timeout, "GET", f"/v1/music/tracks/{track_id}/audio?download=1", binary=True
+    )
+    return raw, mime
+
+
+def delete_remote_music_track(base_url: str, token: str, track_id: str, *, timeout: float = 15.0) -> dict:
+    from chatvoice.music_library import TRACK_ID
+
+    if not isinstance(track_id, str) or not TRACK_ID.fullmatch(track_id):
+        raise ChatVoiceApiError("Invalid music track ID")
+    mime, raw = _music_request(base_url, token, timeout, "DELETE", "/v1/music/tracks/" + track_id)
+    if mime != "application/json":
+        raise ChatVoiceApiError("Invalid music delete response")
+    return json.loads(raw)
+
+
 __all__ = [
     "speech_origin",
     "generate_remote_speech",
     "list_remote_voices",
     "register_remote_voice",
     "delete_remote_voice",
+    "list_remote_music_models",
+    "submit_remote_music",
+    "get_remote_music_job",
+    "list_remote_music_tracks",
+    "download_remote_music_track",
+    "delete_remote_music_track",
     "ChatVoiceApiError",
     "ChatVoiceClient",
     "create_remote_token",

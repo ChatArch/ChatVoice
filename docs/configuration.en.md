@@ -114,6 +114,25 @@ Install `kokoro-onnx`, `onnxruntime`, Chinese-capable `misaki` and MP3-capable `
 
 Any nonempty independent field enables completeness checks. The resource ID is not required for `openai` or `qwen`; other required fields cannot be omitted. The Qwen path retains its `sk-sp` guard, which is not applied to other protocols. See [TTS examples and endpoint paths](tts-models.md).
 
+## Music generation {#music}
+
+Music generation is decoupled from speech synthesis, preserves stereo 44.1 kHz output (MP3 / WAV / FLAC), and uses async jobs plus a dedicated music library. It supports self-hosted open-source ACE-Step 1.5 and explicit opt-in official cloud APIs (Google Gemini Lyria and MiniMax Music), and never silently falls back from a stopped local GPU server to a billed cloud API.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `CHATVOICE_MUSIC_ACESTEP_URL` | Empty | Loopback HTTP origin for self-hosted ACE-Step 1.5 API server (e.g. `http://127.0.0.1:18193`) |
+| `CHATVOICE_MUSIC_ACESTEP_API_KEY` | Empty | Sensitive optional Bearer credential for the loopback ACE-Step server |
+| `CHATVOICE_MUSIC_ACESTEP_MODEL` | `acestep-v15-turbo` | Default self-hosted ACE-Step DiT model identifier |
+| `CHATVOICE_MUSIC_GEMINI_BASE` | `https://generativelanguage.googleapis.com` | HTTPS origin for Google Gemini Interactions API (`v1beta`) used by Lyria models |
+| `CHATVOICE_MUSIC_GEMINI_API_KEY` | Empty | Sensitive dedicated paid-tier API key for Google Lyria (`lyria-4`, `lyria-3.5`, `lyria-3-clip-preview`) |
+| `CHATVOICE_MUSIC_GEMINI_ALLOWED` | `0` | Set to `1` only after confirming paid-tier billing authorization for Lyria |
+| `CHATVOICE_MUSIC_MINIMAX_BASE` | `https://api.minimaxi.com` | HTTPS origin for official MiniMax Music API |
+| `CHATVOICE_MUSIC_MINIMAX_API_KEY` | Empty | Sensitive dedicated API key for MiniMax Music |
+| `CHATVOICE_MUSIC_MINIMAX_MODEL` | `music-2.5+` | MiniMax Music model identifier (e.g. `music-2.5+` or `minimax-music-v3.0`) |
+| `CHATVOICE_MUSIC_MINIMAX_ALLOWED` | `0` | Set to `1` only after confirming paid authorization for MiniMax Music |
+| `CHATVOICE_MUSIC_CONCURRENCY` | `1` | Active music generation jobs per account, 1–8 |
+| `CHATVOICE_MUSIC_PER_HOUR` | `20` | Music generation jobs an account may submit per hour, 1–240 |
+
 ## Voice cloning and runtime {#runtime}
 
 | Field | Default | Meaning |
