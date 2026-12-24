@@ -1360,6 +1360,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        音乐生成
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1619,6 +1630,17 @@
     <span class="md-ellipsis">
       
         语音处理
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        音乐生成
       
     </span>
   </a>
@@ -2067,6 +2089,42 @@
 </table>
 <p>两个合成入口默认只返回音频，保存成品时均需登录和 <code>X-CSRF-Token</code>。保存成功后，响应头 <code>X-Audio-Id</code> 提供成品 ID。成品保留 30 天，配额及删除规则见<a href="../audio-library/">我的合成音频</a>。</p>
 <p>旧版 <code>POST /api/voice-clone/jobs</code>（需 CSRF）和 <code>GET /api/voice-clone/jobs/{id}/audio</code> 通过登录校验后返回 410。仅管理员可通过 <code>GET/DELETE /api/voice-clone/jobs/{id}</code> 查看和清理遗留任务，删除需 CSRF。</p>
+<h2 id="music">音乐生成<a class="headerlink" href="#music" title="Permanent link">&para;</a></h2>
+<p>音乐生成接口同时提供网页会话入口（<code>/api/music/*</code>，写操作需 <code>X-CSRF-Token</code>）与 Bearer Token 入口（<code>/v1/music/*</code>，对应 <code>music:read</code>、<code>music:generate</code>、<code>music:write</code> 权限），支持自托管 ACE-Step 1.5 与显式开启的官方云 API（Google Gemini Lyria、MiniMax Music）：</p>
+<table>
+<thead>
+<tr>
+<th>方法与路径</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /v1/music/models</code> · <code>GET /api/music/models</code></td>
+<td>列出可用音乐模型、自托管就绪状态、是否计费及个人音乐库配额</td>
+</tr>
+<tr>
+<td><code>POST /v1/music/generations</code> · <code>POST /api/music/generations</code></td>
+<td>提交异步音乐生成任务（<code>mode</code>: <code>bgm</code>/<code>song</code>、<code>prompt</code>、<code>lyrics</code>、<code>model</code>、<code>duration_seconds</code>、<code>bpm</code>、<code>format</code>），返回 <code>202</code> 与 <code>job</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/music/generations/{job_id}</code> · <code>GET /api/music/generations/{job_id}</code></td>
+<td>轮询任务进度与完成后的 <code>track_id</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/music/tracks</code> · <code>GET /api/music/tracks</code></td>
+<td>列出本人已保存的立体声音乐作品</td>
+</tr>
+<tr>
+<td><code>GET /v1/music/tracks/{track_id}/audio</code> · <code>GET /api/music/tracks/{track_id}/audio</code></td>
+<td>支持 HTTP <code>Range 206</code> 拖动播放；<code>?download=1</code> 以附件下载</td>
+</tr>
+<tr>
+<td><code>DELETE /v1/music/tracks/{track_id}</code> · <code>DELETE /api/music/tracks/{track_id}</code></td>
+<td>删除自己的音乐作品并释放空间</td>
+</tr>
+</tbody>
+</table>
 <h2 id="tokens">API Token 与导出<a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
 <p><a href="../speech-api/">语音 API 与自有音色</a>中，<code>GET /v1/voices</code> 需要 <code>voices:read</code>，<code>POST /v1/voices</code> 和 <code>DELETE /v1/voices/{id}</code> 需要 <code>voices:write</code>，<code>POST /v1/audio/speech</code> 需要 <code>speech:generate</code>。<code>GET /v1/audio</code> 和 <code>GET /v1/audio/{id}</code> 需要 <code>audio:read</code>，合成时保存成品或调用 <code>DELETE /v1/audio/{id}</code> 需要 <code>audio:write</code>。已有 Token 不自动扩权。</p>
 <p>网页设置可创建和撤销 Token。也可用命令行：</p>

@@ -1293,6 +1293,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        music
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#serve" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1592,6 +1603,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        music
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#serve" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1687,11 +1709,12 @@
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>├── dump &lt;ARCHIVE&gt; [--home HOME] [--json]  # 导出账号元数据和文本到新的迁移归档
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>├── health  # 检查运行中服务
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── load &lt;ARCHIVE&gt; [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # 预演或恢复迁移归档，实际恢复前先停目标服务
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── paths [--json]  # 只读解析后的运行目录
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── serve  # 启动网页服务
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── service  # 查看部署计划
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── speech  # 管理个人音色，预览或提交语音合成
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>└── tokens  # 管理远端 API Token
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── music  # 查看音乐模型、预览或提交异步音乐生成并管理音乐作品
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── paths [--json]  # 只读解析后的运行目录
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── serve  # 启动网页服务
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── service  # 查看部署计划
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>├── speech  # 管理个人音色，预览或提交语音合成
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>└── tokens  # 管理远端 API Token
 </code></pre></div>
 <p>顶层 <a href="../migration/">dump 与 load</a> 迁移账号元数据和业务文本，排除凭据和媒体。<code>load</code> 的 <code>--force</code> 也可写成 <code>--backup-existing</code>。按 <code>load --help</code> 提示，<code>--password-env ACCOUNT ENV</code> 需要账号和环境变量名两个参数。</p>
 <h2 id="accounts"><code>accounts</code><a class="headerlink" href="#accounts" title="Permanent link">&para;</a></h2>
@@ -1720,29 +1743,39 @@
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>└── status [--url URL] [--timeout TIMEOUT] [--json]  # 读取服务的脱敏状态
 </code></pre></div>
 <p><code>health status</code> 读取 <code>/api/status</code>。连接成功不等于所有模型、套餐权限或 sidecar 均可用。</p>
+<h2 id="music"><code>music</code><a class="headerlink" href="#music" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice music
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>├── delete &lt;TRACK-ID&gt; [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览或删除指定音乐作品
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>├── download &lt;TRACK-ID&gt; [--out OUT] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 将音乐作品下载到新的本地文件
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>├── gen [--mode MODE] [--prompt PROMPT] [--lyrics LYRICS] [--lyrics-file LYRICS-FILE] [--model MODEL] [--language LANGUAGE] [--duration DURATION-SECONDS] [--bpm BPM] [--format AUDIO-FORMAT] [--title TITLE] [--seed SEED] [--out OUT] [--no-wait] [--poll-interval POLL-INTERVAL] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览或提交异步音乐生成（bgm 纯音乐或 song 带歌词歌曲）
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>├── list [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出本人已保存的音乐作品
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>├── models [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出服务上自托管与官方 API 音乐模型及就绪状态
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>└── status &lt;JOB-ID&gt; [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 查询异步音乐任务进度
+</code></pre></div>
+<p><code>gen</code> 和 <code>delete</code> 默认本地预览，显式传入 <code>--submit</code> 才会发起生成或删除。</p>
 <h2 id="serve"><code>serve</code><a class="headerlink" href="#serve" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>chatvoice serve
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>└── app [--host HOST] [--port PORT] [--reload] [--workers WORKERS] [--dry-run] [--json]  # 启动 Speakr；--dry-run 只展示计划
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>chatvoice serve
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>└── app [--host HOST] [--port PORT] [--reload] [--workers WORKERS] [--dry-run] [--json]  # 启动 Speakr；--dry-run 只展示计划
 </code></pre></div>
 <p>SQLite 部署保持单服务进程。<code>--reload</code> 用于开发；<code>--dry-run</code> 不启动监听端口。</p>
 <h2 id="service"><code>service</code><a class="headerlink" href="#service" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>chatvoice service
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>└── plan [--host HOST] [--port PORT] [--workers WORKERS] [--ensure-dirs] [--json]  # 展示计划；--ensure-dirs 会创建目录
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>chatvoice service
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>└── plan [--host HOST] [--port PORT] [--workers WORKERS] [--ensure-dirs] [--json]  # 展示计划；--ensure-dirs 会创建目录
 </code></pre></div>
 <p><code>service plan</code> 不安装 systemd、不重启服务；只有显式 <code>--ensure-dirs</code> 创建运行目录。</p>
 <h2 id="speech"><code>speech</code><a class="headerlink" href="#speech" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>chatvoice speech
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>├── delete &lt;VOICE-ID&gt; [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览删除操作，提交后只删除个人音色，保留已保存的作品
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>├── gen &lt;TEXT&gt; [--voice VOICE] [--model MODEL] [--language LANGUAGE] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览合成，传入 --submit 后生成。用 - 从标准输入读取正文
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>├── register [--name NAME] [--reference REFERENCE] [--prompt-text PROMPT-TEXT] [--consent] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 在本机检查参考音，确认授权后提交注册
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出当前 Token 可访问的音色
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>chatvoice speech
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>├── delete &lt;VOICE-ID&gt; [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览删除操作，提交后只删除个人音色，保留已保存的作品
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>├── gen &lt;TEXT&gt; [--voice VOICE] [--model MODEL] [--language LANGUAGE] [--out OUT] [--format AUDIO-FORMAT] [--save] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 预览合成，传入 --submit 后生成。用 - 从标准输入读取正文
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>├── register [--name NAME] [--reference REFERENCE] [--prompt-text PROMPT-TEXT] [--consent] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 在本机检查参考音，确认授权后提交注册
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>└── voices [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # 列出当前 Token 可访问的音色
 </code></pre></div>
 <p><code>register</code> 需提供 <code>--name</code>、<code>--reference</code> 和 <code>--prompt-text</code>。仅在持有授权时添加 <code>--consent --submit</code> 上传参考音。<code>gen</code> 需指定 <code>--voice</code> 和 <code>--out</code>，可用 <code>--language ja</code> 选择 Qwen3-TTS 日语朗读。<code>gen</code> 和 <code>delete</code> 默认预览，添加 <code>--submit</code> 后才会执行。详见<a href="../speech-api/">语音 API</a>。</p>
 <h2 id="tokens"><code>tokens</code><a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>chatvoice tokens
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>├── create [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--name NAME] [--expires-days EXPIRES-DAYS] [--scope SCOPES] [--timeout TIMEOUT] [--json]  # 创建 Token；密钥仅展示一次
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>├── list [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 只读 Token 元数据
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>└── revoke &lt;TOKEN-ID&gt; [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 撤销指定 Token
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>chatvoice tokens
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>├── create [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--name NAME] [--expires-days EXPIRES-DAYS] [--scope SCOPES] [--timeout TIMEOUT] [--json]  # 创建 Token；密钥仅展示一次
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>├── list [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 只读 Token 元数据
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>└── revoke &lt;TOKEN-ID&gt; [--url URL] [--account ACCOUNT] [--password-env PASSWORD-ENV] [--timeout TIMEOUT] [--json]  # 撤销指定 Token
 </code></pre></div>
 <p>这些命令先以账号登录远端服务。创建结果含一次性密钥，不要写入公共日志；撤销立即使该 Token 失效。</p>
 <h2 id="_2">常用路径<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>

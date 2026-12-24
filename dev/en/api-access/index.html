@@ -1360,6 +1360,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Music generation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tokens" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1619,6 +1630,17 @@
     <span class="md-ellipsis">
       
         Audio processing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#music" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Music generation
       
     </span>
   </a>
@@ -2067,6 +2089,42 @@
 </table>
 <p>Both speech routes return the audio without creating a clip by default. Saving requires login and <code>X-CSRF-Token</code>, and adds the <code>X-Audio-Id</code> response header. Saved clips expire after 30 days. See <a href="../audio-library/">saved speech</a> for quotas and deletion rules.</p>
 <p>Authenticated legacy requests to <code>POST /api/voice-clone/jobs</code> (with CSRF) or <code>GET /api/voice-clone/jobs/{id}/audio</code> return 410. Only administrators can inspect or delete remaining jobs with <code>GET/DELETE /api/voice-clone/jobs/{id}</code>. Deletion requires CSRF.</p>
+<h2 id="music">Music generation<a class="headerlink" href="#music" title="Permanent link">&para;</a></h2>
+<p>Music generation provides both web-session routes (<code>/api/music/*</code>, CSRF required for writes) and Bearer token routes (<code>/v1/music/*</code>, scoped by <code>music:read</code>, <code>music:generate</code>, and <code>music:write</code>), supporting self-hosted ACE-Step 1.5 and explicit opt-in official cloud APIs (Google Gemini Lyria and MiniMax Music):</p>
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /v1/music/models</code> · <code>GET /api/music/models</code></td>
+<td>List music models, self-hosted readiness, billing flags and account quota</td>
+</tr>
+<tr>
+<td><code>POST /v1/music/generations</code> · <code>POST /api/music/generations</code></td>
+<td>Submit an async music job (<code>mode</code>: <code>bgm</code>/<code>song</code>, <code>prompt</code>, <code>lyrics</code>, <code>model</code>, <code>duration_seconds</code>, <code>bpm</code>, <code>format</code>); returns <code>202</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/music/generations/{job_id}</code> · <code>GET /api/music/generations/{job_id}</code></td>
+<td>Poll async job status and completed <code>track_id</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/music/tracks</code> · <code>GET /api/music/tracks</code></td>
+<td>List saved stereo tracks owned by the caller</td>
+</tr>
+<tr>
+<td><code>GET /v1/music/tracks/{track_id}/audio</code> · <code>GET /api/music/tracks/{track_id}/audio</code></td>
+<td>Stream with HTTP <code>Range 206</code> support; <code>?download=1</code> downloads as an attachment</td>
+</tr>
+<tr>
+<td><code>DELETE /v1/music/tracks/{track_id}</code> · <code>DELETE /api/music/tracks/{track_id}</code></td>
+<td>Delete an owned music track and reclaim quota</td>
+</tr>
+</tbody>
+</table>
 <h2 id="tokens">Tokens and exports<a class="headerlink" href="#tokens" title="Permanent link">&para;</a></h2>
 <p>See the <a href="../speech-api/">speech API</a> for <code>GET /v1/voices</code> (<code>voices:read</code>), <code>POST /v1/voices</code> and <code>DELETE /v1/voices/{id}</code> (<code>voices:write</code>) and <code>POST /v1/audio/speech</code> (<code>speech:generate</code>). <code>GET /v1/audio</code> and <code>GET /v1/audio/{id}</code> require <code>audio:read</code>. Saving during synthesis or calling <code>DELETE /v1/audio/{id}</code> requires <code>audio:write</code>. Existing tokens keep their original scopes.</p>
 <p>Create/revoke tokens in web settings, or use the CLI:</p>

@@ -1736,7 +1736,7 @@
 <p>一般客户端只需前两项。已有 Token 不自动增加权限；需要新用途时创建新 Token。完整 Token 只在创建时显示一次，保存到客户端的凭据系统，服务端保存其哈希。不要把它放进前端代码、网页 URL、Git 或分享的终端截图。遗失时撤销后重新创建。</p>
 <p>Token 继承所属账号的权限与状态。撤销、过期或账号停用后不能继续调用。账号之间不能互相使用私人音色。<code>/v1/*</code> 接口需要 Bearer Token。</p>
 <h2 id="_1">命令行合成<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
-<p>客户端安装 <code>ChatVoice==0.6.7</code>。将 <code>VOICE_BASE_URL</code> 指向可信的服务根地址，通过凭据系统注入 <code>VOICE_API_TOKEN</code>。也可以用 <code>--url</code> 指定地址，用 <code>--token-env</code> 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 <code>http://127.0.0.1:18087</code>。客户端拒绝重定向。</p>
+<p>客户端安装 <code>ChatVoice==0.7.0</code>。将 <code>VOICE_BASE_URL</code> 指向可信的服务根地址，通过凭据系统注入 <code>VOICE_API_TOKEN</code>。也可以用 <code>--url</code> 指定地址，用 <code>--token-env</code> 指定其他环境变量的名称。远端只接受 HTTPS，本机回环允许 HTTP，默认地址为 <code>http://127.0.0.1:18087</code>。客户端拒绝重定向。</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>voices<span class="w"> </span>--json
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>chatvoice<span class="w"> </span>speech<span class="w"> </span>gen<span class="w"> </span><span class="s2">"欢迎收听"</span><span class="w"> </span>--voice<span class="w"> </span>VOICE_ID<span class="w"> </span>--out<span class="w"> </span>welcome.wav<span class="w"> </span>--json
 </code></pre></div>
@@ -1949,7 +1949,7 @@
 </table>
 <p>超时不一定能撤销已开始的 GPU 推理。客户端不要自动并发重试，不要在失败后悄悄切换音色或收费后端。</p>
 <h2 id="_9">部署者接入<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h2>
-<p>安装 <code>ChatVoice[web]==0.6.7</code> 或更新版本。要启用显式语言选择，请确认实验室 <code>/api/catalog</code> 的 <code>qwen3-tts-self</code> 条目在 <code>managedLanguages</code> 数组中列出支持的语言代码，并能将 <code>/api/action</code> 的 <code>language</code> 传给推理服务。</p>
+<p>安装 <code>ChatVoice[web]==0.7.0</code> 或更新版本。要启用显式语言选择，请确认实验室 <code>/api/catalog</code> 的 <code>qwen3-tts-self</code> 条目在 <code>managedLanguages</code> 数组中列出支持的语言代码，并能将 <code>/api/action</code> 的 <code>language</code> 传给推理服务。</p>
 <p>网页登录和 API Token 使用同一账号库；<code>/v1/*</code> 复用现有 Voice 入口，不需要额外公网模型域名。自建合成通过 <code>CHATVOICE_CLONE_LAB_URL</code> 指定的回环实验室服务，沿用 <code>CHATVOICE_CLONE_LAB_ORIGIN</code> 与受管模型配置。模型服务和它们的内部 Token 不对外开放。</p>
 <p>系统音色复用已有的独立 TTS 配置，只有明确选择系统音色时才调用相应服务。音色列表包含已配置的能力，并不等于所有模型刚刚通过真实合成探测；上线仍要真实生成、核对模型/音色响应头并完整解码音频。</p>
 <p>单进程内按账号共享额度。默认每分钟读取音色或成品合计 60 次、合成 6 次，每小时注册 6 次、删除 30 次。默认同一账号同时只能进行一次合成或注册。合成的并发数和每分钟次数可用 <code>CHATVOICE_SPEECH_CONCURRENCY</code>、<code>CHATVOICE_SPEECH_PER_MINUTE</code> 调整，也可用 <code>CHATVOICE_SPEECH_ACCOUNT_LIMITS</code> 只为指定账号放宽（见<a href="../configuration/#runtime">配置</a>）；注册始终独占，不与同账号的合成并行。网页的一次性克隆和成品读取、删除也计入相应额度。多 worker 部署前须引入共享限流器。</p>
