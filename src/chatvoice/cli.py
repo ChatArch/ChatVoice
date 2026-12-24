@@ -433,6 +433,196 @@ def speech_gen(text: str, voice: str, model: str | None, language: str | None, o
     _emit({**summary, **metadata, "bytes": len(audio)}, as_json=as_json)
 
 
+@main.group("music")
+def music_group() -> None:
+    """List models, submit async music generation and manage music tracks."""
+
+
+@music_group.command("models")
+@_speech_options(15.0)
+def music_models(url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """List self-hosted and official API music models available on the service."""
+    from chatvoice.client import list_remote_music_models, speech_origin
+
+    origin = _api_call(speech_origin, url)
+    _emit(_api_call(list_remote_music_models, origin, _speech_token(token_env), timeout=timeout), as_json=as_json)
+
+
+@music_group.command("gen")
+@click.option("--mode", type=click.Choice(["bgm", "song"]), default="bgm", show_default=True, help="bgm (instrumental) or song (vocals + lyrics).")
+@click.option("--prompt", required=True, help="Style, mood, instruments and mix prompt.")
+@click.option("--lyrics", default="", help="Song lyrics (required when --mode song unless --lyrics-file is given).")
+@click.option("--lyrics-file", type=click.Path(exists=True, dir_okay=False), help="Read UTF-8 lyrics from a file.")
+@click.option("--model", help="Explicit model ID from music models (e.g. acestep-v15-turbo, lyria-4, music-2.5+).")
+@click.option("--language", type=click.Choice(["auto", "zh", "en", "ja", "ko", "es", "fr", "de"]), default="auto", show_default=True)
+@click.option("--duration", "duration_seconds", type=int, default=60, show_default=True, help="Target duration in seconds (15-300).")
+@click.option("--bpm", type=int, default=None, help="Optional tempo in BPM (30-300).")
+@click.option("--format", "audio_format", type=click.Choice(["mp3", "wav", "flac"]), default="mp3", show_default=True)
+@click.option("--title", default="", help="Optional track title.")
+@click.option("--seed", type=int, default=None, help="Optional integer seed.")
+@click.option("--out", type=click.Path(dir_okay=False), help="Download completed audio to a new local file.")
+@click.option("--no-wait", is_flag=True, help="Return immediately after submitting with the async job ID.")
+@click.option("--poll-interval", type=float, default=2.0, show_default=True, help="Polling interval in seconds when waiting.")
+@click.option("--submit", is_flag=True, help="Submit a real generation request. Default is offline preview.")
+@_speech_options(360.0)
+def music_gen(
+    mode: str,
+    prompt: str,
+    lyrics: str,
+    lyrics_file: str | None,
+    model: str | None,
+    language: str,
+    duration_seconds: int,
+    bpm: int | None,
+    audio_format: str,
+    title: str,
+    seed: int | None,
+    out: str | None,
+    no_wait: bool,
+    poll_interval: float,
+    submit: bool,
+    url: str,
+    token_env: str,
+    timeout: float,
+    as_json: bool,
+) -> None:
+    """Preview or submit async music generation."""
+    from pathlib import Path
+    import time
+    from chatvoice.client import download_remote_music_track, get_remote_music_job, speech_origin, submit_remote_music
+    from chatvoice.music_library import MusicError
+    from chatvoice.music_service import validate_music_request
+
+    origin = _api_call(speech_origin, url)
+    if lyrics_file:
+        if lyrics:
+            raise click.ClickException("Specify either --lyrics or --lyrics-file, not both")
+        lyrics = Path(lyrics_file).read_text(encoding="utf-8")
+    try:
+        validated = validate_music_request(
+            prompt=prompt,
+            mode=mode,
+            lyrics=lyrics,
+            language=language,
+            duration_seconds=duration_seconds,
+            bpm=bpm,
+            response_format=audio_format,
+            title=title,
+            seed=seed,
+        )
+    except MusicError as exc:
+        raise click.ClickException(exc.message) from None
+
+    target = Path(out) if out else None
+    if target is not None:
+        if not target.parent.is_dir() or os.path.lexists(target):
+            raise click.ClickException("Choose a new output file in an existing directory")
+    payload = {
+        "mode": validated["mode"],
+        "prompt": validated["prompt"],
+        "lyrics": validated["lyrics"],
+        "language": validated["language"],
+        "duration_seconds": validated["duration_seconds"],
+        "format": validated["response_format"],
+        "title": validated["title"],
+    }
+    if model:
+        payload["model"] = model
+    if validated["bpm"] is not None:
+        payload["bpm"] = validated["bpm"]
+    if validated["seed"] is not None:
+        payload["seed"] = validated["seed"]
+
+    preview = {"submitted": submit, **payload, "output": str(target) if target else None, "wait": not no_wait}
+    if not submit:
+        _emit(preview, as_json=as_json)
+        return
+
+    token = _speech_token(token_env)
+    job = _api_call(submit_remote_music, origin, token, payload, timeout=min(timeout, 60.0))
+    if no_wait:
+        _emit({"submitted": True, "job": job}, as_json=as_json)
+        return
+
+    deadline = time.monotonic() + timeout
+    while job.get("status") in {"queued", "running"}:
+        if time.monotonic() >= deadline:
+            raise click.ClickException(f"Timed out waiting for music job {job.get('id')}. Check with: chatvoice music status {job.get('id')}")
+        time.sleep(max(0.2, poll_interval))
+        job = _api_call(get_remote_music_job, origin, token, job["id"], timeout=20.0)
+    if job.get("status") != "succeeded":
+        err = job.get("error") or {}
+        raise click.ClickException(err.get("message") or f"Music job failed ({job.get('id')})")
+
+    result = {"submitted": True, "job": job}
+    if target is not None and job.get("track_id"):
+        audio, mime = _api_call(download_remote_music_track, origin, token, job["track_id"], timeout=120.0)
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(audio)
+        result.update(output=str(target), bytes=len(audio), media_type=mime)
+    _emit(result, as_json=as_json)
+
+
+@music_group.command("status")
+@click.argument("job_id")
+@_speech_options(15.0)
+def music_status(job_id: str, url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """Check one async music generation job."""
+    from chatvoice.client import get_remote_music_job, speech_origin
+
+    origin = _api_call(speech_origin, url)
+    _emit(_api_call(get_remote_music_job, origin, _speech_token(token_env), job_id, timeout=timeout), as_json=as_json)
+
+
+@music_group.command("list")
+@_speech_options(15.0)
+def music_list(url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """List saved music tracks in the account library."""
+    from chatvoice.client import list_remote_music_tracks, speech_origin
+
+    origin = _api_call(speech_origin, url)
+    _emit(_api_call(list_remote_music_tracks, origin, _speech_token(token_env), timeout=timeout), as_json=as_json)
+
+
+@music_group.command("download")
+@click.argument("track_id")
+@click.option("--out", required=True, type=click.Path(dir_okay=False), help="New destination audio file.")
+@_speech_options(120.0)
+def music_download(track_id: str, out: str, url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """Download one saved music track to a new local file."""
+    from pathlib import Path
+    from chatvoice.client import download_remote_music_track, speech_origin
+
+    origin = _api_call(speech_origin, url)
+    target = Path(out)
+    if not target.parent.is_dir() or os.path.lexists(target):
+        raise click.ClickException("Choose a new output file in an existing directory")
+    audio, mime = _api_call(download_remote_music_track, origin, _speech_token(token_env), track_id, timeout=timeout)
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(audio)
+    _emit({"id": track_id, "output": str(target), "bytes": len(audio), "media_type": mime}, as_json=as_json)
+
+
+@music_group.command("delete")
+@click.argument("track_id")
+@click.option("--submit", is_flag=True, help="Delete the track on the service. Default is offline preview.")
+@_speech_options(15.0)
+def music_delete(track_id: str, submit: bool, url: str, token_env: str, timeout: float, as_json: bool) -> None:
+    """Preview or delete one saved music track."""
+    from chatvoice.client import delete_remote_music_track, speech_origin
+    from chatvoice.music_library import TRACK_ID
+
+    origin = _api_call(speech_origin, url)
+    if not TRACK_ID.fullmatch(track_id):
+        raise click.ClickException("Invalid music track ID")
+    summary = {"id": track_id, "submitted": submit, "deleted": False}
+    if submit:
+        summary.update(_api_call(delete_remote_music_track, origin, _speech_token(token_env), track_id, timeout=timeout))
+    _emit(summary, as_json=as_json)
+
+
 @main.group("data")
 def data_group() -> None:
     """Read meeting and conversation records from a running service."""

@@ -114,6 +114,25 @@ PDF 使用 `pypdf>=6.19,<7.0`，先验证直接长度流、名称转义和解码
 
 任何独立 TTS 字段非空都会启用完整性校验。`openai` / `qwen` 不要求资源标识，其他必要字段不能缺。Qwen 保留 `sk-sp` 密钥限制；这个限制不应用于其他协议。[查看配置示例与协议路径](tts-models.md)。
 
+## 音乐生成 {#music}
+
+音乐生成模块独立于语音合成，保留立体声 44.1 kHz 输出（MP3 / WAV / FLAC），采用异步任务队列与独立音乐库。支持内网自托管开源模型（ACE-Step 1.5）与显式开启的官方云音乐 API（Google Gemini Lyria、MiniMax Music），绝不因自托管停机而静默回退到收费渠道。
+
+| 字段 | 默认值 | 用途 |
+| --- | --- | --- |
+| `CHATVOICE_MUSIC_ACESTEP_URL` | 空 | 自托管 ACE-Step 1.5 API 服务的回环 HTTP 地址（例如 `http://127.0.0.1:18193`） |
+| `CHATVOICE_MUSIC_ACESTEP_API_KEY` | 空 | 回环 ACE-Step 服务的 Bearer 密钥，敏感 |
+| `CHATVOICE_MUSIC_ACESTEP_MODEL` | `acestep-v15-turbo` | 自托管默认 DiT 模型名 |
+| `CHATVOICE_MUSIC_GEMINI_BASE` | `https://generativelanguage.googleapis.com` | Google Gemini Interactions API (`v1beta`) 的 HTTPS 根地址 |
+| `CHATVOICE_MUSIC_GEMINI_API_KEY` | 空 | 独立用于 Google Lyria（`lyria-4` / `lyria-3.5` / `lyria-3-clip-preview`）的付费层密钥，敏感 |
+| `CHATVOICE_MUSIC_GEMINI_ALLOWED` | `0` | 确认已启用付费层计费授权后才设为 `1` |
+| `CHATVOICE_MUSIC_MINIMAX_BASE` | `https://api.minimaxi.com` | 官方 MiniMax Music API 的 HTTPS 根地址 |
+| `CHATVOICE_MUSIC_MINIMAX_API_KEY` | 空 | 独立用于 MiniMax Music 的密钥，敏感 |
+| `CHATVOICE_MUSIC_MINIMAX_MODEL` | `music-2.5+` | MiniMax 音乐模型标识（如 `music-2.5+` 或 `minimax-music-v3.0`） |
+| `CHATVOICE_MUSIC_MINIMAX_ALLOWED` | `0` | 确认已授权 MiniMax 付费音乐接口后才设为 `1` |
+| `CHATVOICE_MUSIC_CONCURRENCY` | `1` | 同一账号同时进行中的音乐生成任务数，1–8 |
+| `CHATVOICE_MUSIC_PER_HOUR` | `20` | 同一账号每小时可提交的音乐生成任务数，1–240 |
+
 ## 声音复刻与运行目录 {#runtime}
 
 | 字段 | 默认值 | 用途 |

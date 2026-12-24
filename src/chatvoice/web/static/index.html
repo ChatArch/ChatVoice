@@ -971,6 +971,7 @@
       <nav class="product-tabs" aria-label="功能" role="tablist">
         <button class="product-tab active" id="meeting-product-tab" data-product="meeting" type="button" role="tab" aria-selected="true">录音转写</button>
         <button class="product-tab" id="studio-product-tab" data-product="studio" type="button" role="tab" aria-selected="false">语音合成</button>
+        <button class="product-tab" id="music-product-tab" data-product="music" type="button" role="tab" aria-selected="false">音乐生成</button>
         <button class="product-tab" id="clone-product-tab" data-product="clone" type="button" role="tab" aria-selected="false">声音克隆</button>
         <button class="product-tab" id="library-product-tab" data-product="library" type="button" role="tab" aria-selected="false">音色库</button>
       </nav>
@@ -1017,6 +1018,7 @@
           <div class="meeting-home-recent" id="meeting-home-recent" aria-label="最近的会议"></div>
           <nav class="meeting-home-links" aria-label="其他功能">
             <button type="button" data-home-go="studio">语音合成</button>
+            <button type="button" data-home-go="music">音乐生成</button>
             <button type="button" data-home-go="library">音色库</button>
           </nav>
         </div>
@@ -1392,6 +1394,139 @@
       </div>
     </section>
 
+    <section class="voice-studio product-view" id="music-studio" data-product-view="music" hidden>
+      <header class="studio-hero">
+        <div>
+          <p class="studio-kicker">音乐生成</p>
+          <h1>音乐生成</h1>
+          <p id="music-description">支持纯音乐 BGM 与带歌词完整歌曲，兼容内网自托管 ACE-Step 1.5 及官方云音乐 API。</p>
+        </div>
+        <button class="btn" id="music-refresh-models" type="button">刷新渠道状态</button>
+      </header>
+
+      <div class="studio-grid">
+        <section class="studio-card studio-composer" aria-labelledby="music-composer-title">
+          <header class="studio-card-header">
+            <h2 id="music-composer-title">创作参数</h2>
+            <div class="segmented" id="music-mode-toggle" role="group" aria-label="创作模式">
+              <button id="music-mode-bgm" data-music-mode="bgm" type="button" aria-pressed="true">纯音乐 BGM</button>
+              <button id="music-mode-song" data-music-mode="song" type="button" aria-pressed="false">带歌词歌曲</button>
+            </div>
+          </header>
+
+          <div id="music-auth-notice" hidden>
+            <p role="status">请先登录后使用音乐生成与个人音乐库。</p>
+          </div>
+
+          <div id="music-composer-body">
+            <div class="studio-selectors">
+              <div class="studio-select-field">
+                <label for="music-model-select">音乐模型</label>
+                <select id="music-model-select"><option value="">正在读取模型…</option></select>
+              </div>
+              <div class="studio-select-field">
+                <label for="music-format-select">输出格式（立体声 44.1 kHz）</label>
+                <select id="music-format-select">
+                  <option value="mp3" selected>MP3（256 kbps，推荐）</option>
+                  <option value="wav">WAV（无损立体声）</option>
+                  <option value="flac">FLAC（无损压缩）</option>
+                </select>
+              </div>
+            </div>
+            <p class="voice-note" id="music-model-status" role="status"></p>
+
+            <div class="studio-label">
+              <label for="music-title-input">曲目标题（选填）</label>
+            </div>
+            <input id="music-title-input" maxlength="100" placeholder="例如：科普旁白轻 BGM / 夏夜星轨" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;" />
+
+            <div class="studio-label">
+              <label for="music-prompt-input">风格与编曲描述</label>
+              <small>建议说明曲风、情绪、乐器与混音质感</small>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;" id="music-presets">
+              <button type="button" class="link-button" data-music-preset="science">科普旁白轻 BGM</button>
+              <button type="button" class="link-button" data-music-preset="anime">日系校园配乐</button>
+              <button type="button" class="link-button" data-music-preset="mandopop">华语抒情流行</button>
+              <button type="button" class="link-button" data-music-preset="citypop">夏夜 City Pop</button>
+            </div>
+            <div class="studio-text-wrap" style="margin-top:0;">
+              <textarea id="music-prompt-input" rows="3" maxlength="1000" placeholder="例如：ambient electronic, lo-fi chill, warm piano and soft acoustic guitar, 95 BPM, clean educational background music"></textarea>
+            </div>
+
+            <div id="music-lyrics-box" hidden>
+              <div class="studio-label">
+                <label for="music-lyrics-input">歌词（支持结构标签）</label>
+                <small>中文请直接写汉字</small>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;" id="music-tag-buttons">
+                <button type="button" class="link-button" data-music-tag="[Intro]">+[Intro]</button>
+                <button type="button" class="link-button" data-music-tag="[Verse 1]">+[Verse]</button>
+                <button type="button" class="link-button" data-music-tag="[Pre-Chorus]">+[Pre-Chorus]</button>
+                <button type="button" class="link-button" data-music-tag="[Chorus]">+[Chorus]</button>
+                <button type="button" class="link-button" data-music-tag="[Bridge]">+[Bridge]</button>
+                <button type="button" class="link-button" data-music-tag="[Outro]">+[Outro]</button>
+              </div>
+              <textarea id="music-lyrics-input" rows="6" maxlength="3500" placeholder="[Verse 1]&#10;在这里输入歌词…&#10;&#10;[Chorus]&#10;副歌部分…"></textarea>
+            </div>
+
+            <div class="studio-selectors" style="margin-top:12px;">
+              <div class="studio-select-field">
+                <label for="music-duration-input">目标时长（秒，15–300）</label>
+                <input id="music-duration-input" type="number" min="15" max="300" value="60" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;" />
+              </div>
+              <div class="studio-select-field">
+                <label for="music-language-select">歌词语种</label>
+                <select id="music-language-select">
+                  <option value="auto" selected>自动检测</option>
+                  <option value="zh">中文 (zh)</option>
+                  <option value="en">英文 (en)</option>
+                  <option value="ja">日文 (ja)</option>
+                  <option value="ko">韩文 (ko)</option>
+                </select>
+              </div>
+              <div class="studio-select-field">
+                <label for="music-bpm-input">BPM 速度（选填，30–300）</label>
+                <input id="music-bpm-input" type="number" min="30" max="300" placeholder="留空自动" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;" />
+              </div>
+            </div>
+
+            <div class="studio-footer">
+              <button class="primary-studio-button" id="music-generate-btn" type="button">生成音乐</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="studio-card" aria-labelledby="music-result-title">
+          <header class="result-head">
+            <h2 id="music-result-title">当前结果</h2>
+          </header>
+          <p id="music-job-status" role="status" style="color:var(--text-2);font-size:13px;">填写风格提示词后点击「生成音乐」，支持后台异步生成。</p>
+          <audio id="music-player" controls preload="metadata" style="width:100%;margin-top:10px;" hidden></audio>
+          <div id="music-result-actions" style="display:flex;gap:10px;margin-top:10px;" hidden>
+            <a id="music-download-link" class="btn" download>下载曲目</a>
+          </div>
+          <pre id="music-generated-lyrics" style="white-space:pre-wrap;font-size:12px;color:var(--text-2);margin-top:12px;max-height:220px;overflow:auto;" hidden></pre>
+        </section>
+
+        <section class="studio-card studio-works" id="music-samples-section" aria-labelledby="music-samples-title" hidden>
+          <header class="studio-card-header">
+            <h2 id="music-samples-title">音乐试听样例</h2>
+            <small id="music-samples-summary" style="color:var(--text-3);"></small>
+          </header>
+          <div id="music-samples-list" style="display:grid;gap:12px;"></div>
+        </section>
+
+        <section class="studio-card studio-works" aria-labelledby="music-library-title">
+          <header class="studio-card-header">
+            <h2 id="music-library-title">我的音乐作品</h2>
+            <small id="music-quota-label" style="color:var(--text-3);"></small>
+          </header>
+          <div id="music-tracks-list" style="display:grid;gap:10px;"></div>
+        </section>
+      </div>
+    </section>
+
     <section class="voice-clone product-view" id="voice-clone" data-product-view="clone" hidden>
       <div class="clone-gate" id="clone-gate">
         <h1>声音克隆</h1>
@@ -1614,6 +1749,9 @@
               <label><input type="checkbox" name="api-token-scope" value="voices:write" />添加和删除自己的音色</label>
               <label><input type="checkbox" name="api-token-scope" value="audio:read" />列出和下载自己的作品</label>
               <label><input type="checkbox" name="api-token-scope" value="audio:write" />保存和删除自己的作品</label>
+              <label><input type="checkbox" name="api-token-scope" value="music:read" />查看音乐模型、任务和作品</label>
+              <label><input type="checkbox" name="api-token-scope" value="music:generate" />提交音乐生成任务</label>
+              <label><input type="checkbox" name="api-token-scope" value="music:write" />删除自己的音乐作品</label>
             </fieldset>
             <div class="token-actions">
               <button class="token-button" id="create-api-token" type="button">生成</button>
@@ -2283,7 +2421,7 @@
 
     function switchProductView(view, requestTeoread = false) {
       // Copilot is parked as an internal beta, not a public product view.
-      if (!['meeting', 'studio', 'clone', 'library', 'conversation'].includes(view)) return false;
+      if (!['meeting', 'studio', 'music', 'clone', 'library', 'conversation'].includes(view)) return false;
       if (view === activeProductView) return true;
       if (view !== 'meeting') pendingMeetingAction = null;
       if (meetingImportRunning && view !== 'meeting') { showToast('请先完成或取消音频导入'); return false; }
@@ -2306,6 +2444,7 @@
       }
       if (view === 'studio' && !requestTeoread && !myVoicesQuota) void loadMyVoices();
       if (view === 'studio') void loadTeoreadAccess(requestTeoread);
+      if (view === 'music') void loadMusicWorkspace();
       if (view === 'clone') void loadCloneArea();
       else clearCloneLocation();
       document.querySelectorAll('[data-product-view]').forEach((panel) => { panel.hidden = panel.dataset.productView !== view; });
@@ -2314,7 +2453,7 @@
         button.classList.toggle('active', active);
         button.setAttribute('aria-selected', active ? 'true' : 'false');
       });
-      document.title = { meeting: 'voice · 录音转写', studio: 'voice · 语音合成', clone: 'voice · 声音克隆', library: 'voice · 音色库', conversation: 'voice · 实时对话' }[view] || 'voice';
+      document.title = { meeting: 'voice · 录音转写', studio: 'voice · 语音合成', music: 'voice · 音乐生成', clone: 'voice · 声音克隆', library: 'voice · 音色库', conversation: 'voice · 实时对话' }[view] || 'voice';
       $('meeting-search').value = '';
       closeTagPicker();
       updateSidebarContext();
@@ -8164,6 +8303,369 @@
     }
     loadRealtimeModels();
     bootstrapAccess();
+
+    const MUSIC_PRESETS = {
+      science: {
+        mode: 'bgm',
+        title: '科普旁白轻 BGM',
+        duration: 90,
+        bpm: 95,
+        prompt: 'ambient electronic, lo-fi chill, warm Rhodes electric piano, soft plucked acoustic guitar, light muted beat, 95 BPM, clean educational background music, minimal, spacious mix',
+      },
+      anime: {
+        mode: 'bgm',
+        title: '日系校园日常配乐',
+        duration: 60,
+        bpm: 118,
+        prompt: 'Japanese anime soundtrack, slice of life, bright sunny afternoon, acoustic guitar, playful piano, light pizzicato strings, upbeat light percussion, 118 BPM, cheerful, crisp studio mix',
+      },
+      mandopop: {
+        mode: 'song',
+        title: '华语抒情流行',
+        duration: 150,
+        bpm: 82,
+        language: 'zh',
+        prompt: 'Mandopop ballad, 2020s, warm nostalgic, piano-driven, subtle cello and acoustic guitar, clear expressive female vocals, 82 BPM, polished studio mix',
+      },
+      citypop: {
+        mode: 'song',
+        title: '夏夜星轨',
+        duration: 150,
+        bpm: 104,
+        language: 'zh',
+        prompt: 'Clear, luminous Mandopop meets Japanese city-pop and light acoustic indie at 104 BPM. Warm Rhodes electric piano, crisp fingerpicked acoustic guitar, bouncy melodic bassline, clear female vocal, lush stereo strings in the chorus.',
+      },
+    };
+    let musicMode = 'bgm';
+    let musicModelsCache = [];
+    let musicPollTimer = null;
+
+    function setMusicMode(mode) {
+      musicMode = mode === 'song' ? 'song' : 'bgm';
+      $('music-mode-bgm').setAttribute('aria-pressed', musicMode === 'bgm' ? 'true' : 'false');
+      $('music-mode-song').setAttribute('aria-pressed', musicMode === 'song' ? 'true' : 'false');
+      $('music-lyrics-box').hidden = musicMode !== 'song';
+    }
+
+    function updateMusicModelHint() {
+      const selected = musicModelsCache.find((item) => item.id === $('music-model-select').value);
+      if (!selected) { $('music-model-status').textContent = ''; return; }
+      const stateText = selected.available ? '可用' : (selected.status === 'stopped' ? 'GPU 服务未启动' : (selected.status === 'disabled' ? '需服务端开启 ALLOWED=1' : '未配置'));
+      const feeText = selected.billable ? '官方付费 API' : '内网自托管（免费）';
+      $('music-model-status').textContent = `${feeText} · 状态：${stateText} · ${selected.note || ''}`;
+    }
+
+    function renderMusicTracks(tracks, quota) {
+      const list = $('music-tracks-list');
+      if (quota) {
+        const mb = (quota.used_bytes / (1024 * 1024)).toFixed(1);
+        const maxMb = (quota.max_bytes / (1024 * 1024)).toFixed(0);
+        $('music-quota-label').textContent = `${quota.used_tracks} / ${quota.max_tracks} 首 · ${mb} / ${maxMb} MiB`;
+      }
+      list.innerHTML = '';
+      if (!tracks || !tracks.length) {
+        const empty = document.createElement('p');
+        empty.style.cssText = 'margin:0;color:var(--text-3);font-size:13px;';
+        empty.textContent = '暂无已生成的音乐作品。';
+        list.appendChild(empty);
+        return;
+      }
+      tracks.forEach((track) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'border:1px solid var(--border);border-radius:var(--radius);padding:12px;display:grid;gap:8px;';
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+        const title = document.createElement('strong');
+        title.textContent = `${track.title || track.id} (${track.mode === 'song' ? '歌曲' : 'BGM'} · ${track.model})`;
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:8px;';
+        const dl = document.createElement('a');
+        dl.className = 'link-button';
+        dl.href = `/api/music/tracks/${encodeURIComponent(track.id)}/audio?download=1`;
+        dl.textContent = '下载';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'link-button';
+        del.textContent = '删除';
+        del.addEventListener('click', async () => {
+          const resp = await fetch(`/api/music/tracks/${encodeURIComponent(track.id)}`, {
+            method: 'DELETE',
+            headers: csrfHeaders(),
+          });
+          if (!resp.ok) { showToast(await responseError(resp, '删除失败')); return; }
+          showToast('已删除音乐作品');
+          void loadMusicTracks();
+        });
+        actions.append(dl, del);
+        head.append(title, actions);
+        const audio = document.createElement('audio');
+        audio.controls = true;
+        audio.preload = 'none';
+        audio.style.width = '100%';
+        audio.src = `/api/music/tracks/${encodeURIComponent(track.id)}/audio`;
+        const meta = document.createElement('small');
+        meta.style.color = 'var(--text-3)';
+        const dur = track.duration_seconds ? `${Math.round(track.duration_seconds)}s` : '—';
+        meta.textContent = `${track.provider} · ${dur} · ${(track.bytes / (1024 * 1024)).toFixed(2)} MiB`;
+        card.append(head, audio, meta);
+        list.appendChild(card);
+      });
+    }
+
+    async function loadMusicTracks() {
+      const resp = await fetch('/api/music/tracks');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      renderMusicTracks(data.data || [], data.quota || null);
+    }
+
+    function renderMusicSamples(items) {
+      const section = $('music-samples-section');
+      const list = $('music-samples-list');
+      const summary = $('music-samples-summary');
+      if (!section || !list) return;
+      list.innerHTML = '';
+      if (!items || !items.length) {
+        section.hidden = true;
+        return;
+      }
+      section.hidden = false;
+      if (summary) summary.textContent = `共 ${items.length} 首实测样例 · 支持在线试听、填入提示词复现与对比`;
+      items.forEach((sample) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:grid;gap:10px;background:var(--surface);';
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+        const titleWrap = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = sample.title || sample.id;
+        const badge = document.createElement('small');
+        badge.style.cssText = 'display:block;color:var(--text-3);margin-top:2px;';
+        const modeLabel = sample.mode === 'song' ? '带歌词歌曲' : '纯音乐 BGM';
+        const dur = sample.duration_seconds ? `${Math.round(sample.duration_seconds)}s` : '';
+        const bpm = sample.bpm ? `${sample.bpm} BPM` : '';
+        const sizeMb = sample.bytes ? `${(sample.bytes / (1024 * 1024)).toFixed(2)} MiB` : '';
+        badge.textContent = [modeLabel, sample.model || sample.provider, dur, bpm, sizeMb].filter(Boolean).join(' · ');
+        titleWrap.append(title, badge);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;';
+        if (sample.prompt) {
+          const fillBtn = document.createElement('button');
+          fillBtn.type = 'button';
+          fillBtn.className = 'link-button';
+          fillBtn.textContent = '填入此提示词';
+          fillBtn.addEventListener('click', () => {
+            setMusicMode(sample.mode === 'song' ? 'song' : 'bgm');
+            $('music-title-input').value = sample.title || '';
+            $('music-prompt-input').value = sample.prompt || '';
+            $('music-lyrics-input').value = sample.lyrics || '';
+            if (sample.duration_seconds) $('music-duration-input').value = String(Math.min(300, Math.max(15, Math.round(sample.duration_seconds))));
+            if (sample.bpm) $('music-bpm-input').value = String(sample.bpm);
+            if (sample.language) $('music-language-select').value = sample.language;
+            $('music-composer-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showToast('已填入样例提示词，可直接调整并生成');
+          });
+          actions.append(fillBtn);
+        }
+        const dl = document.createElement('a');
+        dl.className = 'link-button';
+        dl.href = sample.download_url || `/api/music/samples/${encodeURIComponent(sample.id)}/audio?download=1`;
+        dl.setAttribute('download', '');
+        dl.textContent = '下载样例';
+        actions.append(dl);
+        head.append(titleWrap, actions);
+
+        const audio = document.createElement('audio');
+        audio.controls = true;
+        audio.preload = 'metadata';
+        audio.style.width = '100%';
+        audio.src = sample.audio_url || `/api/music/samples/${encodeURIComponent(sample.id)}/audio`;
+
+        card.append(head, audio);
+
+        if (sample.note) {
+          const note = document.createElement('p');
+          note.style.cssText = 'margin:0;color:var(--text-2);font-size:12.5px;line-height:1.6;';
+          note.textContent = sample.note;
+          card.append(note);
+        }
+
+        if (Array.isArray(sample.external_links) && sample.external_links.length) {
+          const linksRow = document.createElement('div');
+          linksRow.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;';
+          sample.external_links.forEach((ext) => {
+            if (!ext || typeof ext.url !== 'string' || !ext.url.startsWith('https://')) return;
+            const a = document.createElement('a');
+            a.className = 'link-button';
+            a.href = ext.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = `${ext.label || '对比试听'} ↗`;
+            linksRow.append(a);
+          });
+          if (linksRow.childNodes.length) card.append(linksRow);
+        }
+
+        if (sample.prompt || sample.lyrics) {
+          const details = document.createElement('details');
+          details.style.cssText = 'font-size:12.5px;color:var(--text-2);';
+          const sum = document.createElement('summary');
+          sum.style.cursor = 'pointer';
+          sum.textContent = sample.lyrics ? '查看风格提示词与歌词' : '查看风格提示词';
+          details.append(sum);
+          if (sample.prompt) {
+            const p = document.createElement('pre');
+            p.style.cssText = 'white-space:pre-wrap;margin:8px 0 0;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:12px;';
+            p.textContent = sample.prompt;
+            details.append(p);
+          }
+          if (sample.lyrics) {
+            const l = document.createElement('pre');
+            l.style.cssText = 'white-space:pre-wrap;margin:8px 0 0;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:12px;max-height:220px;overflow:auto;';
+            l.textContent = sample.lyrics;
+            details.append(l);
+          }
+          card.append(details);
+        }
+
+        list.appendChild(card);
+      });
+    }
+
+    async function loadMusicSamples() {
+      try {
+        const resp = await fetch('/api/music/samples');
+        if (!resp.ok) return;
+        const data = await resp.json();
+        renderMusicSamples(data.available ? (data.items || []) : []);
+      } catch (_) {}
+    }
+
+    async function loadMusicWorkspace() {
+      void loadMusicSamples();
+      if (!currentUser) {
+        $('music-auth-notice').hidden = false;
+        $('music-composer-body').hidden = true;
+        return;
+      }
+      $('music-auth-notice').hidden = true;
+      $('music-composer-body').hidden = false;
+      const resp = await fetch('/api/music/models');
+      if (!resp.ok) {
+        $('music-model-status').textContent = await responseError(resp, '无法读取音乐渠道');
+        return;
+      }
+      const data = await resp.json();
+      musicModelsCache = data.data || [];
+      const select = $('music-model-select');
+      const prev = select.value;
+      select.innerHTML = '';
+      musicModelsCache.forEach((item) => {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = `${item.name}${item.available ? '' : '（未就绪）'}`;
+        select.appendChild(opt);
+      });
+      if (prev && musicModelsCache.some((m) => m.id === prev)) select.value = prev;
+      else {
+        const ready = musicModelsCache.find((m) => m.available);
+        if (ready) select.value = ready.id;
+      }
+      updateMusicModelHint();
+      void loadMusicTracks();
+    }
+
+    async function pollMusicJob(jobId) {
+      clearTimeout(musicPollTimer);
+      const resp = await fetch(`/api/music/generations/${encodeURIComponent(jobId)}`);
+      if (!resp.ok) {
+        $('music-job-status').textContent = await responseError(resp, '查询任务失败');
+        $('music-generate-btn').disabled = false;
+        return;
+      }
+      const job = await resp.json();
+      if (job.status === 'queued' || job.status === 'running') {
+        $('music-job-status').textContent = `任务 ${job.id}：${job.status === 'queued' ? '排队中' : '生成中'}（${job.model}）…`;
+        musicPollTimer = setTimeout(() => void pollMusicJob(jobId), 2000);
+        return;
+      }
+      $('music-generate-btn').disabled = false;
+      if (job.status === 'succeeded' && job.track_id) {
+        $('music-job-status').textContent = `生成完成：${job.title}（${job.model}）`;
+        const url = `/api/music/tracks/${encodeURIComponent(job.track_id)}/audio`;
+        $('music-player').src = url;
+        $('music-player').hidden = false;
+        $('music-download-link').href = `${url}?download=1`;
+        $('music-result-actions').hidden = false;
+        if (job.generated_lyrics) {
+          $('music-generated-lyrics').textContent = job.generated_lyrics;
+          $('music-generated-lyrics').hidden = false;
+        } else {
+          $('music-generated-lyrics').hidden = true;
+        }
+        void loadMusicTracks();
+        return;
+      }
+      $('music-job-status').textContent = `生成失败：${job.error?.message || '未知错误'}`;
+    }
+
+    $('music-mode-bgm')?.addEventListener('click', () => setMusicMode('bgm'));
+    $('music-mode-song')?.addEventListener('click', () => setMusicMode('song'));
+    $('music-model-select')?.addEventListener('change', updateMusicModelHint);
+    $('music-refresh-models')?.addEventListener('click', () => void loadMusicWorkspace());
+    $('music-presets')?.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-music-preset]');
+      if (!btn) return;
+      const preset = MUSIC_PRESETS[btn.dataset.musicPreset];
+      if (!preset) return;
+      setMusicMode(preset.mode);
+      $('music-title-input').value = preset.title || '';
+      $('music-prompt-input').value = preset.prompt || '';
+      if (preset.duration) $('music-duration-input').value = String(preset.duration);
+      if (preset.bpm) $('music-bpm-input').value = String(preset.bpm);
+      if (preset.language) $('music-language-select').value = preset.language;
+    });
+    $('music-tag-buttons')?.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-music-tag]');
+      if (!btn) return;
+      const input = $('music-lyrics-input');
+      const prefix = input.value && !input.value.endsWith('\n') ? '\n\n' : '';
+      input.value += `${prefix}${btn.dataset.musicTag}\n`;
+      input.focus();
+    });
+    $('music-generate-btn')?.addEventListener('click', async () => {
+      const prompt = $('music-prompt-input').value.trim();
+      if (!prompt) { showToast('请先填写风格与编曲描述'); return; }
+      const lyrics = musicMode === 'song' ? $('music-lyrics-input').value.trim() : '';
+      if (musicMode === 'song' && !lyrics) { showToast('歌曲模式请填写歌词，或切换为纯音乐 BGM'); return; }
+      const body = {
+        mode: musicMode,
+        model: $('music-model-select').value || undefined,
+        prompt,
+        lyrics,
+        language: $('music-language-select').value,
+        duration_seconds: parseInt($('music-duration-input').value, 10) || 60,
+        format: $('music-format-select').value,
+        title: $('music-title-input').value.trim(),
+      };
+      const bpmRaw = $('music-bpm-input').value.trim();
+      if (bpmRaw) body.bpm = parseInt(bpmRaw, 10);
+      $('music-generate-btn').disabled = true;
+      $('music-job-status').textContent = '正在提交任务…';
+      const resp = await fetch('/api/music/generations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+        body: JSON.stringify(body),
+      });
+      if (!resp.ok) {
+        $('music-generate-btn').disabled = false;
+        $('music-job-status').textContent = await responseError(resp, '提交失败');
+        return;
+      }
+      const job = await resp.json();
+      void pollMusicJob(job.id);
+    });
   </script>
 </body>
 </html>

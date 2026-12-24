@@ -49,6 +49,9 @@ from chatvoice.speech_service import MODELS as SPEECH_MODELS, SpeechAudio, Speec
 from chatvoice.web import teoread
 from chatvoice.web.clone_upload import read_reference_form
 from chatvoice.audio_library import AudioLibrary
+from chatvoice.music_library import MusicLibrary, MusicSampleLibrary
+from chatvoice.music_service import MusicProviderConfig, MusicService
+from chatvoice.web.music_routes import install_music_routes
 from chatvoice.web.speech_routes import SpeechLimits, install_speech_routes, parse_speech_limits
 import dataclasses
 from chatvoice.asr_routing import AsrRouter, AsrUnavailable, PlanSettings, PLAN_CHANNEL, local_asr_devices
@@ -264,6 +267,7 @@ MEETING_TAG_FORBIDDEN_CHARS = set('<>"`\\')
 MEETING_AUDIO_DIR = _RUNTIME_PATHS.data_dir / "meeting-audio"
 # Copied TTS Lab release (listening samples); never part of git or the wheel.
 VOICE_LIBRARY_DIR = _RUNTIME_PATHS.data_dir / "voice-library"
+MUSIC_SAMPLES_DIR = _RUNTIME_PATHS.data_dir / "music-samples"
 AUDIO_UPLOAD_TEMP_DIR = _RUNTIME_PATHS.temp_dir / "audio-uploads"
 MAX_RETAINED_AUDIO_BYTES = 128 * 1024 * 1024
 MAX_IMPORTED_AUDIO_BYTES = 128 * 1024 * 1024
@@ -421,7 +425,7 @@ class AccountCredentials(BaseModel):
 class ApiTokenCreateRequest(BaseModel):
     name: str = Field("automation", min_length=1, max_length=80)
     expires_days: int | None = Field(default=None, ge=1, le=365)
-    scopes: list[str] = Field(default_factory=lambda: ["read:meetings", "read:conversations"], max_length=8)
+    scopes: list[str] = Field(default_factory=lambda: ["read:meetings", "read:conversations"], max_length=12)
 
 
 class CopilotAnswerRequest(BaseModel):
@@ -1696,8 +1700,18 @@ def logout(request: Request) -> JSONResponse:
     return response
 
 
-API_TOKEN_SCOPES = {"read:meetings", "read:conversations", "speech:generate", "voices:read", "voices:write",
-                    "audio:read", "audio:write"}
+API_TOKEN_SCOPES = {
+    "read:meetings",
+    "read:conversations",
+    "speech:generate",
+    "voices:read",
+    "voices:write",
+    "audio:read",
+    "audio:write",
+    "music:read",
+    "music:generate",
+    "music:write",
+}
 API_TOKEN_PREFIX = "cv_"
 
 
@@ -1886,6 +1900,62 @@ def _audio_library() -> AudioLibrary:
 install_speech_routes(app, authenticate=lambda request, **kw: _api_token_auth_row(request, **kw),
                       service_factory=lambda: _speech_service(), library_factory=lambda: _audio_library(),
                       session_auth=_auth_row, require_csrf=_require_csrf, **SPEECH_LIMITS)
+
+
+_MUSIC_SERVICE: MusicService | None = None
+_MUSIC_SERVICE_LOCK = threading.Lock()
+
+
+def _music_config() -> MusicProviderConfig:
+    keys = (
+        "CHATVOICE_MUSIC_ACESTEP_URL",
+        "CHATVOICE_MUSIC_ACESTEP_API_KEY",
+        "CHATVOICE_MUSIC_ACESTEP_MODEL",
+        "CHATVOICE_MUSIC_GEMINI_BASE",
+        "CHATVOICE_MUSIC_GEMINI_API_KEY",
+        "CHATVOICE_MUSIC_GEMINI_ALLOWED",
+        "CHATVOICE_MUSIC_MINIMAX_BASE",
+        "CHATVOICE_MUSIC_MINIMAX_API_KEY",
+        "CHATVOICE_MUSIC_MINIMAX_MODEL",
+        "CHATVOICE_MUSIC_MINIMAX_ALLOWED",
+    )
+    return MusicProviderConfig.from_env_map({key: _env_value(key) for key in keys})
+
+
+def _music_library() -> MusicLibrary:
+    return MusicLibrary(RUNTIME_ROOT / "music")
+
+
+def _music_samples() -> MusicSampleLibrary:
+    return MusicSampleLibrary(MUSIC_SAMPLES_DIR)
+
+
+def _music_service() -> MusicService:
+    global _MUSIC_SERVICE
+    with _MUSIC_SERVICE_LOCK:
+        if _MUSIC_SERVICE is None:
+            _MUSIC_SERVICE = MusicService(_music_config(), _music_library(), runtime_root=RUNTIME_ROOT / "music")
+        return _MUSIC_SERVICE
+
+
+def _music_limit_int(key: str, default: int, maximum: int) -> int:
+    raw = _env_value(key, default=str(default)).strip()
+    if raw.isdigit() and 1 <= int(raw) <= maximum:
+        return int(raw)
+    return default
+
+
+install_music_routes(
+    app,
+    authenticate=lambda request, **kw: _api_token_auth_row(request, **kw),
+    service_factory=lambda: _music_service(),
+    library_factory=lambda: _music_library(),
+    samples_factory=lambda: _music_samples(),
+    session_auth=_auth_row,
+    require_csrf=_require_csrf,
+    concurrency=_music_limit_int("CHATVOICE_MUSIC_CONCURRENCY", 1, 8),
+    per_hour=_music_limit_int("CHATVOICE_MUSIC_PER_HOUR", 20, 240),
+)
 
 
 def _ensure_private_directory(path: Path) -> Path:
@@ -4795,10 +4865,57 @@ def _text_model_channel(purpose: str) -> Channel:
     return Channel(channel_id, purpose, "api", "阿里云百炼", model, f"{label}模型", configured=_token_plan_ready(), active=True)
 
 
+def _music_model_channels() -> list[Channel]:
+    try:
+        cfg = _music_config()
+    except ValueError:
+        cfg = MusicProviderConfig()
+    gemini_ready = bool(cfg.gemini_api_key and cfg.gemini_allowed)
+    minimax_ready = bool(cfg.minimax_api_key and cfg.minimax_allowed)
+    return [
+        Channel(
+            "music-acestep",
+            "music",
+            "local",
+            "自建服务",
+            cfg.acestep_model,
+            "自托管音乐 (ACE-Step 1.5)",
+            configured=bool(cfg.acestep_url),
+            auto=False,
+            active=bool(cfg.acestep_url),
+            note="内网 GPU 按需启停，MIT 协议零 API 费用",
+        ),
+        Channel(
+            "music-lyria",
+            "music",
+            "api",
+            "Google Gemini",
+            "lyria-4 / lyria-3.5",
+            "Google Lyria 官方音乐",
+            configured=gemini_ready,
+            auto=False,
+            active=gemini_ready,
+            note="需 Paid Tier Key 与 CHATVOICE_MUSIC_GEMINI_ALLOWED=1",
+        ),
+        Channel(
+            "music-minimax",
+            "music",
+            "api",
+            "MiniMax",
+            cfg.minimax_model,
+            "MiniMax 官方音乐",
+            configured=minimax_ready,
+            auto=False,
+            active=minimax_ready,
+            note="国内直连官方 API，需 Key 与 CHATVOICE_MUSIC_MINIMAX_ALLOWED=1",
+        ),
+    ]
+
+
 def _model_channels() -> dict[str, Any]:
     active_asr = _ASR_ROUTER.status(DEFAULT_ASR_CHANNEL)["actual"]
     notes = _text_model_channel("notes")
-    channels = _asr_model_channels(active_asr) + _tts_model_channels() + [
+    channels = _asr_model_channels(active_asr) + _tts_model_channels() + _music_model_channels() + [
         notes,
         _text_model_channel("title"),
         Channel(REALTIME_CHANNEL_ID, "realtime", "api", "阿里云百炼", REALTIME_MODEL, "实时语音", configured=_token_plan_ready(), active=True),

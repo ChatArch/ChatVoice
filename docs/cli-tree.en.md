@@ -19,6 +19,7 @@ chatvoice
 ├── dump <ARCHIVE> [--home HOME] [--json]  # Export text and account metadata to a new .tar.gz or .tar.zst archive.
 ├── health  # Read health from a running ChatVoice service; no writes.
 ├── load <ARCHIVE> [--home HOME] [--dry-run] [--force] [--password-env PASSWORD-ENV] [--json]  # Validate or restore a portable archive. Stop the target service before restoring.
+├── music  # List models, submit async music generation and manage music tracks.
 ├── paths [--json]  # Show resolved runtime paths; read-only text or JSON output.
 ├── serve  # Start packaged ChatVoice services; long-running side effects.
 ├── service  # Plan and inspect ChatVoice service deployment.
@@ -69,6 +70,20 @@ chatvoice health
 ```
 
 Health status reads `/api/status`; connectivity does not establish every model entitlement or sidecar availability.
+
+## `music`
+
+```text
+chatvoice music
+├── delete <TRACK-ID> [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or delete one saved music track.
+├── download <TRACK-ID> [--out OUT] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Download one saved music track to a new local file.
+├── gen [--mode MODE] [--prompt PROMPT] [--lyrics LYRICS] [--lyrics-file LYRICS-FILE] [--model MODEL] [--language LANGUAGE] [--duration DURATION-SECONDS] [--bpm BPM] [--format AUDIO-FORMAT] [--title TITLE] [--seed SEED] [--out OUT] [--no-wait] [--poll-interval POLL-INTERVAL] [--submit] [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Preview or submit async music generation.
+├── list [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List saved music tracks in the account library.
+├── models [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # List self-hosted and official API music models available on the service.
+└── status <JOB-ID> [--url URL] [--token-env TOKEN-ENV] [--timeout TIMEOUT] [--json]  # Check one async music generation job.
+```
+
+Both `gen` and `delete` preview offline by default and require `--submit` to execute.
 
 ## `serve`
 

@@ -191,6 +191,19 @@ Both speech routes return the audio without creating a clip by default. Saving r
 
 Authenticated legacy requests to `POST /api/voice-clone/jobs` (with CSRF) or `GET /api/voice-clone/jobs/{id}/audio` return 410. Only administrators can inspect or delete remaining jobs with `GET/DELETE /api/voice-clone/jobs/{id}`. Deletion requires CSRF.
 
+## Music generation {#music}
+
+Music generation provides both web-session routes (`/api/music/*`, CSRF required for writes) and Bearer token routes (`/v1/music/*`, scoped by `music:read`, `music:generate`, and `music:write`), supporting self-hosted ACE-Step 1.5 and explicit opt-in official cloud APIs (Google Gemini Lyria and MiniMax Music):
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /v1/music/models` · `GET /api/music/models` | List music models, self-hosted readiness, billing flags and account quota |
+| `POST /v1/music/generations` · `POST /api/music/generations` | Submit an async music job (`mode`: `bgm`/`song`, `prompt`, `lyrics`, `model`, `duration_seconds`, `bpm`, `format`); returns `202` |
+| `GET /v1/music/generations/{job_id}` · `GET /api/music/generations/{job_id}` | Poll async job status and completed `track_id` |
+| `GET /v1/music/tracks` · `GET /api/music/tracks` | List saved stereo tracks owned by the caller |
+| `GET /v1/music/tracks/{track_id}/audio` · `GET /api/music/tracks/{track_id}/audio` | Stream with HTTP `Range 206` support; `?download=1` downloads as an attachment |
+| `DELETE /v1/music/tracks/{track_id}` · `DELETE /api/music/tracks/{track_id}` | Delete an owned music track and reclaim quota |
+
 ## Tokens and exports {#tokens}
 
 See the [speech API](speech-api.md) for `GET /v1/voices` (`voices:read`), `POST /v1/voices` and `DELETE /v1/voices/{id}` (`voices:write`) and `POST /v1/audio/speech` (`speech:generate`). `GET /v1/audio` and `GET /v1/audio/{id}` require `audio:read`. Saving during synthesis or calling `DELETE /v1/audio/{id}` requires `audio:write`. Existing tokens keep their original scopes.

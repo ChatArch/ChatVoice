@@ -195,7 +195,7 @@ def test_channel_list_covers_every_capability_with_required_fields(audio_app):
     audio_app._ASR_ROUTER.settings = settings()
     payload = _channels(audio_app)
     capabilities = [item["id"] for item in payload["capabilities"]]
-    assert capabilities == ["asr", "tts", "notes", "title", "realtime", "voice-clone"]
+    assert capabilities == ["asr", "tts", "notes", "title", "realtime", "voice-clone", "music"]
     channels = payload["channels"]
     assert {item["capability"] for item in channels} == set(capabilities)
     for item in channels:

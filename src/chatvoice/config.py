@@ -154,6 +154,65 @@ class ChatVoiceConfig(BaseEnvConfig):
         default="",
         desc='Optional JSON object of per-account speech limits, e.g. {"alice": {"concurrency": 4, "per_minute": 30}}.',
     )
+    CHATVOICE_MUSIC_ACESTEP_URL = EnvField(
+        "CHATVOICE_MUSIC_ACESTEP_URL",
+        desc="Loopback http origin for self-hosted ACE-Step 1.5 API server, e.g. http://127.0.0.1:18193.",
+    )
+    CHATVOICE_MUSIC_ACESTEP_API_KEY = EnvField(
+        "CHATVOICE_MUSIC_ACESTEP_API_KEY",
+        desc="Optional Bearer token for the loopback ACE-Step 1.5 API server.",
+        is_sensitive=True,
+    )
+    CHATVOICE_MUSIC_ACESTEP_MODEL = EnvField(
+        "CHATVOICE_MUSIC_ACESTEP_MODEL",
+        default="acestep-v15-turbo",
+        desc="Default self-hosted ACE-Step 1.5 DiT checkpoint name.",
+    )
+    CHATVOICE_MUSIC_GEMINI_BASE = EnvField(
+        "CHATVOICE_MUSIC_GEMINI_BASE",
+        default="https://generativelanguage.googleapis.com",
+        desc="HTTPS origin for Google Gemini Interactions API (v1beta) used by Lyria music models.",
+    )
+    CHATVOICE_MUSIC_GEMINI_API_KEY = EnvField(
+        "CHATVOICE_MUSIC_GEMINI_API_KEY",
+        desc="Dedicated Gemini API key for paid-tier Lyria music generation; never borrowed from other services.",
+        is_sensitive=True,
+    )
+    CHATVOICE_MUSIC_GEMINI_ALLOWED = EnvField(
+        "CHATVOICE_MUSIC_GEMINI_ALLOWED",
+        default="0",
+        desc="Set to 1 only after confirming paid-tier billing authorization for Google Lyria music generation.",
+    )
+    CHATVOICE_MUSIC_MINIMAX_BASE = EnvField(
+        "CHATVOICE_MUSIC_MINIMAX_BASE",
+        default="https://api.minimaxi.com",
+        desc="HTTPS origin for official MiniMax Music API (/v1/music_generation).",
+    )
+    CHATVOICE_MUSIC_MINIMAX_API_KEY = EnvField(
+        "CHATVOICE_MUSIC_MINIMAX_API_KEY",
+        desc="Dedicated MiniMax API key for official music generation.",
+        is_sensitive=True,
+    )
+    CHATVOICE_MUSIC_MINIMAX_MODEL = EnvField(
+        "CHATVOICE_MUSIC_MINIMAX_MODEL",
+        default="music-2.5+",
+        desc="Configured MiniMax Music model identifier (e.g. music-2.5+ or minimax-music-v3.0).",
+    )
+    CHATVOICE_MUSIC_MINIMAX_ALLOWED = EnvField(
+        "CHATVOICE_MUSIC_MINIMAX_ALLOWED",
+        default="0",
+        desc="Set to 1 only after confirming paid authorization for MiniMax Music API.",
+    )
+    CHATVOICE_MUSIC_CONCURRENCY = EnvField(
+        "CHATVOICE_MUSIC_CONCURRENCY",
+        default="1",
+        desc="Active music generation jobs one account may run concurrently (1-8).",
+    )
+    CHATVOICE_MUSIC_PER_HOUR = EnvField(
+        "CHATVOICE_MUSIC_PER_HOUR",
+        default="20",
+        desc="Music generation jobs one account may submit per hour (1-240).",
+    )
     CHATVOICE_MEETING_NOTES_PROVIDER = EnvField(
         "CHATVOICE_MEETING_NOTES_PROVIDER",
         default="token-plan-chat-completions",

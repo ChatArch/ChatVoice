@@ -147,10 +147,10 @@ def test_page_has_the_fourth_area_and_frames_the_lab():
 
     html = (Path(__file__).resolve().parents[1] / "src/chatvoice/web/static/index.html").read_text(encoding="utf-8")
     tabs = re.findall(r'<button class="product-tab[^"]*" id="[a-z]+-product-tab" data-product="([a-z]+)" type="button" role="tab"', html)
-    assert tabs == ["meeting", "studio", "clone", "library"]
+    assert tabs == ["meeting", "studio", "music", "clone", "library"]
     assert '<section class="voice-clone product-view" id="voice-clone" data-product-view="clone" hidden>' in html
     assert '<iframe class="clone-frame" id="clone-frame" title="声音克隆" hidden></iframe>' in html, "no src until access is confirmed"
-    assert "['meeting', 'studio', 'clone', 'library', 'conversation'].includes(view)" in html
+    assert "['meeting', 'studio', 'music', 'clone', 'library', 'conversation'].includes(view)" in html
     assert "fetch('/api/clone-lab/status'" in html and "frame.src = '/clone' + (clonePendingPath || '/')" in html
     assert "event.origin !== location.origin || event.source !== $('clone-frame').contentWindow" in html
 
